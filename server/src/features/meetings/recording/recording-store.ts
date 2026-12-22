@@ -93,11 +93,18 @@ async function requireTake(db: Kysely<Database>, ownerId: number, takeId: number
   const take = await db
     .selectFrom("take")
     .innerJoin("meeting", "meeting.id", "take.meetingId")
-    .select(["take.id", "take.meetingId", "take.offsetMs", "meeting.audioDeletedAt"])
+    .select([
+      "take.id",
+      "take.meetingId",
+      "take.offsetMs",
+      "meeting.ownerId",
+      "meeting.audioDeletedAt",
+    ])
     .where("take.id", "=", takeId)
-    .where("meeting.ownerId", "=", ownerId)
     .executeTakeFirst();
   if (take == null) throw new AppError("not_found", "No such recording");
+  // Told apart from a deleted recording: the extension keeps the audio until its owner is back.
+  if (take.ownerId !== ownerId) throw new AppError("forbidden", "Somebody else's recording");
   if (take.audioDeletedAt != null) throw new AppError("audio_deleted", "The audio was deleted");
   return take;
 }
@@ -214,13 +221,15 @@ export async function finishRecording(
   takeId: number,
 ): Promise<void> {
   const { meetingId } = await requireTake(db, ownerId, takeId);
-  const newer = await db
-    .selectFrom("take")
-    .select("id")
-    .where("meetingId", "=", meetingId)
-    .where("id", ">", takeId)
-    .executeTakeFirst();
-  if (newer == null) await finishMeeting(db, now, meetingId);
+  await db.transaction().execute(async (trx) => {
+    const newer = await trx
+      .selectFrom("take")
+      .select("id")
+      .where("meetingId", "=", meetingId)
+      .where("id", ">", takeId)
+      .executeTakeFirst();
+    if (newer == null) await finishMeeting(trx, now, meetingId);
+  });
 }
 
 /**
@@ -229,19 +238,17 @@ export async function finishRecording(
  * goes on with the new audio.
  */
 export async function finishMeeting(
-  db: Kysely<Database>,
+  trx: Transaction<Database>,
   now: Temporal.Instant,
   meetingId: string,
 ): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    const { status } = await trx
-      .selectFrom("meeting")
-      .select("status")
-      .where("id", "=", meetingId)
-      .executeTakeFirstOrThrow();
-    if (status !== "recording" && !(await hasUntranscribedAudio(trx, meetingId))) return;
-    await startProcessing(trx, now, meetingId);
-  });
+  const { status } = await trx
+    .selectFrom("meeting")
+    .select("status")
+    .where("id", "=", meetingId)
+    .executeTakeFirstOrThrow();
+  if (status !== "recording" && !(await hasUntranscribedAudio(trx, meetingId))) return;
+  await startProcessing(trx, now, meetingId);
 }
 
 async function hasUntranscribedAudio(

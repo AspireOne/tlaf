@@ -17,7 +17,7 @@ Meet tab                     server                                 browser
 
 **Silence is not uploaded.** Every piece of audio carries its position, so gaps cost nothing and pieces can arrive late.
 
-**The extension queues uploads in IndexedDB** and sends them in order, one at a time. A take ends with a `finish` in the same queue, so it never overtakes the audio. When the browser disappears without one, the server ends the recording itself after `abandonAfterMinutes`; audio that turns up later is still added.
+**The extension queues uploads in IndexedDB** and sends them in order, one at a time. A take ends with a `finish` in the same queue, so it never overtakes the audio. When the browser disappears without one, the server ends the recording itself after `abandonAfterMinutes`; audio that turns up later is still added. Audio recorded under one account waits in the browser while another is signed in.
 
 **One recording per call** is a unique index on the call's code, not a check in the code. Recording the same call again within `resumeWithinMinutes` continues the meeting with another take, because reloading the Meet tab ends the first one.
 
@@ -38,3 +38,7 @@ Jobs live in SQLite and survive a restart. A meeting has at most one waiting job
 A meeting belongs to whoever recorded it. Others only reach it through its share link, whose token is random and stays the same when access is switched off and on. Accounts are created by invitation, so there is no public registration to protect.
 
 The extension uses the session cookie of the web app. It can, because its manifest names the server's address, and that is why each build belongs to one server.
+
+## Deleting audio
+
+The database decides which meetings have audio: deleting a meeting, or its audio's age, only changes the database at first. The sweeper then removes every audio folder that no meeting claims. A failed deletion or an upload that arrives at the wrong moment therefore never leaves a recording behind.

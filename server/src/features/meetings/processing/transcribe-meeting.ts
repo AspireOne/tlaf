@@ -150,7 +150,8 @@ async function finishTranscript(
     const isEmpty = segments.length === 0;
     await trx
       .updateTable("meeting")
-      .set({ status: isEmpty ? "ready" : "summarizing" })
+      // Notes of an earlier transcript do not belong to an empty one.
+      .set(isEmpty ? { status: "ready", overview: null, topics: null } : { status: "summarizing" })
       .where("id", "=", meetingId)
       .execute();
     if (!isEmpty) await enqueueJob(trx, meetingId, "summarize", now);

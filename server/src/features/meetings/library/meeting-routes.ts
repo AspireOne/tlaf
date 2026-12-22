@@ -207,9 +207,9 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     })
     .openapi(deleteMeetingRoute, async (c) => {
       const { id } = await ownMeeting(c, c.req.valid("param").meetingId);
-      // The files first: if that fails, the meeting is still there to try again.
-      await audioFiles.deleteAll(id);
       await db.deleteFrom("meeting").where("id", "=", id).execute();
+      // If anything stays behind, the sweeper deletes it.
+      await audioFiles.deleteAll(id);
       log.info({ meetingId: id }, "Meeting deleted");
       return c.body(null, 204);
     })

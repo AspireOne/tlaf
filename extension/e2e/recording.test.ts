@@ -20,6 +20,8 @@ type Request = { method: string; url: URL; cookie: string | undefined; body: Buf
 /** Stands in for the server: notes every request, and can be switched off. */
 const requests: Request[] = [];
 let isDown = false;
+/** Another account than the one that recorded is signed in. */
+let isOtherAccount = false;
 const server = createServer((request, response) => {
   const parts: Buffer[] = [];
   request.on("data", (part: Buffer) => parts.push(part));
@@ -33,6 +35,11 @@ const server = createServer((request, response) => {
       // The same cookie the real server sets when somebody signs in.
       response.setHeader("set-cookie", `${COOKIE}; HttpOnly; SameSite=Lax; Path=/`);
       response.end("Tl;Af");
+      return;
+    }
+    if (isOtherAccount && url.pathname.includes("/takes/")) {
+      response.writeHead(403, { "content-type": "application/json" });
+      response.end(JSON.stringify({ code: "forbidden", message: "" }));
       return;
     }
     const { method = "", headers } = request;
@@ -68,6 +75,7 @@ afterAll(async () => {
 async function joinCall(): Promise<{ context: BrowserContext; meet: Page }> {
   requests.length = 0;
   isDown = false;
+  isOtherAccount = false;
   const context = await chromium.launchPersistentContext("", {
     // The full browser: the headless shell has no extensions.
     channel: "chromium",
@@ -182,3 +190,22 @@ function crossingsPerSecond(pcm: Buffer): number {
   }
   return crossings / (samples.length / 16_000);
 }
+
+test("audio waits for the account that recorded it", async () => {
+  const { context, meet } = await joinCall();
+  await clickRecord(meet);
+  await eventually(() => expect(uploads().length).toBeGreaterThanOrEqual(1));
+
+  isOtherAccount = true;
+  await meet.waitForTimeout(6000);
+  await meet.close();
+  await context.pages()[0]?.waitForTimeout(1000);
+  expect(finished()).toEqual([]);
+  isOtherAccount = false;
+
+  // The browser wakes the extension up within half a minute.
+  await vi.waitFor(() => expect(finished()).toHaveLength(1), { timeout: 45_000, interval: 200 });
+  expect(uploads().map(({ url }) => url.pathname)).toEqual(
+    uploads().map((_, seq) => `/api/takes/7/audio/${seq}`),
+  );
+});

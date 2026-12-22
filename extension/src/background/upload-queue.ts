@@ -36,22 +36,32 @@ export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
   async function sendAll(): Promise<void> {
     if (isSending) return;
     isSending = true;
+    // Wakes this background up again if the browser stops it, or if something is left to send.
+    void chrome.alarms.create(RETRY_ALARM, { delayInMinutes: RETRY_ALARM_MINUTES });
     try {
       const db = await database;
+      let skippedUntil = 0;
+      let isWaiting = false;
       for (;;) {
-        const cursor = await db.transaction("uploads").store.openCursor();
-        if (cursor == null) return;
+        const range = IDBKeyRange.lowerBound(skippedUntil, true);
+        const cursor = await db.transaction("uploads").store.openCursor(range);
+        if (cursor == null) break;
         const { key, value } = cursor;
-        const failure = await trySend(value);
-        report(failure);
-        if (failure != null) {
+        const result = await trySend(value);
+        if (result === "somebody-elses") {
+          // Recorded while another account was signed in. It waits until that one is back.
+          skippedUntil = key;
+          isWaiting = true;
+          continue;
+        }
+        report(result);
+        if (result != null) {
           setTimeout(() => void sendAll(), settings.recording.retrySeconds * 1000);
-          // After the call, the browser soon stops this background and its timers.
-          void chrome.alarms.create(RETRY_ALARM, { delayInMinutes: RETRY_ALARM_MINUTES });
           return;
         }
         await db.delete("uploads", key);
       }
+      if (!isWaiting) await chrome.alarms.clear(RETRY_ALARM);
     } finally {
       isSending = false;
     }
@@ -71,13 +81,14 @@ export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
 }
 
 /** Returns what stands in the way, or null once the upload is settled. */
-async function trySend(upload: Upload): Promise<UploadProblem> {
+async function trySend(upload: Upload): Promise<UploadProblem | "somebody-elses"> {
   try {
     await send(upload);
     return null;
   } catch (error) {
     if (!(error instanceof ApiError) || error.status >= 500 || error.code == null) return "offline";
     if (error.code === "signed_out") return "signed-out";
+    if (error.code === "forbidden") return "somebody-elses";
     // Sending it again cannot help: the meeting was deleted, for example.
     console.error("The server refused an upload", upload.type, error);
     return null;

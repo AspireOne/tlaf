@@ -1,3 +1,4 @@
+import { settings } from "@tlaf/settings";
 import createClient, { type Middleware } from "openapi-fetch";
 
 import type { components, paths } from "#generated/api-schema.ts";
@@ -34,7 +35,14 @@ const throwErrors: Middleware = {
 };
 
 /** Signed in through the web app: the browser sends its cookie along. */
-export const api = createClient<paths>({ baseUrl: APP_URL, credentials: "include" });
+export const api = createClient<paths>({
+  baseUrl: APP_URL,
+  credentials: "include",
+  fetch: (request) =>
+    fetch(request, {
+      signal: AbortSignal.timeout(settings.recording.uploadTimeoutSeconds * 1000),
+    }),
+});
 api.use(throwErrors);
 
 export const appUrl = (path: string) => new URL(path, APP_URL).href;

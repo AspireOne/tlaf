@@ -49,7 +49,7 @@ export function createSttClient(baseUrl: string): SttClient {
         method: "POST",
         headers: { "content-type": "application/octet-stream" },
         body: new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength).slice(),
-        signal,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(transcription.timeoutSeconds * 1000)]),
       });
       if (!response.ok) {
         const reply = (await response.text()).slice(0, 500);

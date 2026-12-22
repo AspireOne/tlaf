@@ -21,6 +21,8 @@ export const settings = {
     /** The call counts as over once Meet has shown no participants for this long. It reconnects by
      * itself after a short network failure. */
     callEndGraceSeconds: 5,
+    /** An upload that takes longer is tried again. */
+    uploadTimeoutSeconds: 30,
     /** Wait between attempts while the server cannot be reached. */
     retrySeconds: 5,
     /** A recording whose browser went silent for this long is closed and processed. */
@@ -40,6 +42,9 @@ export const settings = {
     modelRevision: "onnx-asr-v0.13",
     quantization: "int8",
     language: "cs",
+    /** A worker that takes longer for one slice is stuck. Generous, because on a new machine it
+     * first downloads the model. */
+    timeoutSeconds: 1800,
     /** During a call, new audio is transcribed this often. */
     duringCallEverySeconds: 60,
     /** The most audio one step takes, so that calls at the same time share the model fairly. */
@@ -62,7 +67,7 @@ export const settings = {
     indicatorOffDelayMs: 300,
     /** Shorter flickers of the indicator count as continuous speech. */
     indicatorGapMs: 700,
-    /** How far before and after an utterance the indicator is compared with it. */
+    /** How far before and after a stretch of speech the indicator is compared with it. */
     surroundingsMs: 2000,
     /** How well (0 to 1) speech and indicator must match to name the speaker. */
     minSimilarity: 0.2,

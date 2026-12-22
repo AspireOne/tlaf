@@ -82,12 +82,23 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
         .orderBy("id")
         .execute()
     : [];
-  const mixJob = await db
-    .selectFrom("job")
-    .select("id")
-    .where("meetingId", "=", meeting.id)
-    .where("kind", "=", "mix")
-    .executeTakeFirst();
+  // Read together: the mix may finish at any moment.
+  const { hasPlayback, audioPending } = await db
+    .selectFrom("meeting")
+    .select((eb) => [
+      "hasPlayback",
+      eb
+        .exists(
+          eb
+            .selectFrom("job")
+            .select("job.id")
+            .whereRef("job.meetingId", "=", "meeting.id")
+            .where("job.kind", "=", "mix"),
+        )
+        .as("audioPending"),
+    ])
+    .where("meeting.id", "=", meeting.id)
+    .executeTakeFirstOrThrow();
   const actionItems = await db
     .selectFrom("actionItem")
     .select(["id", "text", "assignee", "atMs", "done"])
@@ -106,7 +117,8 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
           },
     transcript: toBlocks(segments),
     transcribedMs: await transcribedMs(db, meeting),
-    audioPending: mixJob != null,
+    hasAudio: hasPlayback === 1,
+    audioPending: Boolean(audioPending),
   };
 }
 

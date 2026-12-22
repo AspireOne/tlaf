@@ -199,8 +199,9 @@ test("nobody can add audio to somebody else's recording", async () => {
   const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
   const take = await startRecording(anna);
 
-  expect((await boris.send("PUT", uploadPath(take, 0), tone())).status).toBe(404);
-  expect((await boris.send("POST", `/takes/${take.takeId}/finish`)).status).toBe(404);
+  // Not "not found", which would make the extension throw the audio away.
+  expect((await boris.send("PUT", uploadPath(take, 0), tone())).status).toBe(403);
+  expect((await boris.send("POST", `/takes/${take.takeId}/finish`)).status).toBe(403);
 });
 
 test("a meeting is private to its owner until they share it", async () => {
@@ -373,15 +374,16 @@ test("audio is deleted when it is old, the transcript and the notes stay", async
   expect(await again.json()).toMatchObject({ code: "audio_deleted" });
 });
 
-test("audio that could not be deleted is tried again", async () => {
-  const { app, read } = await arrangeReadyMeeting();
+test("audio that could not be deleted, or came after a deletion, is deleted later", async () => {
+  const { app } = await arrangeReadyMeeting();
+  await app.audioFiles.writeChunk("a-deleted-meeting", 1, 0, tone());
   app.advance({ hours: settings.retention.audioDays * 24, seconds: 1 });
   const broken = { ...app.audioFiles, deleteAll: () => Promise.reject(new Error("Disk error")) };
 
-  await expect(sweep(app.db, broken, app.now())).rejects.toThrow("Disk error");
-  expect((await read()).audioDeleted).toBe(false);
+  await sweep(app.db, broken, app.now());
+  expect(await app.audioFiles.listMeetings()).toHaveLength(2);
   await sweep(app.db, app.audioFiles, app.now());
-  expect((await read()).audioDeleted).toBe(true);
+  expect(await app.audioFiles.listMeetings()).toEqual([]);
 });
 
 test("late audio during the summary leads to a new summary, not to a lost sentence", async () => {

@@ -43,12 +43,12 @@ export async function sweep(
     if (status === "recording") {
       log.warn({ meetingId: id }, "The recorder disappeared; processing what arrived");
     }
-    await finishMeeting(db, now, id);
+    await db.transaction().execute((trx) => finishMeeting(trx, now, id));
   }
 
-  const expired = await db
-    .selectFrom("meeting")
-    .select("id")
+  await db
+    .updateTable("meeting")
+    .set({ audioDeletedAt: formatInstant(now), hasPlayback: 0 })
     .where("audioDeletedAt", "is", null)
     .where("status", "in", ["ready", "failed"])
     .where(
@@ -57,19 +57,29 @@ export async function sweep(
       formatInstant(now.subtract({ hours: settings.retention.audioDays * 24 })),
     )
     .execute();
-  for (const { id } of expired) {
-    // Marked only once it is true. If deleting fails, the next sweep tries again.
-    await audioFiles.deleteAll(id);
-    await db
-      .updateTable("meeting")
-      .set({ audioDeletedAt: formatInstant(now), hasPlayback: 0 })
-      .where("id", "=", id)
-      .execute();
-    log.info({ meetingId: id }, "Old audio deleted");
-  }
 
   for (const table of ["session", "invitation"] as const) {
     await db.deleteFrom(table).where("expiresAt", "<=", formatInstant(now)).execute();
+  }
+  await deleteUnwantedAudio(db, audioFiles);
+}
+
+/** Deletes the files of every meeting that is gone or whose audio has expired. */
+async function deleteUnwantedAudio(db: Kysely<Database>, audioFiles: AudioFiles): Promise<void> {
+  // Listed first: a meeting exists before its files do.
+  const withFiles = await audioFiles.listMeetings();
+  const wanted = await db
+    .selectFrom("meeting")
+    .select("id")
+    .where("audioDeletedAt", "is", null)
+    .execute();
+  for (const id of new Set(withFiles).difference(new Set(wanted.map((meeting) => meeting.id)))) {
+    try {
+      await audioFiles.deleteAll(id);
+      log.info({ meetingId: id }, "Audio deleted");
+    } catch (error) {
+      log.error({ err: error, meetingId: id }, "Audio could not be deleted; trying again later");
+    }
   }
 }
 

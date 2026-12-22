@@ -45,6 +45,18 @@ test("tells apart two people who talk over each other", () => {
   expect(speakers.get(boris.id)).toBe("boris");
 });
 
+test("tells people apart who take turns quickly on one channel", () => {
+  const question = says("remote-0", 0, 3000);
+  const answer = says("remote-0", 3200, 6000);
+
+  const speakers = attributeSpeakers(
+    [question, answer],
+    [lights("anna", 0, 3000), lights("boris", 3200, 6000)],
+  );
+
+  expect([speakers.get(question.id), speakers.get(answer.id)]).toEqual(["anna", "boris"]);
+});
+
 test("one long light names every sentence of a monologue", () => {
   const sentences = [0, 1, 2, 3, 4].map((i) => says("remote-0", i * 20_000, i * 20_000 + 19_000));
 

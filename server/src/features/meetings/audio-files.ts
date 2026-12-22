@@ -1,11 +1,12 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 export type AudioFiles = ReturnType<typeof createAudioFiles>;
 
 /** The recorded audio on disk: raw chunks (16-bit mono PCM) and the mix people play back. */
 export function createAudioFiles(dataDir: string) {
-  const directory = (meetingId: string) => join(dataDir, "audio", meetingId);
+  const root = join(dataDir, "audio");
+  const directory = (meetingId: string) => join(root, meetingId);
   const chunkPath = (meetingId: string, takeId: number, seq: number) =>
     join(directory(meetingId), "chunks", `${takeId}-${seq}.pcm`);
 
@@ -24,6 +25,12 @@ export function createAudioFiles(dataDir: string) {
       // Copied, because `readFile` may return a view that is not aligned to 2 bytes.
       const bytes = new Uint8Array(await readFile(chunkPath(meetingId, takeId, seq)));
       return new Int16Array(bytes.buffer, 0, bytes.length >> 1);
+    },
+
+    /** The IDs of all meetings that have files. */
+    async listMeetings(): Promise<string[]> {
+      await mkdir(root, { recursive: true });
+      return readdir(root);
     },
 
     async deleteAll(meetingId: string) {
