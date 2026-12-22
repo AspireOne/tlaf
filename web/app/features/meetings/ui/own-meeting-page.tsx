@@ -1,0 +1,50 @@
+import { useNavigate } from "@tanstack/react-router";
+
+import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
+import { $api } from "@/shared/api/client";
+import { LoadError } from "@/shared/ui/load-error";
+import { PageSpinner } from "@/shared/ui/page-spinner";
+
+import { MeetingMenu } from "./meeting-menu";
+import { MeetingView } from "./meeting-view";
+import { ShareDialog } from "./share-dialog";
+import { TitleField } from "./title-field";
+
+export function OwnMeetingPage({ meetingId }: { meetingId: string }) {
+  const navigate = useNavigate();
+  const params = { path: { meetingId } };
+  const { data: meeting, error } = $api.useQuery(
+    "get",
+    "/api/meetings/{meetingId}",
+    { params },
+    { refetchInterval: ({ state: { data } }) => data != null && isProcessing(data) && POLL_MS },
+  );
+  const setActionItem = $api.useMutation(
+    "put",
+    "/api/meetings/{meetingId}/action-items/{actionItemId}",
+  );
+
+  if (meeting == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  return (
+    <>
+      <title>{`${meeting.title ?? "Schůzka"} · Tl;Af`}</title>
+      <MeetingView
+        meeting={meeting}
+        audioUrl={`/api/meetings/${meetingId}/audio`}
+        title={<TitleField meetingId={meetingId} title={meeting.title} />}
+        actions={
+          <div className="flex shrink-0 gap-2 pt-1">
+            <ShareDialog meetingId={meetingId} share={meeting.share} />
+            <MeetingMenu meeting={meeting} onDeleted={() => void navigate({ to: "/" })} />
+          </div>
+        }
+        onToggleActionItem={({ id, done }) =>
+          setActionItem.mutate({
+            params: { path: { meetingId, actionItemId: id } },
+            body: { done: !done },
+          })
+        }
+      />
+    </>
+  );
+}

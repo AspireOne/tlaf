@@ -1,0 +1,39 @@
+const LOCALE = "cs-CZ";
+
+const DAY = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" });
+const DAY_WITH_YEAR = new Intl.DateTimeFormat(LOCALE, {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const TIME = new Intl.DateTimeFormat(LOCALE, { hour: "numeric", minute: "2-digit" });
+
+/** "dnes", "včera", "pondělí 14. prosince", or a date with its year when it was another one. */
+export function formatDay(instant: string, now = new Date()): string {
+  const date = new Date(instant);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return "dnes";
+  if (date.toDateString() === yesterday.toDateString()) return "včera";
+  return (date.getFullYear() === now.getFullYear() ? DAY : DAY_WITH_YEAR).format(date);
+}
+
+export const formatTime = (instant: string) => TIME.format(new Date(instant));
+
+/** A position in a recording: "4:07", "1:02:33". */
+export function formatTimestamp(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const rest = String(seconds % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+/** How long something took: "pod minutu", "48 min", "1 h 5 min". */
+export function formatDuration(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes === 0) return "pod minutu";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`].filter(Boolean).join(" ");
+}

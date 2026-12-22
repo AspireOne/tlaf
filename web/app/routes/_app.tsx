@@ -1,0 +1,51 @@
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  createFileRoute,
+  Navigate,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
+
+import { $api, ApiError } from "@/shared/api/client";
+import { LoadError } from "@/shared/ui/load-error";
+import { PageSpinner } from "@/shared/ui/page-spinner";
+import { AppHeader } from "@/shell/app-header";
+
+/** Everything that needs an account. */
+export const Route = createFileRoute("/_app")({ component: AppLayout });
+
+function AppLayout() {
+  const { data: user, error } = $api.useQuery("get", "/api/me");
+  const signOut = $api.useMutation("delete", "/api/session");
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { href } = useLocation();
+
+  if (error instanceof ApiError && error.code === "signed_out") {
+    return <Navigate to="/sign-in" search={{ next: href }} replace />;
+  }
+  if (user == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <AppHeader
+        user={user}
+        onSignOut={() =>
+          signOut.mutate(
+            {},
+            {
+              onSuccess: () => {
+                // Nothing of this account may stay for the next one.
+                queryClient.clear();
+                void navigate({ to: "/sign-in" });
+              },
+            },
+          )
+        }
+      />
+      <main className="flex flex-1 flex-col">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

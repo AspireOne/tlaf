@@ -1,0 +1,91 @@
+import { CheckIcon, LinkIcon, Share2Icon } from "lucide-react";
+import { useState } from "react";
+
+import { $api } from "@/shared/api/client";
+import { Button } from "@/shared/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
+
+import type { components } from "@generated/api/schema";
+
+type Share = components["schemas"]["Share"];
+
+const ACCESS: { value: Share["access"]; label: string; description: string }[] = [
+  { value: "none", label: "Jen já", description: "Odkaz nikomu jinému nefunguje." },
+  {
+    value: "members",
+    label: "Kdokoli s účtem v Tl;Af",
+    description: "Kdo dostane odkaz, musí se přihlásit.",
+  },
+  {
+    value: "anyone",
+    label: "Kdokoli s odkazem",
+    description: "Bez přihlášení. Uvidí zápis i přepis a může si přehrát zvuk.",
+  },
+];
+
+export function ShareDialog({ meetingId, share }: { meetingId: string; share: Share }) {
+  const setAccess = $api.useMutation("put", "/api/meetings/{meetingId}/share");
+  const access = setAccess.isPending ? setAccess.variables.body.access : share.access;
+
+  return (
+    <Dialog>
+      <DialogTrigger render={<Button variant="outline" />}>
+        <Share2Icon />
+        Sdílet
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Sdílet schůzku</DialogTitle>
+          <DialogDescription>Přístup můžete kdykoli změnit nebo zrušit.</DialogDescription>
+        </DialogHeader>
+        <RadioGroup
+          aria-label="Kdo může schůzku otevřít"
+          value={access}
+          onValueChange={(value: Share["access"]) =>
+            setAccess.mutate({ params: { path: { meetingId } }, body: { access: value } })
+          }
+          className="gap-1"
+        >
+          {ACCESS.map(({ value, label, description }) => (
+            <label
+              key={value}
+              htmlFor={`access-${value}`}
+              className="flex cursor-pointer gap-3 rounded-lg p-2.5 hover:bg-muted has-data-checked:bg-muted"
+            >
+              <RadioGroupItem id={`access-${value}`} value={value} className="mt-1" />
+              <span>
+                <span className="block font-medium">{label}</span>
+                <span className="block text-sm text-muted-foreground">{description}</span>
+              </span>
+            </label>
+          ))}
+        </RadioGroup>
+        <CopyLinkButton url={share.url} disabled={access === "none"} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CopyLinkButton({ url, disabled }: { url: string; disabled: boolean }) {
+  const [isCopied, setIsCopied] = useState(false);
+  return (
+    <Button
+      size="lg"
+      disabled={disabled}
+      onClick={() => {
+        void navigator.clipboard.writeText(url).then(() => setIsCopied(true));
+      }}
+    >
+      {isCopied ? <CheckIcon /> : <LinkIcon />}
+      {isCopied ? "Odkaz je zkopírovaný" : "Zkopírovat odkaz"}
+    </Button>
+  );
+}
