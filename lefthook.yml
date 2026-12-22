@@ -25,7 +25,7 @@ pre-commit:
     - name: check
       glob: "**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,json,jsonc,py}"
       run: |
-        node scripts/check.mjs --skip-lint
+        node scripts/check.mjs --skip-lint || exit 1
         if ! git diff --quiet -- server/openapi.json server/src/shared/db/tables.gen.ts web/generated extension/generated; then
           echo "Generated files changed during the check. Review and stage them, then commit again."
           exit 1
