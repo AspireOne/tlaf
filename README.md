@@ -1,0 +1,23 @@
+# Tl;Af
+
+_Too long; already forgot._ Records Google Meet calls from the browser, writes them down in Czech, and turns them into notes that link to the moment something was said. Self-hosted; speech is transcribed on your own machine.
+
+- **No bot.** A browser extension records the call you are in, once you click. Tell the others yourself.
+- **Notes you can check.** Every point has a timestamp that plays the recording from there.
+- **Private until shared.** A link can open a meeting to people with an account, or to anyone.
+
+## Run it on your computer
+
+You need Docker and a [DeepSeek API key](https://platform.deepseek.com/api_keys), which writes the notes.
+
+```sh
+cp .env.example .env      # fill in DEEPSEEK_API_KEY
+docker compose up --build --detach
+docker compose logs app   # shows the link that creates the first account
+```
+
+Open the link, then follow the steps on the page to install the extension in Chrome or Brave. The first start also downloads the speech model, about 1 GB.
+
+The speech worker needs 3 GB of memory. An eight-core laptop processor transcribes about four times faster than people talk, and does so during the call, so the notes are ready soon after it ends.
+
+To run it for several people, see [deployment](docs/deployment.md). To work on it, see [AGENTS.md](AGENTS.md).

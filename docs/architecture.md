@@ -1,0 +1,40 @@
+# Architecture
+
+```text
+Meet tab                     server                                 browser
+ page script ─ audio, who ─▶ recording ─▶ SQLite + audio files ◀──── library, player
+ speaks ─ (extension queue)      │ jobs
+                                 ├─ transcribe ─▶ stt worker (CPU)
+                                 ├─ mix ────────▶ ffmpeg, the playable recording
+                                 └─ summarize ──▶ DeepSeek
+```
+
+## Recording
+
+**From the participant's tab, not by a bot.** Meet turns away automated guests, and a bot that logs in needs an account and a browser per call. The person who records is in the call anyway. The price: only their browser can record, and closing the tab ends the recording.
+
+**Each audio channel is recorded separately** and mixed only for playback. People who talk over each other mostly end up on different channels, so both stay readable. How Meet produces the channels: [Google Meet](google-meet.md).
+
+**Silence is not uploaded.** Every piece of audio carries its position, so gaps cost nothing and pieces can arrive late.
+
+**The extension queues uploads in IndexedDB** and sends them in order, one at a time. A take ends with a `finish` in the same queue, so it never overtakes the audio. When the browser disappears without one, the server ends the recording itself after `abandonAfterMinutes`; audio that turns up later is still added.
+
+**One recording per call** is a unique index on the call's code, not a check in the code. Recording the same call again within `resumeWithinMinutes` continues the meeting with another take, because reloading the Meet tab ends the first one.
+
+## Processing
+
+Jobs live in SQLite and survive a restart. A meeting has at most one waiting job of each kind.
+
+**Transcription runs during the call.** Each job takes one slice of every channel and then queues itself again, so meetings recorded at the same time take turns. A slice ends at a pause; speech still going on at its end waits for the next one, so no sentence is cut in half.
+
+**Speakers are named at the end**, when all the evidence is in, by matching when each channel had speech with when Meet showed each participant as speaking. `attribute-speakers.ts` explains the matching.
+
+**The model that writes the notes refers to transcript lines by number**, and the server turns the numbers into timestamps. A number that does not exist fails the job, which asks again. The model never writes a time itself.
+
+**The transcript is what the speech model heard.** Letting a language model correct it fixed many words but also replaced some with a confident wrong guess, which nobody would notice. The notes are written with the instruction to see through such errors, and take the owner's glossary into account.
+
+## Access
+
+A meeting belongs to whoever recorded it. Others only reach it through its share link, whose token is random and stays the same when access is switched off and on. Accounts are created by invitation, so there is no public registration to protect.
+
+The extension uses the session cookie of the web app. It can, because its manifest names the server's address, and that is why each build belongs to one server.
