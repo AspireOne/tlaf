@@ -41,23 +41,6 @@ export async function startJobRunner({ db, handlers, concurrency, now }: Options
       if (signal.aborted) return;
       const { gaveUp } = await failJob(db, job, now());
       log.error({ err: error, kind, meetingId, attempt: job.attempts + 1, gaveUp }, "Job failed");
-      // A missing mix only costs playback. While recording, new audio queues the job again.
-      if (gaveUp && kind !== "mix") {
-        await db
-          .updateTable("meeting")
-          .set({ status: "failed", error: kind })
-          .where("id", "=", meetingId)
-          .where("status", "=", kind === "summarize" ? "summarizing" : "transcribing")
-          // More audio arrived meanwhile, and the same work waits to be done again.
-          .where("id", "not in", (eb) =>
-            eb
-              .selectFrom("job")
-              .select("job.meetingId")
-              .where("job.kind", "=", kind)
-              .where("job.state", "=", "queued"),
-          )
-          .execute();
-      }
     }
   }
 

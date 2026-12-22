@@ -19,7 +19,7 @@ export function InstallGuide() {
       </li>
       <li>Klikněte na „Načíst rozbalené“ a vyberte tu složku.</li>
       <li>
-        Připojte se k hovoru v Google Meet. Vlevo nahoře se objeví tlačítko Nahrávat. Pokud ne,
+        Připojte se k hovoru v Google Meet. Vlevo dole se objeví tlačítko Nahrávat. Pokud ne,
         obnovte stránku hovoru.
       </li>
     </ol>

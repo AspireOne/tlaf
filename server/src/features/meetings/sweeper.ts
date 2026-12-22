@@ -26,25 +26,28 @@ export async function sweep(
 ): Promise<void> {
   const silentSince = now.subtract({ minutes: settings.recording.abandonAfterMinutes });
   const lateAudioSince = silentSince.subtract({ hours: LATE_AUDIO_HOURS });
-  const silent = await db
-    .selectFrom("meeting")
-    .select(["id", "status"])
-    .where("lastContactAt", "<", formatInstant(silentSince))
-    .where((eb) =>
-      eb.or([
-        eb("status", "=", "recording"),
-        // A browser that crashed may send the rest of its audio once it is back, but no word that
-        // this was all.
-        eb("status", "=", "ready").and("lastContactAt", ">=", formatInstant(lateAudioSince)),
-      ]),
-    )
-    .execute();
-  for (const { id, status } of silent) {
-    if (status === "recording") {
-      log.warn({ meetingId: id }, "The recorder disappeared; processing what arrived");
+  // In one transaction, so that no recorder comes back between the look and the end.
+  await db.transaction().execute(async (trx) => {
+    const silent = await trx
+      .selectFrom("meeting")
+      .select(["id", "status"])
+      .where("lastContactAt", "<", formatInstant(silentSince))
+      .where((eb) =>
+        eb.or([
+          eb("status", "=", "recording"),
+          // A browser that crashed may send the rest of its audio once it is back, but no word
+          // that this was all.
+          eb("status", "=", "ready").and("lastContactAt", ">=", formatInstant(lateAudioSince)),
+        ]),
+      )
+      .execute();
+    for (const { id, status } of silent) {
+      if (status === "recording") {
+        log.warn({ meetingId: id }, "The recorder disappeared; processing what arrived");
+      }
+      await finishMeeting(trx, now, id);
     }
-    await db.transaction().execute((trx) => finishMeeting(trx, now, id));
-  }
+  });
 
   await db
     .updateTable("meeting")

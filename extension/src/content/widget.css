@@ -1,6 +1,7 @@
 :host {
   position: fixed;
-  top: 16px;
+  /* The one corner Meet leaves empty. */
+  bottom: 20px;
   left: 16px;
   z-index: 2147483647;
 }

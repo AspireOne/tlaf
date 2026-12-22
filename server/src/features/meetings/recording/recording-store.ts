@@ -251,7 +251,7 @@ export async function finishMeeting(
   await startProcessing(trx, now, meetingId);
 }
 
-async function hasUntranscribedAudio(
+export async function hasUntranscribedAudio(
   trx: Transaction<Database>,
   meetingId: string,
 ): Promise<boolean> {
@@ -264,12 +264,7 @@ async function hasUntranscribedAudio(
     )
     .select("chunk.seq")
     .where("chunk.meetingId", "=", meetingId)
-    .where((eb) =>
-      eb.or([
-        eb("progress.transcribedUntilMs", "is", null),
-        eb("chunk.endMs", ">", eb.ref("progress.transcribedUntilMs").$notNull()),
-      ]),
-    )
+    .where("chunk.endMs", ">", (eb) => eb.fn.coalesce("progress.transcribedUntilMs", eb.val(0)))
     .limit(1)
     .executeTakeFirst();
   return row != null;

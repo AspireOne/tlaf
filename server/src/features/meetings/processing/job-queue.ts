@@ -67,8 +67,8 @@ export async function completeJob(db: Kysely<Database>, job: Job): Promise<void>
 }
 
 /**
- * Schedules another attempt, or gives up. Returns whether it gave up. Does nothing when the job is
- * gone: its meeting was deleted.
+ * Schedules another attempt, or gives up and marks the meeting as failed. Returns whether it gave
+ * up. Does nothing when the job is gone: its meeting was deleted.
  */
 export async function failJob(
   db: Kysely<Database>,
@@ -83,7 +83,11 @@ export async function failJob(
       .where("id", "=", job.id)
       .returning("id")
       .executeTakeFirst();
-    if (failed == null || gaveUp) return;
+    if (failed == null) return;
+    if (gaveUp) {
+      await failMeeting(trx, job);
+      return;
+    }
     const waitSeconds = settings.jobs.retryAfterSeconds * 2 ** job.attempts;
     await enqueueJob(trx, job.meetingId, job.kind, now.add({ seconds: waitSeconds }));
     await trx
@@ -95,6 +99,26 @@ export async function failJob(
       .execute();
   });
   return { gaveUp };
+}
+
+async function failMeeting(trx: Transaction<Database>, { meetingId, kind }: Job): Promise<void> {
+  // A missing mix only costs playback.
+  if (kind === "mix") return;
+  await trx
+    .updateTable("meeting")
+    .set({ status: "failed", error: kind })
+    .where("id", "=", meetingId)
+    // While recording, new audio queues the job again.
+    .where("status", "=", kind === "summarize" ? "summarizing" : "transcribing")
+    // More audio arrived meanwhile, and the same work waits to be done again.
+    .where("id", "not in", (eb) =>
+      eb
+        .selectFrom("job")
+        .select("job.meetingId")
+        .where("job.kind", "=", kind)
+        .where("job.state", "=", "queued"),
+    )
+    .execute();
 }
 
 /** Jobs that were running when the server stopped start over. */

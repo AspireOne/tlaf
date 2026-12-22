@@ -1,4 +1,5 @@
 import { createWindow } from "#/features/meetings/pcm.ts";
+import { hasUntranscribedAudio } from "#/features/meetings/recording/recording-store.ts";
 import { logger } from "#/shared/logger.ts";
 
 import { attributeSpeakers, MIC_CHANNEL } from "./attribute-speakers.ts";
@@ -141,7 +142,18 @@ async function finishTranscript(
   const speakers = attributeSpeakers(segments, spans);
   const unnamed = segments.filter((s) => s.channel !== MIC_CHANNEL && !speakers.has(s.id)).length;
 
-  await db.transaction().execute(async (trx) => {
+  const isFinished = await db.transaction().execute(async (trx) => {
+    const meeting = await trx
+      .selectFrom("meeting")
+      .select("status")
+      .where("id", "=", meetingId)
+      .executeTakeFirst();
+    // The recorder came back meanwhile, or the meeting was deleted.
+    if (meeting?.status !== "transcribing") return false;
+    if (await hasUntranscribedAudio(trx, meetingId)) {
+      await enqueueJob(trx, meetingId, "transcribe", now);
+      return false;
+    }
     for (const { id, channel } of segments) {
       const deviceName = names.get(speakers.get(id) ?? "");
       const speaker = deviceName ?? (channel === MIC_CHANNEL ? ownerName : null);
@@ -155,6 +167,8 @@ async function finishTranscript(
       .where("id", "=", meetingId)
       .execute();
     if (!isEmpty) await enqueueJob(trx, meetingId, "summarize", now);
+    return true;
   });
+  if (!isFinished) return;
   log.info({ meetingId, segments: segments.length, unnamed }, "Transcript finished");
 }

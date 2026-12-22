@@ -261,6 +261,67 @@ test("deleting a meeting deletes its audio and ends its link", async () => {
   await expect(app.audioFiles.readChunk(take.meetingId, take.takeId, 0)).rejects.toThrow("ENOENT");
 });
 
+test("a meeting is deleted even when its files cannot be right away", async () => {
+  const { app, anna, path } = await arrangeReadyMeeting();
+  vi.spyOn(app.audioFiles, "deleteAll").mockRejectedValue(new Error("Disk error"));
+
+  await anna.ok("DELETE", path);
+
+  expect(await anna.ok("GET", "/meetings")).toEqual([]);
+});
+
+/**
+ * A recorded meeting with its audio transcribed, and the last step of its transcript: naming the
+ * speakers. `meanwhile` happens in the middle of that step.
+ */
+async function arrangeLastStep() {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  const transcribe = (db: TestApp["db"]) =>
+    createTranscribeHandler({ ...app, db, stt })(take.meetingId, new AbortController().signal);
+  await transcribe(app.db);
+
+  const finish = async (meanwhile: () => Promise<unknown>) => {
+    let isDone = false;
+    const db = app.db.withPlugin({
+      transformQuery: ({ node }) => node,
+      async transformResult({ result }) {
+        if (!isDone && result.rows.some((row) => "ownerName" in row)) {
+          isDone = true;
+          await meanwhile();
+        }
+        return result;
+      },
+    });
+    await transcribe(db);
+    expect(isDone).toBe(true);
+  };
+  return { app, anna, take, finish };
+}
+
+test("a recording that goes on while its transcript is being finished stays a recording", async () => {
+  const { anna, take, finish } = await arrangeLastStep();
+
+  await finish(() => startRecording(anna));
+
+  expect(await anna.ok("GET", `/meetings/${take.meetingId}`)).toMatchObject({
+    status: "recording",
+  });
+});
+
+test("audio that arrives while the transcript is being finished is still transcribed", async () => {
+  const { app, anna, take, finish } = await arrangeLastStep();
+
+  await finish(() => anna.ok("PUT", uploadPath(take, 1, 60_000), tone()));
+  await processUntil(app, take.meetingId, "ready");
+
+  const { transcript } = await anna.ok<Meeting>("GET", `/meetings/${take.meetingId}`);
+  expect(transcript.map(({ startMs }) => startMs)).toEqual([0, 60_000]);
+});
+
 test("deleting a meeting while it is being transcribed stops the work quietly", async () => {
   const app = await createTestApp();
   const [anna, boris] = [await app.signUp("Anna"), await app.signUp("Boris")];

@@ -41,17 +41,18 @@ export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
     try {
       const db = await database;
       let skippedUntil = 0;
-      let isWaiting = false;
+      /** Takes recorded while another account was signed in. They wait until that one is back. */
+      const waitingTakes = new Set<number>();
       for (;;) {
         const range = IDBKeyRange.lowerBound(skippedUntil, true);
         const cursor = await db.transaction("uploads").store.openCursor(range);
         if (cursor == null) break;
         const { key, value } = cursor;
-        const result = await trySend(value);
+        // Once one piece waits, so does the rest of its take: the server needs them in order.
+        const result = waitingTakes.has(value.takeId) ? "somebody-elses" : await trySend(value);
         if (result === "somebody-elses") {
-          // Recorded while another account was signed in. It waits until that one is back.
+          waitingTakes.add(value.takeId);
           skippedUntil = key;
-          isWaiting = true;
           continue;
         }
         report(result);
@@ -61,7 +62,8 @@ export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
         }
         await db.delete("uploads", key);
       }
-      if (!isWaiting) await chrome.alarms.clear(RETRY_ALARM);
+      // Not awaited: an upload added during the wait would find the queue busy and no alarm set.
+      if (waitingTakes.size === 0) void chrome.alarms.clear(RETRY_ALARM);
     } finally {
       isSending = false;
     }

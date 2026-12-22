@@ -44,6 +44,7 @@ test("queuing again only ever moves a job earlier", async () => {
 test("a failing job waits longer each time and is given up in the end", async () => {
   const { db, now, advance, first } = await arrange();
   const { maxAttempts, retryAfterSeconds } = settings.jobs;
+  await db.updateTable("meeting").set({ status: "summarizing" }).execute();
   await enqueueJob(db, first, "summarize", now());
 
   const outcomes: boolean[] = [];
@@ -57,6 +58,23 @@ test("a failing job waits longer each time and is given up in the end", async ()
 
   expect(outcomes).toEqual([...Array.from({ length: maxAttempts - 1 }, () => false), true]);
   expect(await claimJob(db, "summarize", now())).toBeNull();
+  const statusOf = db.selectFrom("meeting").select("status").where("id", "=", first);
+  expect(await statusOf.executeTakeFirst()).toEqual({ status: "failed" });
+});
+
+test("giving up does not fail a meeting whose work waits to be done again", async () => {
+  const { db, now, first } = await arrange();
+  await db.updateTable("meeting").set({ status: "summarizing" }).execute();
+  await enqueueJob(db, first, "summarize", now());
+  const job = await claimJob(db, "summarize", now());
+  if (job == null) throw new Error("The job is there");
+  await enqueueJob(db, first, "summarize", now());
+
+  await failJob(db, { ...job, attempts: settings.jobs.maxAttempts - 1 }, now());
+
+  const statusOf = db.selectFrom("meeting").select("status").where("id", "=", first);
+  expect(await statusOf.executeTakeFirst()).toEqual({ status: "summarizing" });
+  expect((await claimJob(db, "summarize", now()))?.meetingId).toBe(first);
 });
 
 test("work interrupted by a restart starts over", async () => {

@@ -208,9 +208,10 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     .openapi(deleteMeetingRoute, async (c) => {
       const { id } = await ownMeeting(c, c.req.valid("param").meetingId);
       await db.deleteFrom("meeting").where("id", "=", id).execute();
-      // If anything stays behind, the sweeper deletes it.
-      await audioFiles.deleteAll(id);
       log.info({ meetingId: id }, "Meeting deleted");
+      await audioFiles.deleteAll(id).catch((error: unknown) => {
+        log.error({ err: error, meetingId: id }, "Audio stayed behind; the sweeper deletes it");
+      });
       return c.body(null, 204);
     })
     .openapi(shareMeetingRoute, async (c) => {
