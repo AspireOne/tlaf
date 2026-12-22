@@ -37,3 +37,7 @@ export function formatDuration(ms: number): string {
   const rest = minutes % 60;
   return [hours > 0 && `${hours} h`, rest > 0 && `${rest} min`].filter(Boolean).join(" ");
 }
+
+/** A part of a whole: "24 %", or "< 1 %" for somebody who said a word. */
+export const formatShare = (share: number) =>
+  share < 0.005 ? "< 1\u00A0%" : `${Math.round(share * 100)}\u00A0%`;

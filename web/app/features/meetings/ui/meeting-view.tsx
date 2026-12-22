@@ -4,7 +4,7 @@ import { usePlayer } from "@/features/meetings/hooks/use-player";
 import { usePlayerKeys } from "@/features/meetings/hooks/use-player-keys";
 import { findCurrentBlock } from "@/features/meetings/lib/current-block";
 import { listSpeakers, type Speaker } from "@/features/meetings/lib/speakers";
-import { formatDay, formatDuration, formatTime } from "@/shared/lib/format";
+import { formatDay, formatDuration, formatShare, formatTime } from "@/shared/lib/format";
 
 import { PlayerDock } from "./player-dock";
 import { ProcessingNotice } from "./processing-notice";
@@ -103,7 +103,7 @@ function SpeakerShares({ speakers }: { speakers: readonly Speaker[] }) {
         <li key={name} className="flex items-center gap-2">
           <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: color }} />
           {name}
-          <span className="text-muted-foreground tabular-nums">{Math.round(share * 100)} %</span>
+          <span className="text-muted-foreground tabular-nums">{formatShare(share)}</span>
         </li>
       ))}
     </ul>
