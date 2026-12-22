@@ -20,5 +20,7 @@ export async function servePlayback(
   const path = audioFiles.playbackPath(meeting.id);
   const response = await serveStatic({ root: "/", path })(c, () => Promise.resolve());
   if (!(response instanceof Response)) throw missing();
+  // Hono does not know the file type, and Safari plays nothing without it.
+  response.headers.set("Content-Type", "audio/mp4");
   return response;
 }

@@ -1,16 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  createFileRoute,
-  Navigate,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 
 import { $api, ApiError } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 import { AppHeader } from "@/shell/app-header";
+import { SignInRedirect } from "@/shell/sign-in-redirect";
 
 /** Everything that needs an account. */
 export const Route = createFileRoute("/_app")({ component: AppLayout });
@@ -20,10 +15,9 @@ function AppLayout() {
   const signOut = $api.useMutation("delete", "/api/session");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { href } = useLocation();
 
   if (error instanceof ApiError && error.code === "signed_out") {
-    return <Navigate to="/sign-in" search={{ next: href }} replace />;
+    return <SignInRedirect />;
   }
   if (user == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
   return (

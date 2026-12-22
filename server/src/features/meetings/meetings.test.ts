@@ -142,6 +142,7 @@ test("a recorded call becomes a transcript, a summary and playable audio", async
     range: "bytes=0-99",
   });
   expect(part.status).toBe(206);
+  expect(part.headers.get("content-type")).toBe("audio/mp4");
   expect((await part.arrayBuffer()).byteLength).toBe(100);
 });
 
