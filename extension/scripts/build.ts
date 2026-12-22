@@ -1,12 +1,17 @@
-// Builds the extension into dist/, ready for "Load unpacked". It belongs to one server: the one
-// at PUBLIC_URL. Another output folder can be given as an argument.
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+// Builds the extension for one server, the one at PUBLIC_URL: into dist/, ready for "Load
+// unpacked", and as the archive the web app offers for download.
+//
+//   node scripts/build.ts [FOLDER]    builds into another folder, without the archive
+import { cp, glob, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { zipSync } from "fflate";
 import { build, type Plugin } from "rolldown";
 
 const PROJECT = join(import.meta.dirname, "..");
-const OUTPUT = process.argv[2] ?? join(PROJECT, "dist");
+const customOutput = process.argv[2];
+const OUTPUT = customOutput ?? join(PROJECT, "dist");
+const ARCHIVE = join(PROJECT, "../web/public/tlaf-extension.zip");
 const appUrl = new URL(process.env["PUBLIC_URL"] || "http://localhost:5300").origin;
 
 const MEET = "https://meet.google.com/*";
@@ -56,4 +61,11 @@ for (const part of ["page", "content", "background"]) {
 }
 await cp(join(PROJECT, "icons"), join(OUTPUT, "icons"), { recursive: true });
 await writeFile(join(OUTPUT, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+if (customOutput == null) {
+  const files: Record<string, Uint8Array> = {};
+  for await (const path of glob("**/*.*", { cwd: OUTPUT })) {
+    files[path] = await readFile(join(OUTPUT, path));
+  }
+  await writeFile(ARCHIVE, zipSync(files));
+}
 process.stdout.write(`Extension for ${appUrl} built in ${OUTPUT}\n`);

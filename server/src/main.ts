@@ -8,7 +8,7 @@ import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 import { startJobRunner } from "#/features/meetings/processing/job-runner.ts";
 import { createLlmClient } from "#/features/meetings/processing/llm-client.ts";
 import { createMixHandler } from "#/features/meetings/processing/mix-meeting.ts";
-import { createSttClient } from "#/features/meetings/processing/stt-client.ts";
+import { createSttClient, warmUp } from "#/features/meetings/processing/stt-client.ts";
 import { createSummarizeHandler } from "#/features/meetings/processing/summarize-meeting.ts";
 import { createTranscribeHandler } from "#/features/meetings/processing/transcribe-meeting.ts";
 import { startSweeper } from "#/features/meetings/sweeper.ts";
@@ -33,16 +33,14 @@ if (!(await hasUsers(db))) {
   );
 }
 
+const stt = createSttClient(config.sttUrl);
+void warmUp(stt);
+
 const jobRunner = await startJobRunner({
   db,
   now,
   handlers: {
-    transcribe: createTranscribeHandler({
-      db,
-      audioFiles,
-      now,
-      stt: createSttClient(config.sttUrl),
-    }),
+    transcribe: createTranscribeHandler({ db, audioFiles, now, stt }),
     mix: createMixHandler(db, audioFiles),
     summarize: createSummarizeHandler(db, createLlmClient(config.deepseekApiKey)),
   },

@@ -55,10 +55,12 @@ export const settings = {
   attribution: {
     /** Meet lights a speaker up this long after their voice starts, and puts them out this long
      * after it ends. Measured on a real call with five people. */
-    indicatorOnDelayMs: 500,
+    indicatorOnDelayMs: 400,
     indicatorOffDelayMs: 300,
     /** Shorter flickers of the indicator count as continuous speech. */
     indicatorGapMs: 700,
+    /** How far before and after an utterance the indicator is compared with it. */
+    surroundingsMs: 2000,
     /** How well (0 to 1) speech and indicator must match to name the speaker. */
     minSimilarity: 0.2,
   },

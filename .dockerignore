@@ -1,0 +1,13 @@
+# Only what the images copy. Never recordings, local databases or secrets.
+**/node_modules
+**/dist
+**/.env*
+**/.venv
+**/__pycache__
+**/*.sqlite*
+.git
+data
+samples
+artifacts
+docs
+web/public/tlaf-extension.zip

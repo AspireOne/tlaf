@@ -1,6 +1,6 @@
 import { settings } from "@tlaf/settings";
 
-const { indicatorOnDelayMs, indicatorOffDelayMs, indicatorGapMs, minSimilarity } =
+const { indicatorOnDelayMs, indicatorOffDelayMs, indicatorGapMs, surroundingsMs, minSimilarity } =
   settings.attribution;
 
 export const MIC_CHANNEL = "mic";
@@ -97,13 +97,17 @@ function toUtterances(segments: readonly SpokenSegment[]): Utterance[] {
 
 /**
  * How well the indicator's lit times match the utterance, from 0 to 1: the time both last,
- * divided by the time either does. Lighting up too early or too long counts against a match.
+ * divided by the time either does. Being lit just before or after counts against a match; what
+ * happens further away does not, because one light can last for many utterances.
  */
 function similarity(utterance: Utterance, lit: readonly Span[]): number {
-  const touching = lit.filter((span) => overlapMs(span, utterance) > 0);
-  const shared = touching.reduce((sum, span) => sum + overlapMs(span, utterance), 0);
-  const litTotal = touching.reduce((sum, span) => sum + durationMs(span), 0);
-  return shared / (durationMs(utterance) + litTotal - shared);
+  const surroundings = {
+    startMs: utterance.startMs - surroundingsMs,
+    endMs: utterance.endMs + surroundingsMs,
+  };
+  const shared = lit.reduce((sum, span) => sum + overlapMs(span, utterance), 0);
+  const litNearby = lit.reduce((sum, span) => sum + overlapMs(span, surroundings), 0);
+  return shared / (durationMs(utterance) + litNearby - shared);
 }
 
 const durationMs = (span: Span) => span.endMs - span.startMs;

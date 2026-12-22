@@ -1,5 +1,11 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { settings } from "@tlaf/settings";
 import { z } from "zod";
+
+import { logger } from "#/shared/logger.ts";
+
+const log = logger.child({ module: "stt" });
 
 const { transcription } = settings;
 
@@ -52,4 +58,24 @@ export function createSttClient(baseUrl: string): SttClient {
       return ResultSchema.parse(await response.json());
     },
   };
+}
+
+const WARM_UP_RETRY_MS = 5000;
+
+/**
+ * Loads the speech model, which a new machine first downloads, so that the first meeting does
+ * not wait for it. Keeps trying: the worker may start later than the server.
+ */
+export async function warmUp(stt: SttClient): Promise<void> {
+  const silence = new Int16Array(settings.recording.sampleRate);
+  for (;;) {
+    try {
+      await stt.transcribe(silence, { isFinal: true, signal: new AbortController().signal });
+      log.info("The speech model is ready");
+      return;
+    } catch (error) {
+      log.warn({ err: error }, "The speech worker is not ready yet");
+      await sleep(WARM_UP_RETRY_MS);
+    }
+  }
 }

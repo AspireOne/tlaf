@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "prepare": "lefthook install",
-    "dev": "pnpm --parallel --filter server --filter web --filter stt dev",
+    "dev": "pnpm --filter extension build && pnpm --parallel --filter server --filter web --filter stt dev",
     "api:sync": "pnpm --filter server openapi:generate && pnpm --filter web --filter extension api:sync",
     "check": "node scripts/check.mjs",
     "test": "vitest run",

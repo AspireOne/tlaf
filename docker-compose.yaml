@@ -1,0 +1,33 @@
+# The whole app. `docker compose up --build` runs it at http://localhost:3300; on a server, set
+# PUBLIC_URL. See docs/deployment.md.
+services:
+  app:
+    build:
+      context: .
+      args:
+        PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3300}
+    restart: unless-stopped
+    depends_on: [stt]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3300}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?Set DEEPSEEK_API_KEY in .env}
+      STT_URL: http://stt:8100
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      # Only this machine. A reverse proxy in front reaches the container directly.
+      - 127.0.0.1:3300:3300
+    volumes:
+      - data:/data
+
+  stt:
+    build: stt
+    restart: unless-stopped
+    environment:
+      # Leave some cores to others on a shared server; 0 uses all.
+      STT_THREADS: ${STT_THREADS:-0}
+    volumes:
+      - models:/models
+
+volumes:
+  data:
+  models:

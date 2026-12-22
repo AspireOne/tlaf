@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tlaf/settings": "workspace:*",
+    "fflate": "^0.8.2",
     "idb": "^8.0.3",
     "openapi-fetch": "catalog:"
   },
