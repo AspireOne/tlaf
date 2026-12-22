@@ -1,0 +1,27 @@
+{
+  "name": "extension",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*",
+    "#generated/*": "./generated/*"
+  },
+  "scripts": {
+    "build": "node --env-file-if-exists=../.env scripts/build.ts",
+    "api:sync": "openapi-typescript ../server/openapi.json -o generated/api-schema.ts"
+  },
+  "dependencies": {
+    "@tlaf/settings": "workspace:*",
+    "idb": "^8.0.3",
+    "openapi-fetch": "catalog:"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.32",
+    "@types/node": "catalog:",
+    "jsdom": "^31.0.1",
+    "openapi-typescript": "catalog:",
+    "rolldown": "^1.0.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

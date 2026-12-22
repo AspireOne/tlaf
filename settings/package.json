@@ -1,0 +1,6 @@
+{
+  "name": "@tlaf/settings",
+  "private": true,
+  "type": "module",
+  "exports": "./settings.ts"
+}

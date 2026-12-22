@@ -1,0 +1,8 @@
+{
+  "name": "stt",
+  "private": true,
+  "scripts": {
+    "dev": "uv run uvicorn stt.app:app --port 8100",
+    "check": "uv run ruff check . && uv run ty check && uv run pytest -q"
+  }
+}

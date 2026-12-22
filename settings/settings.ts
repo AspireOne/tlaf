@@ -1,0 +1,99 @@
+/**
+ * Every value worth tuning, in one place. The server, the extension and (through the server's
+ * requests) the speech worker all read it. Secrets and what differs per machine, such as ports
+ * and paths, are environment variables instead: see `.env.example`.
+ */
+export const settings = {
+  /** What the extension captures and how it sends it. */
+  recording: {
+    /** The speech model's native rate. Changing it means changing the model. */
+    sampleRate: 16_000,
+    /** Audio and speaking activity go to the server this often. Also the most a crash can lose. */
+    uploadEverySeconds: 5,
+    /** Silence is not sent. A channel opens when its peak passes the threshold (1 is full scale). */
+    silencePeak: 0.004,
+    /** Kept before the channel opened, so the first syllable survives. */
+    preRollMs: 320,
+    /** How long a channel stays open after its last sound. */
+    hangoverMs: 800,
+    /** How often the page is checked for who is speaking. */
+    speakingPollMs: 100,
+    /** Wait between attempts while the server cannot be reached. */
+    retrySeconds: 5,
+    /** A recording whose browser went silent for this long is closed and processed. */
+    abandonAfterMinutes: 5,
+    /** The largest accepted upload. One chunk of `uploadEverySeconds` is about 160 kB. */
+    maxChunkBytes: 2_000_000,
+  },
+
+  /** Speech to text. The model choice is explained in docs/speech-model.md. */
+  transcription: {
+    /** A model name known to onnx-asr, with its Hugging Face repository and pinned revision. */
+    model: "nemo-canary-1b-v2",
+    modelRepository: "istupakov/canary-1b-v2-onnx",
+    modelRevision: "onnx-asr-v0.13",
+    quantization: "int8",
+    language: "cs",
+    /** During a call, new audio is transcribed this often. */
+    duringCallEverySeconds: 60,
+    /** The most audio one step takes, so that calls at the same time share the model fairly. */
+    maxSliceSeconds: 120,
+    /** Speech closer together than this belongs to one segment. */
+    joinGapMs: 600,
+    /** Longer speech is cut at its quietest moment. The model's own limit is 40 seconds. */
+    maxSegmentSeconds: 25,
+    /** Shorter sounds are clicks and coughs. */
+    minSpeechMs: 250,
+    /** Speech probability (0 to 1) at which the voice detector fires. */
+    vadThreshold: 0.5,
+  },
+
+  /** Deciding who said what, from the moments Meet shows a participant as speaking. */
+  attribution: {
+    /** Meet lights a speaker up this long after their voice starts, and puts them out this long
+     * after it ends. Measured on a real call with five people. */
+    indicatorOnDelayMs: 500,
+    indicatorOffDelayMs: 300,
+    /** Shorter flickers of the indicator count as continuous speech. */
+    indicatorGapMs: 700,
+    /** How well (0 to 1) speech and indicator must match to name the speaker. */
+    minSimilarity: 0.2,
+  },
+
+  summary: {
+    baseUrl: "https://api.deepseek.com",
+    model: "deepseek-flash",
+    /** "low", "high" or "max". */
+    effort: "high",
+    language: "Czech",
+    timeoutSeconds: 300,
+  },
+
+  /** The mixed recording people play back. */
+  playback: {
+    bitrateKbps: 48,
+  },
+
+  /** Background work: how failures are retried. */
+  jobs: {
+    maxAttempts: 5,
+    /** Doubles with every attempt. */
+    retryAfterSeconds: 15,
+  },
+
+  retention: {
+    /** Audio is deleted this long after the meeting. Transcripts and summaries stay. */
+    audioDays: 30,
+    /** How often old audio, abandoned recordings and expired sessions are looked for. */
+    sweepEverySeconds: 60,
+  },
+
+  accounts: {
+    sessionDays: 60,
+    invitationDays: 7,
+    minPasswordLength: 10,
+    /** Failed sign-ins allowed per email address and window. */
+    maxFailedSignIns: 10,
+    failedSignInWindowMinutes: 15,
+  },
+} as const;

@@ -1,0 +1,32 @@
+min_version: 2.3.1
+glob_matcher: doublestar
+
+# Format and lint the staged files, then check the whole project.
+pre-commit:
+  piped: true
+  jobs:
+    - name: format
+      glob: "**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,json,jsonc,css,md,yml,yaml,html}"
+      run: node_modules/.bin/oxfmt --write --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+
+    - name: lint
+      glob: "**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"
+      run: node_modules/.bin/oxlint --fix --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+
+    - name: format and lint Python
+      root: stt/
+      glob: "**/*.py"
+      run: uv run ruff format {staged_files} && uv run ruff check --fix {staged_files}
+      stage_fixed: true
+
+    # The check regenerates derived files. If one changed, the commit would hold a stale copy.
+    - name: check
+      glob: "**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,json,jsonc,py}"
+      run: |
+        node scripts/check.mjs --skip-lint
+        if ! git diff --quiet -- server/openapi.json server/src/shared/db/tables.gen.ts web/generated extension/generated; then
+          echo "Generated files changed during the check. Review and stage them, then commit again."
+          exit 1
+        fi
