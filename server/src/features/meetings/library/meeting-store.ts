@@ -7,7 +7,7 @@ import { TopicsSchema } from "#/features/meetings/topics.ts";
 import { AppError } from "#/shared/http/errors.ts";
 
 import type { Database, MeetingTable } from "#/shared/db/schema.ts";
-import type { Kysely, Selectable } from "kysely";
+import type { ExpressionBuilder, Kysely, Selectable } from "kysely";
 
 export type MeetingRow = Selectable<MeetingTable>;
 
@@ -125,6 +125,13 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
 /** Until then the transcript is incomplete, and nobody in it has a name. */
 const isTranscribed = ({ status, error }: MeetingRow) =>
   status === "summarizing" || status === "ready" || (status === "failed" && error === "summarize");
+
+/** `isTranscribed` for a query. */
+export const whereTranscribed = (eb: ExpressionBuilder<Database, "meeting">) =>
+  eb.or([
+    eb("meeting.status", "in", ["summarizing", "ready"]),
+    eb("meeting.status", "=", "failed").and("meeting.error", "=", "summarize"),
+  ]);
 
 function toMeeting({ id, title, status, startedAt, durationMs, ...row }: MeetingRow) {
   return {

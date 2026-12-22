@@ -1,8 +1,10 @@
+import { keepPreviousData } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
+import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
 import { formatDay, formatDuration, formatTime } from "@/shared/lib/format";
 import { Input } from "@/shared/ui/input";
@@ -10,6 +12,7 @@ import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 
 import { UNTITLED } from "./title-field";
+import { TranscriptQuotes } from "./transcript-quotes";
 
 import type { components } from "@generated/api/schema";
 
@@ -23,6 +26,9 @@ const STATUS: Record<Meeting["status"], string | null> = {
   ready: null,
 };
 
+/** Shorter words are in every other sentence. */
+const MIN_QUOTE_SEARCH = 3;
+
 /** Every meeting by day, newest first. `emptyState` shows before the first one. */
 export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
   const [search, setSearch] = useState("");
@@ -30,10 +36,21 @@ export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
     refetchInterval: ({ state: { data } }) =>
       data?.some((meeting) => isProcessing(meeting)) === true && POLL_MS,
   });
+  const words = search.trim();
+  const isSearchingQuotes = words.length >= MIN_QUOTE_SEARCH;
+  const quoteSearch = $api.useQuery(
+    "get",
+    "/api/transcripts/search",
+    { params: { query: { words } } },
+    { enabled: isSearchingQuotes, placeholderData: keepPreviousData },
+  );
+  const quotes = (isSearchingQuotes ? quoteSearch.data : null) ?? [];
 
   if (meetings == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
   if (meetings.length === 0) return emptyState;
-  const found = meetings.filter((meeting) => matches(meeting, search));
+  const found = meetings.filter(({ title, speakers }) =>
+    matches([title ?? UNTITLED, ...speakers].join(" "), search),
+  );
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -45,15 +62,17 @@ export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
           />
           <Input
             type="search"
-            aria-label="Hledat schůzku"
-            placeholder="Název nebo účastník"
+            aria-label="Hledat ve schůzkách"
+            placeholder="Název, účastník, co zaznělo"
             className="h-9 bg-card pl-9"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
       </div>
-      {found.length === 0 && <p className="text-muted-foreground">Nic takového tu není.</p>}
+      {found.length === 0 && quotes.length === 0 && !quoteSearch.isFetching && (
+        <p className="text-muted-foreground">Nic takového tu není.</p>
+      )}
       <div className="flex flex-col gap-8">
         {[...Map.groupBy(found, ({ startedAt }) => formatDay(startedAt))].map(([day, group]) => (
           <section key={day}>
@@ -67,6 +86,7 @@ export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
             </ul>
           </section>
         ))}
+        {quotes.length > 0 && <TranscriptQuotes quotes={quotes} search={words} />}
       </div>
     </div>
   );
@@ -101,16 +121,3 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
     </li>
   );
 }
-
-/** Ignores case and Czech accents: "schuzka" finds "Schůzka". */
-function matches({ title, speakers }: Meeting, search: string): boolean {
-  const words = normalize(search).split(/\s+/u);
-  const text = normalize([title ?? UNTITLED, ...speakers].join(" "));
-  return words.every((word) => text.includes(word));
-}
-
-const normalize = (text: string) =>
-  text
-    .normalize("NFD")
-    .replaceAll(/\p{Diacritic}/gu, "")
-    .toLowerCase();

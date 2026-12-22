@@ -2,10 +2,10 @@ import { useCallback, useMemo, useRef, useState, type ComponentProps } from "rea
 
 const RATES = [1, 1.25, 1.5, 1.75, 2] as const;
 
-/** The state of the page's one `<audio>` element, which gets `audioProps`. */
-export function usePlayer() {
+/** The state of the page's one `<audio>` element, which gets `audioProps`. It waits at `startMs`. */
+export function usePlayer(startMs: number) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [currentMs, setCurrentMs] = useState(0);
+  const [currentMs, setCurrentMs] = useState(startMs);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rate, setRate] = useState<number>(RATES[0]);
 
@@ -32,12 +32,16 @@ export function usePlayer() {
       setCurrentMs(currentTarget.currentTime * 1000);
     return {
       ref: audioRef,
+      onLoadedMetadata: ({ currentTarget }) => {
+        // Not over a jump somebody made before the recording loaded.
+        if (currentTarget.currentTime === 0) currentTarget.currentTime = startMs / 1000;
+      },
       onTimeUpdate: readTime,
       onSeeking: readTime,
       onPlay: () => setIsPlaying(true),
       onPause: () => setIsPlaying(false),
     };
-  }, []);
+  }, [startMs]);
 
   return {
     audioProps,

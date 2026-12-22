@@ -182,6 +182,22 @@ test("after a reload of the Meet tab, the same meeting goes on at the right time
   expect((await startRecording(anna)).meetingId).not.toBe(first.meetingId);
 });
 
+test("search finds what was said in one's own meetings, without exact accents", async () => {
+  const { app, anna, take } = await arrangeReadyMeeting();
+  const search = (client: TestClient, words: string) =>
+    client.ok<{ meetingId: string }[]>("GET", `/transcripts/search?words=${words}`);
+
+  expect(await search(anna, "patek%20POSLU")).toMatchObject([
+    {
+      ...{ meetingId: take.meetingId, title: "Páteční zásilka", startMs: 0 },
+      ...{ speaker: "Anna", text: "Pošlu to v pátek." },
+    },
+  ]);
+  expect(await search(anna, "patek%20sobota")).toEqual([]);
+  expect(await search(anna, "%25")).toEqual([]);
+  expect(await search(await app.signUp("Boris"), "patek")).toEqual([]);
+});
+
 test("the transcript is shown once it is complete and its speakers have names", async () => {
   const app = await createTestApp();
   const anna = await app.signUp("Anna");

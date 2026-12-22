@@ -11,12 +11,26 @@ type TranscriptProps = {
   /** The block that sounds now, or -1. */
   currentIndex: number;
   isPlaying: boolean;
+  /** Somebody came to read the current block, so it is shown right away. */
+  isOpenedAtCurrent: boolean;
   onPlay: ((ms: number) => void) | null;
 };
 
 /** The whole transcript. While playing, the current block is marked and kept in view. */
-export function Transcript({ blocks, speakers, currentIndex, isPlaying, onPlay }: TranscriptProps) {
+export function Transcript({
+  blocks,
+  speakers,
+  currentIndex,
+  isPlaying,
+  isOpenedAtCurrent,
+  onPlay,
+}: TranscriptProps) {
   const listRef = useRef<HTMLOListElement>(null);
+  const openedIndex = useRef(isOpenedAtCurrent ? currentIndex : -1);
+
+  useEffect(() => {
+    listRef.current?.children[openedIndex.current]?.scrollIntoView({ block: "center" });
+  }, []);
 
   useEffect(() => {
     if (!isPlaying || currentIndex < 0) return;

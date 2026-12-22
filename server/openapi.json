@@ -373,6 +373,44 @@
           "transcribedMs",
           "audioPending"
         ]
+      },
+      "Quote": {
+        "type": "object",
+        "properties": {
+          "meetingId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startMs": {
+            "type": "integer"
+          },
+          "speaker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "meetingId",
+          "title",
+          "startedAt",
+          "startMs",
+          "speaker",
+          "text"
+        ]
       }
     },
     "parameters": {}
@@ -1071,6 +1109,49 @@
         "responses": {
           "204": {
             "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transcripts/search": {
+      "get": {
+        "operationId": "searchTranscripts",
+        "summary": "Finds what was said, ignoring case and accents.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "words",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quotes from your meetings, newest meetings first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Quote"
+                  }
+                }
+              }
+            }
           },
           "default": {
             "description": "The request failed. `code` says why.",

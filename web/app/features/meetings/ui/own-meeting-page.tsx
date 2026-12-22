@@ -10,7 +10,13 @@ import { MeetingView } from "./meeting-view";
 import { ShareDialog } from "./share-dialog";
 import { TitleField } from "./title-field";
 
-export function OwnMeetingPage({ meetingId }: { meetingId: string }) {
+export function OwnMeetingPage({
+  meetingId,
+  openAtMs,
+}: {
+  meetingId: string;
+  openAtMs: number | null;
+}) {
   const navigate = useNavigate();
   const params = { path: { meetingId } };
   const { data: meeting, error } = $api.useQuery(
@@ -32,6 +38,7 @@ export function OwnMeetingPage({ meetingId }: { meetingId: string }) {
       <title>{`${meeting.title ?? "Schůzka"} · Tl;Af`}</title>
       <MeetingView
         meeting={meeting}
+        openAtMs={openAtMs}
         audioUrl={`/api/meetings/${meetingId}/audio`}
         title={<TitleField meetingId={meetingId} title={meeting.title} />}
         actions={

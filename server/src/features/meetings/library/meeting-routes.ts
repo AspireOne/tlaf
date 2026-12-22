@@ -21,6 +21,7 @@ import {
   requireSharedMeeting,
   type MeetingRow,
 } from "./meeting-store.ts";
+import { searchTranscripts } from "./search-transcripts.ts";
 import { servePlayback } from "./serve-playback.ts";
 
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
@@ -79,6 +80,17 @@ const MeetingContentSchema = MeetingSchema.extend({
   audioPending: z.boolean(),
 }).openapi("MeetingContent");
 
+const QuoteSchema = z
+  .object({
+    meetingId: z.string(),
+    title: z.string().nullable(),
+    startedAt: z.iso.datetime(),
+    startMs: Ms,
+    speaker: z.string().nullable(),
+    text: z.string(),
+  })
+  .openapi("Quote");
+
 const ShareSchema = z.object({ access: z.enum(SHARE_ACCESS), url: z.string() }).openapi("Share");
 
 const OwnMeetingSchema = MeetingContentSchema.extend({ share: ShareSchema }).openapi("OwnMeeting");
@@ -102,6 +114,18 @@ const getMeetingRoute = createRoute({
   operationId: "getMeeting",
   request: { params: MeetingParams },
   responses: { 200: jsonResponse(OwnMeetingSchema, "One of your meetings."), ...errorResponses },
+});
+
+const searchTranscriptsRoute = createRoute({
+  method: "get",
+  path: "/transcripts/search",
+  operationId: "searchTranscripts",
+  summary: "Finds what was said, ignoring case and accents.",
+  request: { query: z.object({ words: z.string().trim().min(1).max(200) }) },
+  responses: {
+    200: jsonResponse(z.array(QuoteSchema), "Quotes from your meetings, newest meetings first."),
+    ...errorResponses,
+  },
 });
 
 const renameMeetingRoute = createRoute({
@@ -198,6 +222,10 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
         url: `${publicUrl}/s/${meeting.shareToken}`,
       };
       return c.json({ ...(await readMeetingContent(db, meeting)), share }, 200);
+    })
+    .openapi(searchTranscriptsRoute, async (c) => {
+      const { id } = await sessions.requireUser(c);
+      return c.json(await searchTranscripts(db, id, c.req.valid("query").words), 200);
     })
     .openapi(renameMeetingRoute, async (c) => {
       const { id } = await ownMeeting(c, c.req.valid("param").meetingId);

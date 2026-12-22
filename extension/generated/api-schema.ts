@@ -233,6 +233,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transcripts/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Finds what was said, ignoring case and accents. */
+        get: operations["searchTranscripts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meetings/{meetingId}/title": {
         parameters: {
             query?: never;
@@ -399,6 +416,15 @@ export interface components {
             transcript: components["schemas"]["TranscriptBlock"][];
             transcribedMs: number;
             audioPending: boolean;
+        };
+        Quote: {
+            meetingId: string;
+            title: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            startMs: number;
+            speaker: string | null;
+            text: string;
         };
     };
     responses: never;
@@ -936,6 +962,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    searchTranscripts: {
+        parameters: {
+            query: {
+                words: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quotes from your meetings, newest meetings first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"][];
+                };
             };
             /** @description The request failed. `code` says why. */
             default: {

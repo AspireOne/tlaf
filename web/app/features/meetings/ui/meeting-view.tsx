@@ -19,18 +19,21 @@ type Meeting = components["schemas"]["MeetingContent"];
 export function MeetingView({
   meeting,
   audioUrl,
+  openAtMs = null,
   title,
   actions,
   onToggleActionItem = null,
 }: {
   meeting: Meeting;
   audioUrl: string;
+  /** The moment to show first. */
+  openAtMs?: number | null;
   title: ReactNode;
   actions?: ReactNode;
   onToggleActionItem?: Parameters<typeof Summary>[0]["onToggle"];
 }) {
   const { status, summary, transcript, startedAt, durationMs, hasAudio } = meeting;
-  const player = usePlayer();
+  const player = usePlayer(openAtMs ?? 0);
   usePlayerKeys(player, hasAudio);
   const speakers = useMemo(() => listSpeakers(transcript), [transcript]);
   const onPlay = hasAudio ? player.playFrom : null;
@@ -66,7 +69,10 @@ export function MeetingView({
             <Transcript
               blocks={transcript}
               speakers={speakers}
-              currentIndex={hasAudio ? findCurrentBlock(transcript, player.currentMs) : -1}
+              currentIndex={
+                hasAudio || openAtMs != null ? findCurrentBlock(transcript, player.currentMs) : -1
+              }
+              isOpenedAtCurrent={openAtMs != null}
               isPlaying={player.isPlaying}
               onPlay={onPlay}
             />

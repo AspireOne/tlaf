@@ -53,6 +53,7 @@ beforeEach(() => {
   apiMockServer.use(
     http.get("/api/me", ({ response }) => response(200).json(USER)),
     http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(MEETING)),
+    http.get("/api/transcripts/search", ({ response }) => response(200).json([])),
   );
 });
 
@@ -201,6 +202,30 @@ test("without audio, timestamps are plain text and there is no player", async ()
   const transcript = await screen.findByRole("region", { name: "Přepis" });
   expect(within(transcript).getByText("1:05")).toBeVisible();
   expect(screen.queryByRole("button", { name: /Přehrát/u })).not.toBeInTheDocument();
+});
+
+test("search finds what was said and opens the meeting at that moment", async () => {
+  const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+  const quote = { meetingId: "m1", title: "Porada týmu", startedAt: MEETING.startedAt };
+  apiMockServer.use(
+    http.get("/api/meetings", ({ response }) => response(200).json([{ ...MEETING, speakers: [] }])),
+    http.get("/api/transcripts/search", ({ query, response }) =>
+      response(200).json(
+        query.get("words") === "patek"
+          ? [{ ...quote, startMs: 65_000, speaker: "Boris Malý", text: "V pátek." }]
+          : [],
+      ),
+    ),
+  );
+  renderApp("/");
+
+  await userEvent.type(await screen.findByRole("searchbox"), "patek");
+  await userEvent.click(await screen.findByRole("link", { name: /1:05.*V pátek\..*Boris Malý/u }));
+
+  const transcript = await screen.findByRole("region", { name: "Přepis" });
+  const current = within(transcript).getByRole("listitem", { current: true });
+  expect(current).toHaveTextContent("V pátek.");
+  expect(scrollIntoView.mock.contexts).toEqual([current]);
 });
 
 test("search finds a meeting by its title or people, without Czech accents", async () => {

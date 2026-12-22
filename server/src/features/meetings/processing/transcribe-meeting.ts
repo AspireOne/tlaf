@@ -1,5 +1,6 @@
 import { createWindow } from "#/features/meetings/pcm.ts";
 import { hasUntranscribedAudio } from "#/features/meetings/recording/recording-store.ts";
+import { toSearchText } from "#/features/meetings/search-text.ts";
 import { logger } from "#/shared/logger.ts";
 
 import { attributeSpeakers, MIC_CHANNEL } from "./attribute-speakers.ts";
@@ -92,6 +93,7 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
               startMs: slice.startMs + segment.startMs,
               endMs: slice.startMs + segment.endMs,
               text: segment.text,
+              searchText: toSearchText(segment.text),
             })),
           )
           .execute();
