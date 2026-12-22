@@ -84,7 +84,7 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
       >
         <span className="text-sm text-muted-foreground tabular-nums">{formatTime(startedAt)}</span>
         <span className="min-w-0">
-          <span className="block truncate font-medium">{title ?? UNTITLED}</span>
+          <span className="line-clamp-2 font-medium sm:line-clamp-1">{title ?? UNTITLED}</span>
           {speakers.length > 0 && (
             <span className="block truncate text-sm text-muted-foreground">
               {speakers.join(", ")}
