@@ -1,0 +1,30 @@
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+
+/** What went wrong, for the apps: they show their own Czech text for each code. */
+export const ERROR_CODES = {
+  invalid_request: 400,
+  wrong_credentials: 401,
+  signed_out: 401,
+  forbidden: 403,
+  not_found: 404,
+  already_recording: 409,
+  email_taken: 409,
+  processing: 409,
+  audio_deleted: 410,
+  invitation_invalid: 410,
+  too_many_attempts: 429,
+  internal: 500,
+} as const satisfies Record<string, ContentfulStatusCode>;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+/** Thrown by domain code; the app answers with the code's status and `{ code, message }`. */
+export class AppError extends Error {
+  override name = "AppError";
+  readonly code: ErrorCode;
+
+  constructor(code: ErrorCode, message: string) {
+    super(message);
+    this.code = code;
+  }
+}

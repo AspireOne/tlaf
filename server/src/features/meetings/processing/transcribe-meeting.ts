@@ -1,0 +1,159 @@
+import { createWindow } from "#/features/meetings/pcm.ts";
+import { logger } from "#/shared/logger.ts";
+
+import { attributeSpeakers, MIC_CHANNEL } from "./attribute-speakers.ts";
+import { enqueueJob } from "./job-queue.ts";
+import { nextSlice, type Slice } from "./next-slice.ts";
+
+import type { AudioFiles } from "#/features/meetings/audio-files.ts";
+import type { AudioChunkTable, Database } from "#/shared/db/schema.ts";
+import type { Clock } from "#/shared/time.ts";
+import type { SttClient } from "./stt-client.ts";
+import type { Kysely } from "kysely";
+
+const log = logger.child({ module: "transcribe" });
+
+export type TranscribeDependencies = {
+  db: Kysely<Database>;
+  audioFiles: AudioFiles;
+  stt: SttClient;
+  now: Clock;
+};
+
+/**
+ * Transcribes one slice of every channel that has new audio, then queues itself again, so
+ * meetings recorded at the same time take turns. When a finished meeting has nothing left, it
+ * names the speakers and hands over to the summary.
+ */
+export function createTranscribeHandler({ db, audioFiles, stt, now }: TranscribeDependencies) {
+  return async (meetingId: string, signal: AbortSignal): Promise<void> => {
+    const meeting = await db
+      .selectFrom("meeting")
+      .select(["status", "durationMs"])
+      .where("id", "=", meetingId)
+      .executeTakeFirst();
+    if (meeting?.status !== "recording" && meeting?.status !== "transcribing") return;
+
+    const heardUntilMs = meeting.status === "recording" ? meeting.durationMs : null;
+    const chunks = await db
+      .selectFrom("audioChunk")
+      .selectAll()
+      .where("meetingId", "=", meetingId)
+      .orderBy("startMs")
+      .execute();
+    const progress = new Map(
+      (
+        await db
+          .selectFrom("channelProgress")
+          .select(["channel", "transcribedUntilMs"])
+          .where("meetingId", "=", meetingId)
+          .execute()
+      ).map((row) => [row.channel, row.transcribedUntilMs]),
+    );
+
+    let hasMore = false;
+    for (const [channel, channelChunks] of Map.groupBy(chunks, (chunk) => chunk.channel)) {
+      const slice = nextSlice(channelChunks, progress.get(channel) ?? 0, heardUntilMs);
+      if (slice == null) continue;
+      const consumedMs = await transcribeSlice(meetingId, channel, slice, signal);
+      if (slice.isCut && consumedMs <= 0) throw new Error("The speech worker made no progress");
+      // An unfinished sentence waits for the audio that completes it.
+      hasMore ||= slice.isFinal || slice.isCut;
+    }
+
+    if (hasMore) await enqueueJob(db, meetingId, "transcribe", now());
+    else if (meeting.status === "transcribing") await finishTranscript(db, meetingId, now());
+  };
+
+  async function transcribeSlice(
+    meetingId: string,
+    channel: string,
+    slice: Slice<AudioChunkTable>,
+    signal: AbortSignal,
+  ): Promise<number> {
+    const window = createWindow(slice.startMs, slice.endMs);
+    for (const { takeId, seq, startMs } of slice.chunks) {
+      window.add(await audioFiles.readChunk(meetingId, takeId, seq), startMs);
+    }
+    const { isFinal } = slice;
+    const { segments, consumedMs } = await stt.transcribe(window.toPcm(), { isFinal, signal });
+    // A finished slice is done as a whole, whatever rounding the worker did.
+    const untilMs = isFinal ? slice.endMs : slice.startMs + consumedMs;
+
+    await db.transaction().execute(async (trx) => {
+      if (segments.length > 0) {
+        await trx
+          .insertInto("segment")
+          .values(
+            segments.map((segment) => ({
+              meetingId,
+              channel,
+              startMs: slice.startMs + segment.startMs,
+              endMs: slice.startMs + segment.endMs,
+              text: segment.text,
+            })),
+          )
+          .execute();
+      }
+      await trx
+        .insertInto("channelProgress")
+        .values({ meetingId, channel, transcribedUntilMs: untilMs })
+        .onConflict((conflict) =>
+          conflict.columns(["meetingId", "channel"]).doUpdateSet({ transcribedUntilMs: untilMs }),
+        )
+        .execute();
+    });
+    log.info(
+      { meetingId, channel, startMs: slice.startMs, untilMs, segments: segments.length },
+      "Slice transcribed",
+    );
+    return untilMs - slice.startMs;
+  }
+}
+
+async function finishTranscript(
+  db: Kysely<Database>,
+  meetingId: string,
+  now: Temporal.Instant,
+): Promise<void> {
+  const segments = await db
+    .selectFrom("segment")
+    .select(["id", "channel", "startMs", "endMs"])
+    .where("meetingId", "=", meetingId)
+    .execute();
+  const spans = await db
+    .selectFrom("speakingSpan")
+    .select(["deviceId", "startMs", "endMs"])
+    .where("meetingId", "=", meetingId)
+    .execute();
+  const participants = await db
+    .selectFrom("participant")
+    .select(["deviceId", "name"])
+    .where("meetingId", "=", meetingId)
+    .execute();
+  const names = new Map(participants.map(({ deviceId, name }) => [deviceId, name]));
+  const { ownerName } = await db
+    .selectFrom("meeting")
+    .innerJoin("user", "user.id", "meeting.ownerId")
+    .select("user.name as ownerName")
+    .where("meeting.id", "=", meetingId)
+    .executeTakeFirstOrThrow();
+  const speakers = attributeSpeakers(segments, spans);
+  const unnamed = segments.filter((s) => s.channel !== MIC_CHANNEL && !speakers.has(s.id)).length;
+
+  await db.transaction().execute(async (trx) => {
+    for (const { id, channel } of segments) {
+      const deviceName = names.get(speakers.get(id) ?? "");
+      const speaker = deviceName ?? (channel === MIC_CHANNEL ? ownerName : null);
+      await trx.updateTable("segment").set({ speaker }).where("id", "=", id).execute();
+    }
+    const isEmpty = segments.length === 0;
+    await trx
+      .updateTable("meeting")
+      .set({ status: isEmpty ? "ready" : "summarizing" })
+      .where("id", "=", meetingId)
+      .execute();
+    if (!isEmpty) await enqueueJob(trx, meetingId, "summarize", now);
+  });
+  log.info({ meetingId, segments: segments.length, unnamed }, "Transcript finished");
+}

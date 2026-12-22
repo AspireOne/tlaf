@@ -1,0 +1,76 @@
+import { join } from "node:path";
+
+import { serve } from "@hono/node-server";
+
+import { createApp } from "#/app.ts";
+import { createInvitation, hasUsers, invitationUrl } from "#/features/accounts/accounts-store.ts";
+import { createAudioFiles } from "#/features/meetings/audio-files.ts";
+import { startJobRunner } from "#/features/meetings/processing/job-runner.ts";
+import { createLlmClient } from "#/features/meetings/processing/llm-client.ts";
+import { createMixHandler } from "#/features/meetings/processing/mix-meeting.ts";
+import { createSttClient } from "#/features/meetings/processing/stt-client.ts";
+import { createSummarizeHandler } from "#/features/meetings/processing/summarize-meeting.ts";
+import { createTranscribeHandler } from "#/features/meetings/processing/transcribe-meeting.ts";
+import { startSweeper } from "#/features/meetings/sweeper.ts";
+import { loadConfig } from "#/shared/config.ts";
+import { createDatabase } from "#/shared/db/database.ts";
+import { migrateToLatest } from "#/shared/db/migrate.ts";
+import { logger } from "#/shared/logger.ts";
+
+const log = logger.child({ module: "main" });
+
+const config = loadConfig();
+const now = () => Temporal.Now.instant();
+const db = createDatabase(join(config.dataDir, "tlaf.sqlite"));
+await migrateToLatest(db);
+const audioFiles = createAudioFiles(config.dataDir);
+
+if (!(await hasUsers(db))) {
+  const { token } = await createInvitation(db, now(), { makesAdmin: true });
+  log.warn(
+    { url: invitationUrl(config.publicUrl, token) },
+    "There are no accounts yet. Open this link to create the first one",
+  );
+}
+
+const jobRunner = await startJobRunner({
+  db,
+  now,
+  handlers: {
+    transcribe: createTranscribeHandler({
+      db,
+      audioFiles,
+      now,
+      stt: createSttClient(config.sttUrl),
+    }),
+    mix: createMixHandler(db, audioFiles),
+    summarize: createSummarizeHandler(db, createLlmClient(config.deepseekApiKey)),
+  },
+  // The speech model already uses every core; more at once would only slow each other down.
+  concurrency: { transcribe: 1, mix: 1, summarize: 3 },
+});
+const sweeper = startSweeper(db, audioFiles, now);
+
+const { publicUrl, webDistDir } = config;
+const server = serve(
+  {
+    fetch: createApp({ db, audioFiles, publicUrl, webDistDir, now }).fetch,
+    hostname: config.host ?? undefined,
+    port: config.port,
+  },
+  (info) => log.info({ host: info.address, port: info.port, publicUrl }, "Server listening"),
+);
+
+function shutdown(signal: NodeJS.Signals) {
+  log.info({ signal }, "Shutting down");
+  void (async () => {
+    sweeper.stop();
+    await new Promise((resolve) => server.close(resolve));
+    await jobRunner.stop();
+    await db.destroy();
+    process.exit(0);
+  })();
+}
+
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);

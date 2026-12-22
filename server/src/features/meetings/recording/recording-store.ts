@@ -1,0 +1,276 @@
+import { randomBytes } from "node:crypto";
+
+import { settings } from "@tlaf/settings";
+
+import { BYTES_PER_SAMPLE, samplesToMs } from "#/features/meetings/pcm.ts";
+import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
+import { createToken } from "#/shared/auth/tokens.ts";
+import { isConstraintError } from "#/shared/db/constraint-errors.ts";
+import { AppError } from "#/shared/http/errors.ts";
+import { formatInstant } from "#/shared/time.ts";
+
+import type { AudioFiles } from "#/features/meetings/audio-files.ts";
+import type { Database } from "#/shared/db/schema.ts";
+import type { Kysely, Transaction } from "kysely";
+
+const { duringCallEverySeconds } = settings.transcription;
+
+export type Take = { meetingId: string; takeId: number };
+
+/**
+ * Starts recording a call. When its owner is already recording it (the Meet tab was reloaded),
+ * the same meeting continues with another take.
+ */
+export async function startRecording(
+  db: Kysely<Database>,
+  now: Temporal.Instant,
+  ownerId: number,
+  { meetCode, title }: { meetCode: string; title: string | null },
+): Promise<Take> {
+  try {
+    return await db.transaction().execute(async (trx) => {
+      const active = await trx
+        .selectFrom("meeting")
+        .select(["id", "ownerId", "startedAt"])
+        .where("meetCode", "=", meetCode)
+        .where("status", "=", "recording")
+        .executeTakeFirst();
+      if (active != null) {
+        if (active.ownerId !== ownerId) throw alreadyRecording();
+        const elapsedMs = now.since(Temporal.Instant.from(active.startedAt)).total("milliseconds");
+        return { meetingId: active.id, takeId: await insertTake(trx, active.id, elapsedMs) };
+      }
+      const meetingId = randomBytes(9).toString("base64url");
+      await trx
+        .insertInto("meeting")
+        .values({
+          id: meetingId,
+          ownerId,
+          meetCode,
+          title,
+          status: "recording",
+          startedAt: formatInstant(now),
+          lastContactAt: formatInstant(now),
+          shareToken: createToken(),
+        })
+        .execute();
+      return { meetingId, takeId: await insertTake(trx, meetingId, 0) };
+    });
+  } catch (error) {
+    if (isConstraintError(error, "unique")) throw alreadyRecording();
+    throw error;
+  }
+}
+
+const alreadyRecording = () =>
+  new AppError("already_recording", "Somebody else is already recording this call");
+
+async function insertTake(
+  trx: Transaction<Database>,
+  meetingId: string,
+  offsetMs: number,
+): Promise<number> {
+  const { id } = await trx
+    .insertInto("take")
+    .values({ meetingId, offsetMs: Math.round(offsetMs) })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return id;
+}
+
+/** The take of a recording this person owns, whose audio still exists. */
+async function requireTake(db: Kysely<Database>, ownerId: number, takeId: number) {
+  const take = await db
+    .selectFrom("take")
+    .innerJoin("meeting", "meeting.id", "take.meetingId")
+    .select(["take.id", "take.meetingId", "take.offsetMs", "meeting.audioDeletedAt"])
+    .where("take.id", "=", takeId)
+    .where("meeting.ownerId", "=", ownerId)
+    .executeTakeFirst();
+  if (take == null) throw new AppError("not_found", "No such recording");
+  if (take.audioDeletedAt != null) throw new AppError("audio_deleted", "The audio was deleted");
+  return take;
+}
+
+/** Stores a piece of audio. Sending the same piece again changes nothing. */
+export async function addAudio(
+  db: Kysely<Database>,
+  audioFiles: AudioFiles,
+  now: Temporal.Instant,
+  ownerId: number,
+  chunk: { takeId: number; seq: number; channel: string; startMs: number; pcm: Uint8Array },
+): Promise<void> {
+  const { takeId, seq, channel, pcm } = chunk;
+  if (pcm.length === 0 || pcm.length % BYTES_PER_SAMPLE !== 0) {
+    throw new AppError("invalid_request", "The audio must be 16-bit samples");
+  }
+  const { meetingId, offsetMs } = await requireTake(db, ownerId, takeId);
+  await audioFiles.writeChunk(meetingId, takeId, seq, pcm);
+  const startMs = offsetMs + chunk.startMs;
+  const endMs = startMs + samplesToMs(pcm.length / BYTES_PER_SAMPLE);
+
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto("audioChunk")
+      .values({ takeId, seq, meetingId, channel, startMs, endMs })
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
+    await keepAlive(trx, now, meetingId, endMs);
+    const { status } = await trx
+      .selectFrom("meeting")
+      .select("status")
+      .where("id", "=", meetingId)
+      .executeTakeFirstOrThrow();
+    if (status === "recording") {
+      await enqueueJob(trx, meetingId, "transcribe", now.add({ seconds: duringCallEverySeconds }));
+    }
+  });
+}
+
+export type Activity = {
+  /** How far into the take the recorder has listened. */
+  untilMs: number;
+  participants: { deviceId: string; name: string }[];
+  speaking: { deviceId: string; startMs: number; endMs: number }[];
+};
+
+/** Stores who Meet showed as speaking. Also the recorder's sign of life during silence. */
+export async function addActivity(
+  db: Kysely<Database>,
+  now: Temporal.Instant,
+  ownerId: number,
+  takeId: number,
+  { untilMs, participants, speaking }: Activity,
+): Promise<void> {
+  const { meetingId, offsetMs } = await requireTake(db, ownerId, takeId);
+  await db.transaction().execute(async (trx) => {
+    if (participants.length > 0) {
+      await trx
+        .insertInto("participant")
+        .values(participants.map((participant) => ({ meetingId, ...participant })))
+        .onConflict((conflict) =>
+          conflict
+            .columns(["meetingId", "deviceId"])
+            .doUpdateSet((eb) => ({ name: eb.ref("excluded.name") })),
+        )
+        .execute();
+    }
+    if (speaking.length > 0) {
+      await trx
+        .insertInto("speakingSpan")
+        .values(
+          speaking.map(({ deviceId, startMs, endMs }) => ({
+            meetingId,
+            deviceId,
+            startMs: offsetMs + startMs,
+            endMs: offsetMs + endMs,
+          })),
+        )
+        .onConflict((conflict) =>
+          conflict
+            .columns(["meetingId", "deviceId", "startMs"])
+            .doUpdateSet((eb) => ({ endMs: eb.ref("excluded.endMs") })),
+        )
+        .execute();
+    }
+    await keepAlive(trx, now, meetingId, offsetMs + untilMs);
+  });
+}
+
+async function keepAlive(
+  trx: Transaction<Database>,
+  now: Temporal.Instant,
+  meetingId: string,
+  untilMs: number,
+): Promise<void> {
+  await trx
+    .updateTable("meeting")
+    .set((eb) => ({
+      lastContactAt: formatInstant(now),
+      durationMs: eb.fn<number>("max", ["durationMs", eb.val(untilMs)]),
+    }))
+    .where("id", "=", meetingId)
+    .execute();
+}
+
+/** Ends the recording a take belongs to. */
+export async function finishRecording(
+  db: Kysely<Database>,
+  now: Temporal.Instant,
+  ownerId: number,
+  takeId: number,
+): Promise<void> {
+  const { meetingId } = await requireTake(db, ownerId, takeId);
+  await finishMeeting(db, now, meetingId);
+}
+
+/**
+ * Moves a recorded meeting on to processing. Does nothing when that already happened, unless
+ * audio arrived since (the recorder was offline for longer than we waited): then the meeting is
+ * processed again from the start.
+ */
+export async function finishMeeting(
+  db: Kysely<Database>,
+  now: Temporal.Instant,
+  meetingId: string,
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    const { status } = await trx
+      .selectFrom("meeting")
+      .select("status")
+      .where("id", "=", meetingId)
+      .executeTakeFirstOrThrow();
+    if (status === "recording") {
+      await trx
+        .updateTable("meeting")
+        .set({ status: "transcribing" })
+        .where("id", "=", meetingId)
+        .execute();
+      await enqueueJob(trx, meetingId, "transcribe", now);
+      await enqueueJob(trx, meetingId, "mix", now);
+      return;
+    }
+    if (await hasUntranscribedAudio(trx, meetingId)) await restartProcessing(trx, now, meetingId);
+  });
+}
+
+async function hasUntranscribedAudio(
+  trx: Transaction<Database>,
+  meetingId: string,
+): Promise<boolean> {
+  const row = await trx
+    .selectFrom("audioChunk as chunk")
+    .leftJoin("channelProgress as progress", (join) =>
+      join
+        .onRef("progress.meetingId", "=", "chunk.meetingId")
+        .onRef("progress.channel", "=", "chunk.channel"),
+    )
+    .select("chunk.seq")
+    .where("chunk.meetingId", "=", meetingId)
+    .where((eb) =>
+      eb.or([
+        eb("progress.transcribedUntilMs", "is", null),
+        eb("chunk.endMs", ">", eb.ref("progress.transcribedUntilMs").$notNull()),
+      ]),
+    )
+    .limit(1)
+    .executeTakeFirst();
+  return row != null;
+}
+
+/** Transcribes and summarizes a finished meeting again. Its title stays. */
+export async function restartProcessing(
+  trx: Transaction<Database>,
+  now: Temporal.Instant,
+  meetingId: string,
+): Promise<void> {
+  await trx.deleteFrom("segment").where("meetingId", "=", meetingId).execute();
+  await trx.deleteFrom("channelProgress").where("meetingId", "=", meetingId).execute();
+  await trx
+    .updateTable("meeting")
+    .set({ status: "transcribing", error: null })
+    .where("id", "=", meetingId)
+    .execute();
+  await enqueueJob(trx, meetingId, "transcribe", now);
+  await enqueueJob(trx, meetingId, "mix", now);
+}

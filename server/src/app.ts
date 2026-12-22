@@ -1,0 +1,98 @@
+import { serveStatic } from "@hono/node-server/serve-static";
+import { OpenAPIHono } from "@hono/zod-openapi";
+import { HTTPException } from "hono/http-exception";
+import { secureHeaders } from "hono/secure-headers";
+
+import { createAccountsRoutes } from "#/features/accounts/accounts-routes.ts";
+import { createHealthRoutes } from "#/features/health/health-routes.ts";
+import { createMeetingRoutes } from "#/features/meetings/library/meeting-routes.ts";
+import { createRecordingRoutes } from "#/features/meetings/recording/recording-routes.ts";
+import { createSessions } from "#/shared/auth/sessions.ts";
+import { AppError, ERROR_CODES } from "#/shared/http/errors.ts";
+import { logger } from "#/shared/logger.ts";
+
+import type { AudioFiles } from "#/features/meetings/audio-files.ts";
+import type { Database } from "#/shared/db/schema.ts";
+import type { Clock } from "#/shared/time.ts";
+import type { ErrorHandler, MiddlewareHandler } from "hono";
+import type { Kysely } from "kysely";
+
+const log = logger.child({ module: "http" });
+
+const API_PREFIX = "/api";
+/** Vite puts the hashed bundles here; their names change with their content. */
+const WEB_ASSETS_PATH = "/assets/*";
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
+export const OPENAPI_CONFIG = { openapi: "3.1.0", info: { title: "Tl;Af API", version: "1" } };
+
+export type AppDependencies = {
+  db: Kysely<Database>;
+  audioFiles: AudioFiles;
+  /** The origin people open the app at, for links and the session cookie. */
+  publicUrl: string;
+  /** The built web app to serve next to the API; null in development and tests. */
+  webDistDir: string | null;
+  now: Clock;
+};
+
+export function createApp({ webDistDir, ...deps }: AppDependencies) {
+  const sessions = createSessions(deps.db, deps.publicUrl, deps.now);
+  const app = new OpenAPIHono();
+  // Before the routes: middleware registered later does not run for them.
+  app.use(secureHeaders());
+  app.use(`${API_PREFIX}/*`, logRequest);
+  app
+    .route(API_PREFIX, createHealthRoutes(deps.db))
+    .route(API_PREFIX, createAccountsRoutes({ ...deps, sessions }))
+    .route(API_PREFIX, createRecordingRoutes({ ...deps, sessions }))
+    .route(API_PREFIX, createMeetingRoutes({ ...deps, sessions }));
+  if (webDistDir != null) serveWebApp(app, webDistDir);
+  app.onError(handleError);
+  return app;
+}
+
+/** Changes are info and refusals warn. Reads and the recorder's steady uploads are debug. */
+const logRequest: MiddlewareHandler = async (c, next) => {
+  const startedAt = performance.now();
+  await next();
+  const { method, path } = c.req;
+  const { status } = c.res;
+  const context = { method, path, status, ms: Math.round(performance.now() - startedAt) };
+  // `handleError` has logged a crash with its error.
+  if (status >= 500) return;
+  if (status >= 400) log.warn(context, "Request refused");
+  else if (method === "GET" || path.startsWith(`${API_PREFIX}/takes/`))
+    log.debug(context, "Request");
+  else log.info(context, "Request");
+};
+
+/**
+ * Serves the built web app from the same origin as the API, so it needs no CORS. Paths that are
+ * not files get `index.html`: the app routes them itself. API paths never do, so an unknown
+ * endpoint stays a 404.
+ */
+function serveWebApp(app: OpenAPIHono, root: string) {
+  app
+    .use(
+      WEB_ASSETS_PATH,
+      serveStatic({ root, onFound: (_path, c) => c.header("Cache-Control", IMMUTABLE) }),
+    )
+    .use("*", serveStatic({ root }))
+    .get("*", async (c, next) => {
+      if (c.req.path.startsWith(`${API_PREFIX}/`)) return next();
+      return serveStatic({ root, path: "index.html" })(c, next);
+    });
+}
+
+const handleError: ErrorHandler = (error, c) => {
+  if (error instanceof AppError) {
+    return c.json({ code: error.code, message: error.message }, ERROR_CODES[error.code]);
+  }
+  // Hono's own errors, such as a malformed JSON body.
+  if (error instanceof HTTPException) {
+    return c.json({ code: "invalid_request", message: error.message }, error.status);
+  }
+  log.error({ err: error, method: c.req.method, path: c.req.path }, "Unhandled request error");
+  return c.json({ code: "internal", message: "Internal server error" }, 500);
+};

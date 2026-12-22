@@ -1,0 +1,251 @@
+import { createRoute, z } from "@hono/zod-openapi";
+
+import { TopicsSchema } from "#/features/meetings/topics.ts";
+import { MEETING_STATUSES, SHARE_ACCESS } from "#/shared/db/schema.ts";
+import { AppError } from "#/shared/http/errors.ts";
+import {
+  errorResponses,
+  jsonBody,
+  jsonResponse,
+  noContent,
+  nullable,
+} from "#/shared/http/openapi-helpers.ts";
+import { createRouter } from "#/shared/http/router.ts";
+import { logger } from "#/shared/logger.ts";
+
+import {
+  listMeetings,
+  readMeetingContent,
+  reprocessMeeting,
+  requireOwnMeeting,
+  requireSharedMeeting,
+  type MeetingRow,
+} from "./meeting-store.ts";
+import { servePlayback } from "./serve-playback.ts";
+
+import type { AudioFiles } from "#/features/meetings/audio-files.ts";
+import type { Sessions } from "#/shared/auth/sessions.ts";
+import type { Database } from "#/shared/db/schema.ts";
+import type { Clock } from "#/shared/time.ts";
+import type { Context } from "hono";
+import type { Kysely } from "kysely";
+
+const log = logger.child({ module: "meetings" });
+
+const Ms = z.int();
+
+const MeetingSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  status: z.enum(MEETING_STATUSES),
+  startedAt: z.iso.datetime(),
+  durationMs: Ms,
+  hasAudio: z.boolean(),
+  audioDeleted: z.boolean(),
+  audioExpiresAt: z.iso.datetime().nullable(),
+});
+
+const MeetingListItemSchema = MeetingSchema.extend({ speakers: z.array(z.string()) }).openapi(
+  "MeetingListItem",
+);
+
+const SummarySchema = z
+  .object({
+    overview: z.string(),
+    topics: TopicsSchema,
+    actionItems: z.array(
+      z
+        .object({
+          id: z.int(),
+          text: z.string(),
+          assignee: z.string().nullable(),
+          atMs: Ms,
+          done: z.boolean(),
+        })
+        .openapi("ActionItem"),
+    ),
+  })
+  .openapi("Summary");
+
+const MeetingContentSchema = MeetingSchema.extend({
+  summary: nullable(SummarySchema),
+  transcript: z.array(
+    z
+      .object({ startMs: Ms, endMs: Ms, text: z.string(), speaker: z.string().nullable() })
+      .openapi("TranscriptBlock"),
+  ),
+  transcribedMs: Ms,
+}).openapi("MeetingContent");
+
+const ShareSchema = z.object({ access: z.enum(SHARE_ACCESS), url: z.string() }).openapi("Share");
+
+const OwnMeetingSchema = MeetingContentSchema.extend({ share: ShareSchema }).openapi("OwnMeeting");
+
+const MeetingParams = z.object({ meetingId: z.string() });
+const ShareParams = z.object({ shareToken: z.string() });
+
+const listMeetingsRoute = createRoute({
+  method: "get",
+  path: "/meetings",
+  operationId: "listMeetings",
+  responses: {
+    200: jsonResponse(z.array(MeetingListItemSchema), "Your meetings, newest first."),
+    ...errorResponses,
+  },
+});
+
+const getMeetingRoute = createRoute({
+  method: "get",
+  path: "/meetings/{meetingId}",
+  operationId: "getMeeting",
+  request: { params: MeetingParams },
+  responses: { 200: jsonResponse(OwnMeetingSchema, "One of your meetings."), ...errorResponses },
+});
+
+const renameMeetingRoute = createRoute({
+  method: "put",
+  path: "/meetings/{meetingId}/title",
+  operationId: "renameMeeting",
+  request: {
+    params: MeetingParams,
+    body: jsonBody(z.object({ title: z.string().trim().min(1).max(200) })),
+  },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const deleteMeetingRoute = createRoute({
+  method: "delete",
+  path: "/meetings/{meetingId}",
+  operationId: "deleteMeeting",
+  request: { params: MeetingParams },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const shareMeetingRoute = createRoute({
+  method: "put",
+  path: "/meetings/{meetingId}/share",
+  operationId: "shareMeeting",
+  summary: "Decides who may open the meeting's link.",
+  request: {
+    params: MeetingParams,
+    body: jsonBody(z.object({ access: z.enum(SHARE_ACCESS) })),
+  },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const reprocessMeetingRoute = createRoute({
+  method: "post",
+  path: "/meetings/{meetingId}/reprocess",
+  operationId: "reprocessMeeting",
+  request: {
+    params: MeetingParams,
+    body: jsonBody(z.object({ from: z.enum(["transcript", "summary"]) })),
+  },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const setActionItemRoute = createRoute({
+  method: "put",
+  path: "/meetings/{meetingId}/action-items/{actionItemId}",
+  operationId: "setActionItem",
+  request: {
+    params: MeetingParams.extend({ actionItemId: z.coerce.number().int().positive() }),
+    body: jsonBody(z.object({ done: z.boolean() })),
+  },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const getSharedMeetingRoute = createRoute({
+  method: "get",
+  path: "/shared/{shareToken}",
+  operationId: "getSharedMeeting",
+  request: { params: ShareParams },
+  responses: { 200: jsonResponse(MeetingContentSchema, "The meeting."), ...errorResponses },
+});
+
+export type MeetingDependencies = {
+  db: Kysely<Database>;
+  audioFiles: AudioFiles;
+  sessions: Sessions;
+  publicUrl: string;
+  now: Clock;
+};
+
+export function createMeetingRoutes(deps: MeetingDependencies) {
+  const { db, audioFiles, sessions, publicUrl, now } = deps;
+
+  async function ownMeeting(c: Context, meetingId: string): Promise<MeetingRow> {
+    const { id } = await sessions.requireUser(c);
+    return requireOwnMeeting(db, id, meetingId);
+  }
+
+  async function sharedMeeting(c: Context, shareToken: string): Promise<MeetingRow> {
+    const visitor = await sessions.findUser(c);
+    return requireSharedMeeting(db, shareToken, visitor?.id ?? null);
+  }
+
+  const router = createRouter()
+    .openapi(listMeetingsRoute, async (c) => {
+      const { id } = await sessions.requireUser(c);
+      return c.json(await listMeetings(db, id), 200);
+    })
+    .openapi(getMeetingRoute, async (c) => {
+      const meeting = await ownMeeting(c, c.req.valid("param").meetingId);
+      const share = {
+        access: meeting.shareAccess,
+        url: `${publicUrl}/s/${meeting.shareToken}`,
+      };
+      return c.json({ ...(await readMeetingContent(db, meeting)), share }, 200);
+    })
+    .openapi(renameMeetingRoute, async (c) => {
+      const { id } = await ownMeeting(c, c.req.valid("param").meetingId);
+      const { title } = c.req.valid("json");
+      await db.updateTable("meeting").set({ title }).where("id", "=", id).execute();
+      return c.body(null, 204);
+    })
+    .openapi(deleteMeetingRoute, async (c) => {
+      const { id } = await ownMeeting(c, c.req.valid("param").meetingId);
+      await db.deleteFrom("meeting").where("id", "=", id).execute();
+      await audioFiles.deleteAll(id);
+      log.info({ meetingId: id }, "Meeting deleted");
+      return c.body(null, 204);
+    })
+    .openapi(shareMeetingRoute, async (c) => {
+      const { id } = await ownMeeting(c, c.req.valid("param").meetingId);
+      const { access } = c.req.valid("json");
+      await db.updateTable("meeting").set({ shareAccess: access }).where("id", "=", id).execute();
+      log.info({ meetingId: id, access }, "Sharing changed");
+      return c.body(null, 204);
+    })
+    .openapi(reprocessMeetingRoute, async (c) => {
+      const meeting = await ownMeeting(c, c.req.valid("param").meetingId);
+      await reprocessMeeting(db, now(), meeting, c.req.valid("json").from);
+      return c.body(null, 204);
+    })
+    .openapi(setActionItemRoute, async (c) => {
+      const { meetingId, actionItemId } = c.req.valid("param");
+      const { id } = await ownMeeting(c, meetingId);
+      const updated = await db
+        .updateTable("actionItem")
+        .set({ done: c.req.valid("json").done ? 1 : 0 })
+        .where("id", "=", actionItemId)
+        .where("meetingId", "=", id)
+        .returning("id")
+        .executeTakeFirst();
+      if (updated == null) throw new AppError("not_found", "No such action item");
+      return c.body(null, 204);
+    })
+    .openapi(getSharedMeetingRoute, async (c) => {
+      const meeting = await sharedMeeting(c, c.req.valid("param").shareToken);
+      return c.json(await readMeetingContent(db, meeting), 200);
+    });
+
+  // Read by <audio> elements, not by the typed API clients, so they are not in the contract.
+  router.get("/meetings/:meetingId/audio", async (c) =>
+    servePlayback(c, audioFiles, await ownMeeting(c, c.req.param("meetingId"))),
+  );
+  router.get("/shared/:shareToken/audio", async (c) =>
+    servePlayback(c, audioFiles, await sharedMeeting(c, c.req.param("shareToken"))),
+  );
+  return router;
+}

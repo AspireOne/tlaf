@@ -1,0 +1,80 @@
+import { type Topics } from "#/features/meetings/topics.ts";
+
+import {
+  summaryInput,
+  summaryInstructions,
+  SummaryReplySchema,
+  type SummaryReply,
+} from "./summary-prompt.ts";
+import { toBlocks, type TranscriptBlock } from "./transcript-blocks.ts";
+
+import type { Database } from "#/shared/db/schema.ts";
+import type { LlmClient } from "./llm-client.ts";
+import type { Kysely } from "kysely";
+
+export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient) {
+  return async (meetingId: string, signal: AbortSignal): Promise<void> => {
+    const meeting = await db
+      .selectFrom("meeting")
+      .innerJoin("user", "user.id", "meeting.ownerId")
+      .select(["meeting.title", "meeting.status", "user.glossary"])
+      .where("meeting.id", "=", meetingId)
+      .executeTakeFirst();
+    if (meeting?.status !== "summarizing") return;
+    const segments = await db
+      .selectFrom("segment")
+      .select(["startMs", "endMs", "text", "speaker"])
+      .where("meetingId", "=", meetingId)
+      .orderBy("startMs")
+      .execute();
+
+    const blocks = toBlocks(segments);
+    const reply = SummaryReplySchema.parse(
+      await llm.completeJson(
+        summaryInstructions(meeting.glossary),
+        summaryInput(meeting.title, blocks),
+        signal,
+      ),
+    );
+    await saveSummary(db, meetingId, reply, blocks);
+  };
+}
+
+async function saveSummary(
+  db: Kysely<Database>,
+  meetingId: string,
+  reply: SummaryReply,
+  blocks: readonly TranscriptBlock[],
+): Promise<void> {
+  const timeOf = (ref: number): number => {
+    const block = blocks[ref];
+    // Failing lets the job ask again; a wrong timestamp would go unnoticed.
+    if (block == null) throw new Error(`The summary refers to a missing transcript line: ${ref}`);
+    return block.startMs;
+  };
+  const topics: Topics = reply.topics.map(({ heading, points }) => ({
+    heading,
+    points: points.map(({ text, ref }) => ({ text, atMs: timeOf(ref) })),
+  }));
+  const actionItems = reply.actionItems.map(({ text, assignee, ref }) => ({
+    meetingId,
+    text,
+    assignee,
+    atMs: timeOf(ref),
+  }));
+
+  await db.transaction().execute(async (trx) => {
+    await trx.deleteFrom("actionItem").where("meetingId", "=", meetingId).execute();
+    if (actionItems.length > 0) await trx.insertInto("actionItem").values(actionItems).execute();
+    await trx
+      .updateTable("meeting")
+      .set((eb) => ({
+        title: eb.fn.coalesce("title", eb.val(reply.title)),
+        overview: reply.overview,
+        topics: JSON.stringify(topics),
+        status: "ready",
+      }))
+      .where("id", "=", meetingId)
+      .execute();
+  });
+}

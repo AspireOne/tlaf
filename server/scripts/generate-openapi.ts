@@ -1,0 +1,23 @@
+// Writes the OpenAPI contract to server/openapi.json. The web app and the extension generate
+// their API types from it.
+import { writeFileSync } from "node:fs";
+
+import { createApp, OPENAPI_CONFIG } from "#/app.ts";
+import { createAudioFiles } from "#/features/meetings/audio-files.ts";
+import { createDatabase, IN_MEMORY_DATABASE } from "#/shared/db/database.ts";
+
+const OUTPUT_PATH = new URL("../openapi.json", import.meta.url);
+
+// Building the contract runs no handler, so an empty in-memory database is enough.
+const db = createDatabase(IN_MEMORY_DATABASE);
+const document = createApp({
+  db,
+  audioFiles: createAudioFiles("/nonexistent"),
+  publicUrl: "http://localhost",
+  webDistDir: null,
+  now: () => Temporal.Instant.from("2000-01-01T00:00:00Z"),
+}).getOpenAPI31Document(OPENAPI_CONFIG);
+await db.destroy();
+
+writeFileSync(OUTPUT_PATH, `${JSON.stringify(document, null, 2)}\n`);
+process.stdout.write(`OpenAPI contract written to ${OUTPUT_PATH.pathname}\n`);
