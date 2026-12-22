@@ -1,6 +1,6 @@
 node_modules/
-dist
-web/public/tlaf-extension.zip/
+dist/
+web/public/tlaf-extension.zip
 coverage/
 .env
 .env.*
