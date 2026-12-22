@@ -20,6 +20,7 @@
     "@types/node": "catalog:",
     "jsdom": "^31.0.1",
     "openapi-typescript": "catalog:",
+    "playwright": "^1.66.1",
     "rolldown": "^1.0.0",
     "typescript": "catalog:",
     "vitest": "catalog:"

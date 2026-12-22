@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Meet – Porada týmu</title>
+<!--
+  Behaves like a Meet call as far as the recorder can tell: a connection that sends the
+  microphone, remote voices played through Web Audio, and tiles that light up. Two people take
+  turns on one output, two seconds each. docs/google-meet.md describes the original.
+-->
+<div class="tile" data-participant-id="spaces/x/devices/1">
+  <i class="google-symbols notranslate">mic</i><span class="notranslate">Anna Nová</span>
+  <div class="DYfzY gjg47c"></div>
+</div>
+<div class="tile" data-participant-id="spaces/x/devices/2">
+  <span class="notranslate">Boris Malý</span>
+  <div class="DYfzY gjg47c"></div>
+</div>
+<script type="module">
+  const context = new AudioContext();
+  const microphone = new MediaStreamAudioDestinationNode(context);
+  const local = new RTCPeerConnection();
+  const remote = new RTCPeerConnection();
+  local.onicecandidate = ({ candidate }) => candidate && remote.addIceCandidate(candidate);
+  remote.onicecandidate = ({ candidate }) => candidate && local.addIceCandidate(candidate);
+  local.addTrack(microphone.stream.getAudioTracks()[0], microphone.stream);
+  await local.setLocalDescription();
+  await remote.setRemoteDescription(local.localDescription);
+  await remote.setLocalDescription();
+  await local.setRemoteDescription(remote.localDescription);
+
+  const voice = new OscillatorNode(context, { frequency: 220 });
+  const output = new GainNode(context, { gain: 0.2 });
+  voice.connect(output).connect(context.destination);
+  voice.start();
+
+  const lights = [...document.querySelectorAll(".DYfzY")];
+  let speaker = 0;
+  setInterval(() => {
+    speaker = 1 - speaker;
+    lights.forEach((light, index) => light.classList.toggle("HX2H7", index === speaker));
+  }, 2000);
+
+  window.hangUp = () => {
+    local.close();
+    remote.close();
+  };
+</script>

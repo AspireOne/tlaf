@@ -27,7 +27,7 @@ import type { Kysely } from "kysely";
 
 const log = logger.child({ module: "accounts" });
 
-const Email = z.email().trim().toLowerCase();
+const Email = z.string().trim().toLowerCase().pipe(z.email());
 /** The limit keeps hashing affordable. */
 const Password = z.string().min(settings.accounts.minPasswordLength).max(200);
 

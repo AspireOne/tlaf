@@ -1,12 +1,12 @@
 // Builds the extension into dist/, ready for "Load unpacked". It belongs to one server: the one
-// at PUBLIC_URL.
+// at PUBLIC_URL. Another output folder can be given as an argument.
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { build, type Plugin } from "rolldown";
 
 const PROJECT = join(import.meta.dirname, "..");
-const OUTPUT = join(PROJECT, "dist");
+const OUTPUT = process.argv[2] ?? join(PROJECT, "dist");
 const appUrl = new URL(process.env["PUBLIC_URL"] || "http://localhost:5300").origin;
 
 const MEET = "https://meet.google.com/*";

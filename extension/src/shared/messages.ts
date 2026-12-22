@@ -53,6 +53,9 @@ export type StartRequest = { type: "start-recording"; meetCode: string; title: s
 
 export type StartFailure = "signed-out" | "already-recording" | "offline" | "failed";
 
+/** `interrupted` needs a reload of the page: its connection to the extension is gone. */
+export type RecordingFailure = StartFailure | "interrupted";
+
 export type StartReply =
   | { ok: true; meetingId: string; takeId: number }
   | { ok: false; reason: StartFailure };

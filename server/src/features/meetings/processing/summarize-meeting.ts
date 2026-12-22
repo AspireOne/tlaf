@@ -64,6 +64,13 @@ async function saveSummary(
   }));
 
   await db.transaction().execute(async (trx) => {
+    const meeting = await trx
+      .selectFrom("meeting")
+      .select("status")
+      .where("id", "=", meetingId)
+      .executeTakeFirst();
+    // Deleted, or more audio arrived meanwhile and a new summary follows.
+    if (meeting?.status !== "summarizing") return;
     await trx.deleteFrom("actionItem").where("meetingId", "=", meetingId).execute();
     if (actionItems.length > 0) await trx.insertInto("actionItem").values(actionItems).execute();
     await trx

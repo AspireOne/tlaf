@@ -1,6 +1,6 @@
 import styles from "./widget.css?text";
 
-import type { StartFailure, UploadProblem } from "#/shared/messages.ts";
+import type { RecordingFailure, UploadProblem } from "#/shared/messages.ts";
 
 export type View =
   | { view: "hidden" }
@@ -9,7 +9,7 @@ export type View =
   | { view: "recording"; startedAt: number }
   | { view: "stopping" }
   | { view: "done"; meetingId: string }
-  | { view: "error"; reason: StartFailure };
+  | { view: "error"; reason: RecordingFailure };
 
 type Handlers = {
   onStart: () => void;
@@ -18,11 +18,13 @@ type Handlers = {
   onSignIn: () => void;
 };
 
-const FAILURES: Record<StartFailure, string> = {
+const FAILURES: Record<RecordingFailure, string> = {
   "signed-out": "Nejdřív se přihlaste do Tl;Af",
   "already-recording": "Tento hovor už nahrává někdo jiný",
   offline: "Server Tl;Af neodpovídá",
   failed: "Nahrávání se nepodařilo spustit",
+  interrupted:
+    "Rozšíření se aktualizovalo a nahrávání skončilo. Obnovte stránku a nahrávejte znovu",
 };
 
 const PROBLEMS: Record<Exclude<UploadProblem, null>, string> = {
@@ -79,7 +81,7 @@ export function createWidget(handlers: Handlers) {
         return [
           text(FAILURES[state.reason]),
           ...(state.reason === "signed-out" ? [button("Přihlásit", handlers.onSignIn)] : []),
-          button("Zkusit znovu", handlers.onStart),
+          ...(state.reason === "interrupted" ? [] : [button("Zkusit znovu", handlers.onStart)]),
         ];
     }
   }

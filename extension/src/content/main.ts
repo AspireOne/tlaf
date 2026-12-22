@@ -58,8 +58,18 @@ function connect(takeId: number): void {
   opened.postMessage({ type: "recording", takeId } satisfies RecorderMessage);
   opened.onMessage.addListener(({ problem }: UploadState) => widget.setProblem(problem));
   opened.onDisconnect.addListener(() => {
-    // Browsers restart an extension's background now and then.
-    if (take != null && port === opened) connect(takeId);
+    if (take == null || port !== opened) return;
+    try {
+      // Browsers restart an extension's background now and then.
+      connect(takeId);
+    } catch (error) {
+      // The extension was updated or removed, and this page can no longer reach it.
+      console.error("Tl;Af lost its background:", error);
+      take = null;
+      port = null;
+      postToWindow("to-page", { type: "stop" });
+      widget.show({ view: "error", reason: "interrupted" });
+    }
   });
 }
 

@@ -1,0 +1,70 @@
+import { settings } from "@tlaf/settings";
+import { expect, test } from "vitest";
+
+import { attributeSpeakers, type SpeakingSpan, type SpokenSegment } from "./attribute-speakers.ts";
+
+const { indicatorOnDelayMs, indicatorOffDelayMs } = settings.attribution;
+
+let nextId = 1;
+function says(channel: string, startMs: number, endMs: number): SpokenSegment {
+  return { id: nextId++, channel, startMs, endMs };
+}
+
+/** Meet's indicator for somebody whose voice sounds in this time. */
+function lights(deviceId: string, startMs: number, endMs: number): SpeakingSpan {
+  return { deviceId, startMs: startMs + indicatorOnDelayMs, endMs: endMs + indicatorOffDelayMs };
+}
+
+test("names people by their indicator when Meet reuses a channel for somebody else", () => {
+  const anna = says("remote-0", 0, 4000);
+  const boris = says("remote-0", 6000, 9000);
+
+  const speakers = attributeSpeakers(
+    [anna, boris],
+    [lights("anna", 0, 4000), lights("boris", 6000, 9000)],
+  );
+
+  expect(speakers).toEqual(
+    new Map([
+      [anna.id, "anna"],
+      [boris.id, "boris"],
+    ]),
+  );
+});
+
+test("tells apart two people who talk over each other", () => {
+  const anna = says("remote-0", 0, 10_000);
+  const boris = says("remote-1", 3000, 9000);
+
+  const speakers = attributeSpeakers(
+    [anna, boris],
+    [lights("anna", 0, 10_000), lights("boris", 3000, 9000)],
+  );
+
+  expect(speakers.get(anna.id)).toBe("anna");
+  expect(speakers.get(boris.id)).toBe("boris");
+});
+
+test("a short answer without an indicator belongs to the channel's last speaker", () => {
+  const sentence = says("remote-0", 0, 4000);
+  const yes = says("remote-0", 6000, 6300);
+
+  const speakers = attributeSpeakers([sentence, yes], [lights("anna", 0, 4000)]);
+
+  expect(speakers.get(yes.id)).toBe("anna");
+});
+
+test("the recorder's own indicator never names somebody on a remote channel", () => {
+  const own = says("mic", 0, 5000);
+  const interjection = says("remote-0", 1000, 4500);
+
+  const speakers = attributeSpeakers([own, interjection], [lights("me", 0, 5000)]);
+
+  expect(speakers).toEqual(new Map([[own.id, "me"]]));
+});
+
+test("stays silent about speech that nobody's indicator explains", () => {
+  const segment = says("remote-0", 0, 4000);
+
+  expect(attributeSpeakers([segment], [lights("anna", 60_000, 65_000)])).toEqual(new Map());
+});

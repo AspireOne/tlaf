@@ -22,6 +22,9 @@ export const settings = {
     retrySeconds: 5,
     /** A recording whose browser went silent for this long is closed and processed. */
     abandonAfterMinutes: 5,
+    /** Recording a call again this soon after it ended (the tab was reloaded) goes on with the
+     * same meeting. */
+    resumeWithinMinutes: 3,
     /** The largest accepted upload. One chunk of `uploadEverySeconds` is about 160 kB. */
     maxChunkBytes: 2_000_000,
   },

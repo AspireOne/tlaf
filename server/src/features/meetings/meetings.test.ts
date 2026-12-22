@@ -1,0 +1,341 @@
+import { settings } from "@tlaf/settings";
+import { expect, test, vi } from "vitest";
+
+import { createTestApp, tokenOf, type TestApp, type TestClient } from "#/test/test-app.ts";
+
+import { startJobRunner } from "./processing/job-runner.ts";
+import { createMixHandler } from "./processing/mix-meeting.ts";
+import { createSummarizeHandler } from "./processing/summarize-meeting.ts";
+import { createTranscribeHandler } from "./processing/transcribe-meeting.ts";
+import { sweep } from "./sweeper.ts";
+
+import type { LlmClient } from "./processing/llm-client.ts";
+import type { SttClient } from "./processing/stt-client.ts";
+
+const MEET_CODE = "abc-defg-hij";
+const CHUNK_MS = 5000;
+
+type Take = { meetingId: string; takeId: number };
+type Meeting = {
+  title: string | null;
+  status: string;
+  durationMs: number;
+  hasAudio: boolean;
+  audioDeleted: boolean;
+  transcript: { speaker: string | null; text: string; startMs: number }[];
+  summary: { overview: string; actionItems: { id: number; atMs: number; done: boolean }[] } | null;
+  share: { access: string; url: string };
+};
+
+const startRecording = (client: TestClient, meetCode = MEET_CODE) =>
+  client.ok<Take>("POST", "/recordings", { meetCode, title: null });
+
+/** Five seconds of a tone, loud enough to survive encoding. */
+const tone = () =>
+  new Uint8Array(
+    Int16Array.from({ length: CHUNK_MS * 16 }, (_, i) => Math.sin(i / 6) * 8000).buffer,
+  );
+
+const uploadPath = ({ takeId }: Take, seq: number, startMs = seq * CHUNK_MS, channel = "mic") =>
+  `/takes/${takeId}/audio/${seq}?channel=${channel}&startMs=${startMs}`;
+
+/** Hears one sentence in every piece of audio it gets. */
+const stt: SttClient = {
+  transcribe: (pcm) =>
+    Promise.resolve({
+      segments: [{ startMs: 0, endMs: pcm.length / 16, text: "Pošlu to v pátek." }],
+      consumedMs: pcm.length / 16,
+    }),
+};
+
+const REPLY = {
+  title: "Páteční zásilka",
+  overview: "Domluvili jsme se na pátku.",
+  actionItems: [{ text: "Poslat to v pátek", assignee: "Anna", ref: 0 }],
+  topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", ref: 0 }] }],
+};
+const llm: LlmClient = { completeJson: () => Promise.resolve(REPLY) };
+
+/** Runs the queued work until the meeting has this status and nothing is left to do. */
+async function processUntil(
+  { db, audioFiles, now }: TestApp,
+  meetingId: string,
+  status: string,
+  clients = { stt, llm },
+) {
+  const runner = await startJobRunner({
+    db,
+    now,
+    handlers: {
+      transcribe: createTranscribeHandler({ db, audioFiles, now, stt: clients.stt }),
+      mix: createMixHandler(db, audioFiles),
+      summarize: createSummarizeHandler(db, clients.llm),
+    },
+    concurrency: { transcribe: 1, mix: 1, summarize: 1 },
+  });
+  try {
+    await vi.waitFor(
+      async () => {
+        const meeting = await db
+          .selectFrom("meeting")
+          .select("status")
+          .where("id", "=", meetingId)
+          .executeTakeFirstOrThrow();
+        expect(meeting.status).toBe(status);
+        expect(await db.selectFrom("job").select("kind").execute()).toEqual([]);
+      },
+      { timeout: 15_000, interval: 50 },
+    );
+  } finally {
+    await runner.stop();
+  }
+}
+
+/** A processed meeting of Anna's, five seconds long. */
+async function arrangeReadyMeeting() {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await processUntil(app, take.meetingId, "ready");
+  const path = `/meetings/${take.meetingId}`;
+  const read = () => anna.ok<Meeting>("GET", path);
+  return { app, anna, take, path, read, sharedPath: await sharedPathOf(read) };
+}
+
+const sharedPathOf = async (read: () => Promise<Meeting>) =>
+  `/shared/${tokenOf((await read()).share.url)}`;
+
+test("a recorded call becomes a transcript, a summary and playable audio", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await anna.ok("PUT", uploadPath(take, 0, 10_000, "remote-0").replace("/0?", "/1?"), tone());
+  await anna.ok("POST", `/takes/${take.takeId}/activity`, {
+    untilMs: 15_000,
+    participants: [
+      { deviceId: "d1", name: "Anna Nová" },
+      { deviceId: "d2", name: "Boris Malý" },
+    ],
+    speaking: [
+      { deviceId: "d1", startMs: 500, endMs: 5300 },
+      { deviceId: "d2", startMs: 10_500, endMs: 15_300 },
+    ],
+  });
+  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+
+  await processUntil(app, take.meetingId, "ready");
+
+  expect(await anna.ok("GET", `/meetings/${take.meetingId}`)).toMatchObject({
+    title: "Páteční zásilka",
+    durationMs: 15_000,
+    hasAudio: true,
+    transcript: [
+      { speaker: "Anna Nová", startMs: 0, text: "Pošlu to v pátek." },
+      { speaker: "Boris Malý", startMs: 10_000 },
+    ],
+    summary: { overview: REPLY.overview, actionItems: [{ atMs: 0, done: false }] },
+  });
+  const part = await anna.send("GET", `/meetings/${take.meetingId}/audio`, undefined, {
+    range: "bytes=0-99",
+  });
+  expect(part.status).toBe(206);
+  expect((await part.arrayBuffer()).byteLength).toBe(100);
+});
+
+test("a second person cannot record the same call, but can record another", async () => {
+  const { signUp } = await createTestApp();
+  const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
+  const take = await startRecording(anna);
+
+  const refused = await boris.send("POST", "/recordings", { meetCode: MEET_CODE, title: null });
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({ code: "already_recording" });
+  expect((await startRecording(boris, "xyz-xyzx-xyz")).meetingId).not.toBe(take.meetingId);
+
+  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  expect((await startRecording(boris)).meetingId).not.toBe(take.meetingId);
+});
+
+test("after a reload of the Meet tab, the same meeting goes on at the right time", async () => {
+  const { signUp, advance } = await createTestApp();
+  const anna = await signUp("Anna");
+  const first = await startRecording(anna);
+  advance({ seconds: 60 });
+  // Closing or reloading the tab ends the take.
+  await anna.ok("POST", `/takes/${first.takeId}/finish`);
+  advance({ seconds: 30 });
+
+  const second = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(second, 0), tone());
+
+  expect(second.meetingId).toBe(first.meetingId);
+  expect(await anna.ok("GET", `/meetings/${first.meetingId}`)).toMatchObject({
+    ...{ status: "recording", durationMs: 90_000 + CHUNK_MS },
+  });
+
+  await anna.ok("POST", `/takes/${second.takeId}/finish`);
+  advance({ minutes: settings.recording.resumeWithinMinutes, seconds: 1 });
+  expect((await startRecording(anna)).meetingId).not.toBe(first.meetingId);
+});
+
+test("nobody can add audio to somebody else's recording", async () => {
+  const { signUp } = await createTestApp();
+  const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
+  const take = await startRecording(anna);
+
+  expect((await boris.send("PUT", uploadPath(take, 0), tone())).status).toBe(404);
+  expect((await boris.send("POST", `/takes/${take.takeId}/finish`)).status).toBe(404);
+});
+
+test("a meeting is private to its owner until they share it", async () => {
+  const { app, anna, path, sharedPath } = await arrangeReadyMeeting();
+  const [colleague, stranger] = [await app.signUp("Boris"), app.createClient()];
+  const status = async (client: TestClient, url: string) => (await client.send("GET", url)).status;
+
+  for (const suffix of ["", "/audio"]) {
+    expect(await status(colleague, path + suffix)).toBe(404);
+    expect(await status(stranger, path + suffix)).toBe(401);
+    expect(await status(colleague, sharedPath + suffix)).toBe(404);
+    expect(await status(stranger, sharedPath + suffix)).toBe(404);
+  }
+  expect(await colleague.ok("GET", "/meetings")).toEqual([]);
+
+  await anna.ok("PUT", `${path}/share`, { access: "members" });
+  for (const suffix of ["", "/audio"]) {
+    expect(await status(colleague, sharedPath + suffix)).toBe(200);
+    expect(await status(stranger, sharedPath + suffix)).toBe(401);
+  }
+
+  await anna.ok("PUT", `${path}/share`, { access: "anyone" });
+  for (const suffix of ["", "/audio"]) {
+    expect(await status(stranger, sharedPath + suffix)).toBe(200);
+  }
+
+  await anna.ok("PUT", `${path}/share`, { access: "none" });
+  expect(await status(stranger, sharedPath)).toBe(404);
+});
+
+test("a visitor of a shared link cannot change anything or learn who may open it", async () => {
+  const { app, anna, path, sharedPath, read } = await arrangeReadyMeeting();
+  await anna.ok("PUT", `${path}/share`, { access: "anyone" });
+  const colleague = await app.signUp("Boris");
+  const itemId = (await read()).summary?.actionItems[0]?.id ?? 0;
+
+  expect(await colleague.ok("GET", sharedPath)).not.toHaveProperty("share");
+  const attempts = [
+    colleague.send("PUT", `${path}/title`, { title: "Jiný název" }),
+    colleague.send("PUT", `${path}/share`, { access: "none" }),
+    colleague.send("PUT", `${path}/action-items/${itemId}`, { done: true }),
+    colleague.send("POST", `${path}/reprocess`, { from: "summary" }),
+    colleague.send("DELETE", path),
+  ];
+  expect((await Promise.all(attempts)).map((response) => response.status)).toEqual(
+    attempts.map(() => 404),
+  );
+});
+
+test("deleting a meeting deletes its audio and ends its link", async () => {
+  const { app, anna, path, sharedPath, take } = await arrangeReadyMeeting();
+  await anna.ok("PUT", `${path}/share`, { access: "anyone" });
+
+  await anna.ok("DELETE", path);
+
+  expect((await app.createClient().send("GET", sharedPath)).status).toBe(404);
+  await expect(app.audioFiles.readChunk(take.meetingId, take.takeId, 0)).rejects.toThrow("ENOENT");
+});
+
+test("writing the notes again keeps the title its owner chose", async () => {
+  const { app, anna, path, take, read } = await arrangeReadyMeeting();
+  await anna.ok("PUT", `${path}/title`, { title: "Můj název" });
+
+  await anna.ok("POST", `${path}/reprocess`, { from: "summary" });
+  const reply = { ...REPLY, overview: "Lepší shrnutí." };
+  await processUntil(app, take.meetingId, "ready", {
+    stt,
+    llm: { completeJson: () => Promise.resolve(reply) },
+  });
+
+  expect(await read()).toMatchObject({
+    title: "Můj název",
+    summary: { overview: "Lepší shrnutí." },
+  });
+});
+
+test("a call in which nobody speaks ends up ready, without a summary", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const { meetingId, takeId } = await startRecording(anna);
+  await anna.ok("POST", `/takes/${takeId}/finish`);
+
+  await processUntil(app, meetingId, "ready");
+
+  expect(await anna.ok("GET", `/meetings/${meetingId}`)).toMatchObject({
+    ...{ transcript: [], summary: null, hasAudio: false },
+  });
+});
+
+test("a recording whose browser disappeared is processed, and late audio is still added", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  const read = () => anna.ok<Meeting>("GET", `/meetings/${take.meetingId}`);
+
+  app.advance({ minutes: settings.recording.abandonAfterMinutes });
+  await sweep(app.db, app.audioFiles, app.now());
+  expect((await read()).status).toBe("recording");
+  app.advance({ seconds: 1 });
+  await sweep(app.db, app.audioFiles, app.now());
+  await processUntil(app, take.meetingId, "ready");
+  expect((await read()).transcript).toHaveLength(1);
+
+  await anna.ok("PUT", uploadPath(take, 1, 60_000), tone());
+  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await processUntil(app, take.meetingId, "ready");
+  expect((await read()).transcript.map(({ startMs }) => startMs)).toEqual([0, 60_000]);
+});
+
+test("audio is deleted when it is old, the transcript and the notes stay", async () => {
+  const { app, anna, path, read } = await arrangeReadyMeeting();
+  const days = settings.retention.audioDays;
+
+  app.advance({ hours: days * 24 });
+  await sweep(app.db, app.audioFiles, app.now());
+  expect((await read()).hasAudio).toBe(true);
+  app.advance({ seconds: 1 });
+  await sweep(app.db, app.audioFiles, app.now());
+
+  expect(await read()).toMatchObject({ hasAudio: false, audioDeleted: true });
+  expect((await read()).transcript).toHaveLength(1);
+  expect((await anna.send("GET", `${path}/audio`)).status).toBe(410);
+  const again = await anna.send("POST", `${path}/reprocess`, { from: "transcript" });
+  expect(await again.json()).toMatchObject({ code: "audio_deleted" });
+});
+
+test("late audio during the summary leads to a new summary, not to a lost sentence", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  const inputs: string[] = [];
+
+  await processUntil(app, take.meetingId, "ready", {
+    stt,
+    llm: {
+      async completeJson(_instructions, input) {
+        inputs.push(input);
+        if (inputs.length === 1) {
+          await anna.ok("PUT", uploadPath(take, 1, 60_000), tone());
+          await anna.ok("POST", `/takes/${take.takeId}/finish`);
+        }
+        return REPLY;
+      },
+    },
+  });
+
+  expect(inputs.map((input) => input.split("\n").length)).toEqual([1, 2]);
+});

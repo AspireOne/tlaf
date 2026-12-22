@@ -1,5 +1,5 @@
 {
-  "include": ["src", "generated", "scripts", "*.ts"],
+  "include": ["src", "e2e", "generated", "scripts", "*.ts"],
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2025"],
     "types": ["node", "chrome"],
