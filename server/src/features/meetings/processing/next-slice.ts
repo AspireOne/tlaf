@@ -2,6 +2,8 @@ import { settings } from "@tlaf/settings";
 
 /** Chunks of one open channel follow each other exactly; a real pause is at least this long. */
 const PAUSE_MS = 150;
+/** The recorder may hold this much of a channel's sound before it sends it. */
+const UNSENT_MS = settings.recording.uploadEverySeconds * 1000;
 const MAX_SLICE_MS = settings.transcription.maxSliceSeconds * 1000;
 
 type Span = { startMs: number; endMs: number };
@@ -38,7 +40,9 @@ export function nextSlice<Chunk extends Span>(
     endMs = Math.max(endMs, chunk.endMs);
   }
   const isComplete =
-    run.length < pending.length || heardUntilMs == null || heardUntilMs - endMs > PAUSE_MS;
+    run.length < pending.length ||
+    heardUntilMs == null ||
+    heardUntilMs - endMs > UNSENT_MS + PAUSE_MS;
 
   const startMs = Math.max(first.startMs, transcribedUntilMs);
   const limitMs = startMs + MAX_SLICE_MS;

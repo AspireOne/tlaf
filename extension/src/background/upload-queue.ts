@@ -7,6 +7,10 @@ import { api, ApiError } from "./api-client.ts";
 
 import type { Upload, UploadProblem } from "#/shared/messages.ts";
 
+const RETRY_ALARM = "retry-uploads";
+/** The shortest that browsers allow. */
+const RETRY_ALARM_MINUTES = 0.5;
+
 interface QueueSchema extends DBSchema {
   uploads: { key: number; value: Upload };
 }
@@ -42,6 +46,8 @@ export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
         report(failure);
         if (failure != null) {
           setTimeout(() => void sendAll(), settings.recording.retrySeconds * 1000);
+          // After the call, the browser soon stops this background and its timers.
+          void chrome.alarms.create(RETRY_ALARM, { delayInMinutes: RETRY_ALARM_MINUTES });
           return;
         }
         await db.delete("uploads", key);
@@ -50,6 +56,8 @@ export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
       isSending = false;
     }
   }
+
+  chrome.alarms.onAlarm.addListener(() => void sendAll());
 
   return {
     async add(upload: Upload): Promise<void> {

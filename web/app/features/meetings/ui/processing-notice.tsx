@@ -14,7 +14,7 @@ export function ProcessingNotice({ meeting }: { meeting: Meeting }) {
     case "recording":
       return (
         <Notice title="Hovor se právě nahrává">
-          Zápis se začne připravovat hned po jeho konci. Přepis přibývá už teď.
+          Přepis i zápis se tu objeví chvíli po jeho konci.
         </Notice>
       );
     case "transcribing":
@@ -45,7 +45,7 @@ export function ProcessingNotice({ meeting }: { meeting: Meeting }) {
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div role="status" className="max-w-prose rounded-xl border border-dashed p-6">
+    <div role="status" className="mb-8 max-w-prose rounded-xl border border-dashed p-6">
       <h2 className="font-semibold">{title}</h2>
       <div className="mt-1 text-muted-foreground">{children}</div>
     </div>

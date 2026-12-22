@@ -1,7 +1,7 @@
 import { settings } from "@tlaf/settings";
 import { z } from "zod";
 
-import type { TranscriptBlock } from "./transcript-blocks.ts";
+import type { TranscriptSegment } from "./transcript-blocks.ts";
 
 /** What the model returns. `ref` is the number of the transcript line that backs the statement. */
 export const SummaryReplySchema = z.object({
@@ -50,9 +50,9 @@ Rules:
   }`;
 }
 
-/** The transcript as numbered lines. A `ref` is an index into `blocks`. */
-export function summaryInput(title: string | null, blocks: readonly TranscriptBlock[]): string {
-  const lines = blocks.map(({ startMs, speaker, text }, index) => {
+/** The transcript as numbered lines. A `ref` is an index into `segments`. */
+export function summaryInput(title: string | null, segments: readonly TranscriptSegment[]): string {
+  const lines = segments.map(({ startMs, speaker, text }, index) => {
     const seconds = Math.floor(startMs / 1000);
     const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
     return `[${index}] ${time} ${speaker ?? "?"}: ${text}`;

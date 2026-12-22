@@ -18,6 +18,9 @@ export const settings = {
     hangoverMs: 800,
     /** How often the page is checked for who is speaking. */
     speakingPollMs: 100,
+    /** The call counts as over once Meet has shown no participants for this long. It reconnects by
+     * itself after a short network failure. */
+    callEndGraceSeconds: 5,
     /** Wait between attempts while the server cannot be reached. */
     retrySeconds: 5,
     /** A recording whose browser went silent for this long is closed and processed. */
@@ -63,6 +66,17 @@ export const settings = {
     surroundingsMs: 2000,
     /** How well (0 to 1) speech and indicator must match to name the speaker. */
     minSimilarity: 0.2,
+    /** The recorder's own tile must be lit for at least this part (0 to 1) of what their
+     * microphone hears. */
+    minOwnOverlap: 0.5,
+  },
+
+  /** How the transcript is divided into paragraphs. */
+  transcript: {
+    /** A pause this long starts a new paragraph even when the same person goes on. */
+    maxPauseMs: 4000,
+    /** Long monologues are split, so that a timestamp stays close to what it points at. */
+    maxParagraphMs: 45_000,
   },
 
   summary: {

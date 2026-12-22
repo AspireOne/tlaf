@@ -1,11 +1,16 @@
 import type { components } from "@generated/api/schema";
 
-type Meeting = Pick<components["schemas"]["MeetingContent"], "status">;
+type Meeting = Pick<components["schemas"]["MeetingContent"], "status"> & {
+  /** Only known for a single meeting. The list does not show it. */
+  audioPending?: boolean;
+};
 
 /** How often a meeting still being processed is read again. */
 export const POLL_MS = 3000;
 
 /** Whether the server is still about to add something. */
-export function isProcessing({ status }: Meeting): boolean {
-  return status === "recording" || status === "transcribing" || status === "summarizing";
+export function isProcessing({ status, audioPending = false }: Meeting): boolean {
+  return (
+    audioPending || status === "recording" || status === "transcribing" || status === "summarizing"
+  );
 }

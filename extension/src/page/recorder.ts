@@ -16,7 +16,8 @@ const MIC_CHANNEL = "mic";
 
 type Channel = { recorder: ReturnType<typeof createChannelRecorder>; disconnect: () => void };
 
-export type Recorder = { stop: () => Promise<void> };
+/** `stop` sends what is left before it returns. */
+export type Recorder = { stop: () => void };
 
 /**
  * Records every sound of the call on a channel of its own, and who is speaking, all on the clock
@@ -84,12 +85,12 @@ export async function startRecorder(emit: (event: PageEvent) => void): Promise<R
   ticker.start();
 
   return {
-    async stop() {
+    stop() {
       ticker.disconnect();
       for (const { recorder } of remotes.values()) recorder.finish();
       microphone?.channel.recorder.finish();
       emit({ type: "activity", activity: tracker.take(nowMs()) });
-      await context.close();
+      void context.close();
     },
   };
 }

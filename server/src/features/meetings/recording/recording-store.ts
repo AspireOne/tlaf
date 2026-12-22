@@ -203,7 +203,10 @@ async function keepAlive(
     .execute();
 }
 
-/** Ends the recording a take belongs to. */
+/**
+ * Ends the recording a take belongs to, unless a newer take goes on: after an offline spell, the
+ * end of the old one can arrive when the call is already being recorded again.
+ */
 export async function finishRecording(
   db: Kysely<Database>,
   now: Temporal.Instant,
@@ -211,7 +214,13 @@ export async function finishRecording(
   takeId: number,
 ): Promise<void> {
   const { meetingId } = await requireTake(db, ownerId, takeId);
-  await finishMeeting(db, now, meetingId);
+  const newer = await db
+    .selectFrom("take")
+    .select("id")
+    .where("meetingId", "=", meetingId)
+    .where("id", ">", takeId)
+    .executeTakeFirst();
+  if (newer == null) await finishMeeting(db, now, meetingId);
 }
 
 /**

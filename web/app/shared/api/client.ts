@@ -16,6 +16,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether the server answered with a no. What was read before must then not be shown anymore. */
+export function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.code !== "unreachable" && error.code !== "internal";
+}
+
 /** Typed client for the server's OpenAPI contract. The dev server proxies `/api` to the server. */
 const apiClient = createFetchClient<paths>({ baseUrl: globalThis.location.origin });
 

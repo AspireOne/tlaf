@@ -75,6 +75,8 @@ const MeetingContentSchema = MeetingSchema.extend({
       .openapi("TranscriptBlock"),
   ),
   transcribedMs: Ms,
+  /** The recording people play back is still being made. */
+  audioPending: z.boolean(),
 }).openapi("MeetingContent");
 
 const ShareSchema = z.object({ access: z.enum(SHARE_ACCESS), url: z.string() }).openapi("Share");
@@ -205,8 +207,9 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     })
     .openapi(deleteMeetingRoute, async (c) => {
       const { id } = await ownMeeting(c, c.req.valid("param").meetingId);
-      await db.deleteFrom("meeting").where("id", "=", id).execute();
+      // The files first: if that fails, the meeting is still there to try again.
       await audioFiles.deleteAll(id);
+      await db.deleteFrom("meeting").where("id", "=", id).execute();
       log.info({ meetingId: id }, "Meeting deleted");
       return c.body(null, 204);
     })

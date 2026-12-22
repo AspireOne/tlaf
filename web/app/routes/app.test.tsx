@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
@@ -27,6 +27,7 @@ const MEETING: Schemas["OwnMeeting"] = {
   audioDeleted: false,
   audioExpiresAt: "2026-12-02T09:00:00Z",
   transcribedMs: 120_000,
+  audioPending: false,
   transcript: [
     { speaker: "Anna Nová", startMs: 0, endMs: 5000, text: "Kdy to pošleme?" },
     { speaker: "Boris Malý", startMs: 65_000, endMs: 70_000, text: "V pátek." },
@@ -157,6 +158,24 @@ test("a visitor of a shared link reads and plays, but changes nothing", async ()
   expect(screen.getAllByRole("button", { name: "Přehrát od 1:05" })).not.toHaveLength(0);
   expect(screen.queryByRole("button", { name: "Sdílet" })).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+test("a page that is not ours anymore is not shown from memory", async () => {
+  let isAllowed = true;
+  apiMockServer.use(
+    http.get("/api/shared/{shareToken}", ({ response }) =>
+      isAllowed ? response(200).json(MEETING) : response.untyped(error(404, "not_found")()),
+    ),
+  );
+  renderApp("/s/token");
+  expect(await screen.findByText("Domluvili jsme se na pátku.")).toBeVisible();
+
+  isAllowed = false;
+  // Coming back to the tab reads the meeting again.
+  fireEvent(window, new Event("visibilitychange"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("nemáte přístup");
+  expect(screen.queryByText("Domluvili jsme se na pátku.")).not.toBeInTheDocument();
 });
 
 test("a shared link that needs an account asks to sign in", async () => {

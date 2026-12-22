@@ -1,8 +1,8 @@
 // Runs next to Meet's page: shows the button and carries the recording to the background.
 import { samplesToBase64 } from "#/shared/base64.ts";
 import {
-  onWindowMessage,
-  postToWindow,
+  listenAcross,
+  sendAcross,
   RECORDER_PORT,
   type BackgroundRequest,
   type PageEvent,
@@ -24,7 +24,7 @@ const widget = createWidget({
   onStart: () => void start(),
   onStop: () => {
     widget.show({ view: "stopping" });
-    postToWindow("to-page", { type: "stop" });
+    sendAcross("to-page", { type: "stop" });
   },
   onOpenMeeting: (meetingId) => void request({ type: "open-app", path: `/meetings/${meetingId}` }),
   onSignIn: () => void request({ type: "open-app", path: "/" }),
@@ -48,7 +48,7 @@ async function start(): Promise<void> {
   }
   take = { meetingId: reply.meetingId, takeId: reply.takeId, nextSeq: 0 };
   connect(take.takeId);
-  postToWindow("to-page", { type: "start" });
+  sendAcross("to-page", { type: "start" });
 }
 
 /** The open port tells the background that this tab is recording. */
@@ -67,7 +67,7 @@ function connect(takeId: number): void {
       console.error("Tl;Af lost its background:", error);
       take = null;
       port = null;
-      postToWindow("to-page", { type: "stop" });
+      sendAcross("to-page", { type: "stop" });
       widget.show({ view: "error", reason: "interrupted" });
     }
   });
@@ -76,7 +76,7 @@ function connect(takeId: number): void {
 const upload = (message: Upload) =>
   port?.postMessage({ type: "upload", upload: message } satisfies RecorderMessage);
 
-onWindowMessage("from-page", (event: PageEvent) => {
+listenAcross("from-page", (event: PageEvent) => {
   switch (event.type) {
     case "call":
       if (event.inCall) widget.show({ view: "ready" });

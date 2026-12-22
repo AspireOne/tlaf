@@ -66,7 +66,10 @@ export async function completeJob(db: Kysely<Database>, job: Job): Promise<void>
   await db.deleteFrom("job").where("id", "=", job.id).execute();
 }
 
-/** Schedules another attempt, or gives up. Returns whether it gave up. */
+/**
+ * Schedules another attempt, or gives up. Returns whether it gave up. Does nothing when the job is
+ * gone: its meeting was deleted.
+ */
 export async function failJob(
   db: Kysely<Database>,
   job: Job,
@@ -75,8 +78,12 @@ export async function failJob(
   const attempts = job.attempts + 1;
   const gaveUp = attempts >= settings.jobs.maxAttempts;
   await db.transaction().execute(async (trx) => {
-    await trx.deleteFrom("job").where("id", "=", job.id).execute();
-    if (gaveUp) return;
+    const failed = await trx
+      .deleteFrom("job")
+      .where("id", "=", job.id)
+      .returning("id")
+      .executeTakeFirst();
+    if (failed == null || gaveUp) return;
     const waitSeconds = settings.jobs.retryAfterSeconds * 2 ** job.attempts;
     await enqueueJob(trx, job.meetingId, job.kind, now.add({ seconds: waitSeconds }));
     await trx

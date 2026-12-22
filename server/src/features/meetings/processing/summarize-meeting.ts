@@ -6,7 +6,6 @@ import {
   SummaryReplySchema,
   type SummaryReply,
 } from "./summary-prompt.ts";
-import { toBlocks, type TranscriptBlock } from "./transcript-blocks.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
 import type { LlmClient } from "./llm-client.ts";
@@ -28,15 +27,14 @@ export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient) {
       .orderBy("startMs")
       .execute();
 
-    const blocks = toBlocks(segments);
     const reply = SummaryReplySchema.parse(
       await llm.completeJson(
         summaryInstructions(meeting.glossary),
-        summaryInput(meeting.title, blocks),
+        summaryInput(meeting.title, segments),
         signal,
       ),
     );
-    await saveSummary(db, meetingId, reply, blocks);
+    await saveSummary(db, meetingId, reply, segments);
   };
 }
 
@@ -44,13 +42,13 @@ async function saveSummary(
   db: Kysely<Database>,
   meetingId: string,
   reply: SummaryReply,
-  blocks: readonly TranscriptBlock[],
+  segments: readonly { startMs: number }[],
 ): Promise<void> {
   const timeOf = (ref: number): number => {
-    const block = blocks[ref];
+    const segment = segments[ref];
     // Failing lets the job ask again; a wrong timestamp would go unnoticed.
-    if (block == null) throw new Error(`The summary refers to a missing transcript line: ${ref}`);
-    return block.startMs;
+    if (segment == null) throw new Error(`The summary refers to a missing transcript line: ${ref}`);
+    return segment.startMs;
   };
   const topics: Topics = reply.topics.map(({ heading, points }) => ({
     heading,
@@ -69,8 +67,15 @@ async function saveSummary(
       .select("status")
       .where("id", "=", meetingId)
       .executeTakeFirst();
+    const next = await trx
+      .selectFrom("job")
+      .select("id")
+      .where("meetingId", "=", meetingId)
+      .where("kind", "=", "summarize")
+      .where("state", "=", "queued")
+      .executeTakeFirst();
     // Deleted, or more audio arrived meanwhile and a new summary follows.
-    if (meeting?.status !== "summarizing") return;
+    if (meeting?.status !== "summarizing" || next != null) return;
     await trx.deleteFrom("actionItem").where("meetingId", "=", meetingId).execute();
     if (actionItems.length > 0) await trx.insertInto("actionItem").values(actionItems).execute();
     await trx

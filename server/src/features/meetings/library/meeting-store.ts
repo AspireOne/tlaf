@@ -73,13 +73,21 @@ export async function listMeetings(db: Kysely<Database>, ownerId: number) {
 
 /** Everything the meeting page shows, for the owner and for visitors of a share link. */
 export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingRow) {
-  const segments = await db
-    .selectFrom("segment")
-    .select(["startMs", "endMs", "text", "speaker"])
+  const segments = isTranscribed(meeting)
+    ? await db
+        .selectFrom("segment")
+        .select(["startMs", "endMs", "text", "speaker"])
+        .where("meetingId", "=", meeting.id)
+        .orderBy("startMs")
+        .orderBy("id")
+        .execute()
+    : [];
+  const mixJob = await db
+    .selectFrom("job")
+    .select("id")
     .where("meetingId", "=", meeting.id)
-    .orderBy("startMs")
-    .orderBy("id")
-    .execute();
+    .where("kind", "=", "mix")
+    .executeTakeFirst();
   const actionItems = await db
     .selectFrom("actionItem")
     .select(["id", "text", "assignee", "atMs", "done"])
@@ -98,8 +106,13 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
           },
     transcript: toBlocks(segments),
     transcribedMs: await transcribedMs(db, meeting),
+    audioPending: mixJob != null,
   };
 }
+
+/** Until then the transcript is incomplete, and nobody in it has a name. */
+const isTranscribed = ({ status, error }: MeetingRow) =>
+  status === "summarizing" || status === "ready" || (status === "failed" && error === "summarize");
 
 function toMeeting({ id, title, status, startedAt, durationMs, ...row }: MeetingRow) {
   return {

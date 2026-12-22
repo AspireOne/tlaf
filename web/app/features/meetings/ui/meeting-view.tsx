@@ -29,7 +29,7 @@ export function MeetingView({
   actions?: ReactNode;
   onToggleActionItem?: Parameters<typeof Summary>[0]["onToggle"];
 }) {
-  const { summary, transcript, startedAt, durationMs, hasAudio } = meeting;
+  const { status, summary, transcript, startedAt, durationMs, hasAudio } = meeting;
   const player = usePlayer();
   usePlayerKeys(player, hasAudio);
   const speakers = useMemo(() => listSpeakers(transcript), [transcript]);
@@ -49,9 +49,9 @@ export function MeetingView({
             </p>
             <SpeakerShares speakers={[...speakers.values()]} />
           </header>
-          {summary == null || meeting.status === "summarizing" ? (
-            <ProcessingNotice meeting={meeting} />
-          ) : (
+          {(status !== "ready" || summary == null) && <ProcessingNotice meeting={meeting} />}
+          {/* After a failure, the previous notes are better than none. */}
+          {summary != null && (status === "ready" || status === "failed") && (
             <Summary summary={summary} onPlay={onPlay} onToggle={onToggleActionItem} />
           )}
         </article>

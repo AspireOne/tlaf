@@ -66,25 +66,26 @@ export type BackgroundRequest = StartRequest | OpenAppRequest;
 
 export const RECORDER_PORT = "recorder";
 
-/** Marks our messages among everything else that Meet's own scripts post to the window. */
-const ENVELOPE = "tlaf";
-
 type Direction = "to-page" | "from-page";
 
-export function postToWindow(direction: "to-page", message: PageCommand): void;
-export function postToWindow(direction: "from-page", message: PageEvent): void;
-export function postToWindow(direction: Direction, message: PageCommand | PageEvent): void {
-  window.postMessage({ envelope: ENVELOPE, direction, message }, window.location.origin);
+const eventName = (direction: Direction) => `tlaf-${direction}`;
+
+/**
+ * Sends a message between the page and the content script. An event on the shared document, not
+ * `postMessage`: it is delivered before this returns, so the end of a recording still gets
+ * through while its tab is closing.
+ */
+export function sendAcross(direction: "to-page", message: PageCommand): void;
+export function sendAcross(direction: "from-page", message: PageEvent): void;
+export function sendAcross(direction: Direction, detail: PageCommand | PageEvent): void {
+  document.dispatchEvent(new CustomEvent(eventName(direction), { detail }));
 }
 
-export function onWindowMessage(direction: "to-page", listener: (m: PageCommand) => void): void;
-export function onWindowMessage(direction: "from-page", listener: (m: PageEvent) => void): void;
-export function onWindowMessage(direction: Direction, listener: (message: never) => void): void {
-  window.addEventListener("message", ({ source, data }: MessageEvent<unknown>) => {
-    if (source !== window || typeof data !== "object" || data == null) return;
-    if (!("envelope" in data) || data.envelope !== ENVELOPE) return;
-    if (!("direction" in data) || data.direction !== direction || !("message" in data)) return;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only `postToWindow` seals this envelope.
-    listener(data.message as never);
+export function listenAcross(direction: "to-page", listener: (m: PageCommand) => void): void;
+export function listenAcross(direction: "from-page", listener: (m: PageEvent) => void): void;
+export function listenAcross(direction: Direction, listener: (message: never) => void): void {
+  document.addEventListener(eventName(direction), (event) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only `sendAcross` sends these.
+    listener((event as CustomEvent).detail as never);
   });
 }

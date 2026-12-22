@@ -398,6 +398,7 @@ export interface components {
             summary: components["schemas"]["Summary"] | null;
             transcript: components["schemas"]["TranscriptBlock"][];
             transcribedMs: number;
+            audioPending: boolean;
         };
     };
     responses: never;

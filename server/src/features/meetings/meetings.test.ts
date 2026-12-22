@@ -182,6 +182,18 @@ test("after a reload of the Meet tab, the same meeting goes on at the right time
   expect((await startRecording(anna)).meetingId).not.toBe(first.meetingId);
 });
 
+test("the transcript is shown once it is complete and its speakers have names", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  app.advance({ seconds: settings.transcription.duringCallEverySeconds });
+  await processUntil(app, take.meetingId, "recording");
+
+  expect(await app.db.selectFrom("segment").select("text").execute()).toHaveLength(1);
+  expect((await anna.ok<Meeting>("GET", `/meetings/${take.meetingId}`)).transcript).toEqual([]);
+});
+
 test("nobody can add audio to somebody else's recording", async () => {
   const { signUp } = await createTestApp();
   const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
@@ -248,6 +260,49 @@ test("deleting a meeting deletes its audio and ends its link", async () => {
   await expect(app.audioFiles.readChunk(take.meetingId, take.takeId, 0)).rejects.toThrow("ENOENT");
 });
 
+test("deleting a meeting while it is being transcribed stops the work quietly", async () => {
+  const app = await createTestApp();
+  const [anna, boris] = [await app.signUp("Anna"), await app.signUp("Boris")];
+  const doomed = await startRecording(anna);
+  const other = await startRecording(boris, "xyz-xyzx-xyz");
+  for (const [client, take] of [
+    [anna, doomed],
+    [boris, other],
+  ] as const) {
+    await client.ok("PUT", uploadPath(take, 0), tone());
+    await client.ok("POST", `/takes/${take.takeId}/finish`);
+  }
+
+  let isFirst = true;
+  await processUntil(app, other.meetingId, "ready", {
+    llm,
+    stt: {
+      async transcribe(pcm, options) {
+        if (isFirst) await anna.ok("DELETE", `/meetings/${doomed.meetingId}`);
+        isFirst = false;
+        return stt.transcribe(pcm, options);
+      },
+    },
+  });
+
+  expect(await anna.ok("GET", "/meetings")).toEqual([]);
+});
+
+test("the end of an old take does not end a newer one", async () => {
+  const app = await createTestApp();
+  const [anna, boris] = [await app.signUp("Anna"), await app.signUp("Boris")];
+  const before = await startRecording(anna);
+  await startRecording(anna);
+
+  await anna.ok("POST", `/takes/${before.takeId}/finish`);
+
+  expect(await anna.ok("GET", `/meetings/${before.meetingId}`)).toMatchObject({
+    status: "recording",
+  });
+  const refused = await boris.send("POST", "/recordings", { meetCode: MEET_CODE, title: null });
+  expect(refused.status).toBe(409);
+});
+
 test("writing the notes again keeps the title its owner chose", async () => {
   const { app, anna, path, take, read } = await arrangeReadyMeeting();
   await anna.ok("PUT", `${path}/title`, { title: "Můj název" });
@@ -293,8 +348,10 @@ test("a recording whose browser disappeared is processed, and late audio is stil
   await processUntil(app, take.meetingId, "ready");
   expect((await read()).transcript).toHaveLength(1);
 
+  // The browser is back after a crash. It sends what it had, and does not know that it was all.
   await anna.ok("PUT", uploadPath(take, 1, 60_000), tone());
-  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  app.advance({ minutes: settings.recording.abandonAfterMinutes, seconds: 1 });
+  await sweep(app.db, app.audioFiles, app.now());
   await processUntil(app, take.meetingId, "ready");
   expect((await read()).transcript.map(({ startMs }) => startMs)).toEqual([0, 60_000]);
 });
@@ -316,6 +373,17 @@ test("audio is deleted when it is old, the transcript and the notes stay", async
   expect(await again.json()).toMatchObject({ code: "audio_deleted" });
 });
 
+test("audio that could not be deleted is tried again", async () => {
+  const { app, read } = await arrangeReadyMeeting();
+  app.advance({ hours: settings.retention.audioDays * 24, seconds: 1 });
+  const broken = { ...app.audioFiles, deleteAll: () => Promise.reject(new Error("Disk error")) };
+
+  await expect(sweep(app.db, broken, app.now())).rejects.toThrow("Disk error");
+  expect((await read()).audioDeleted).toBe(false);
+  await sweep(app.db, app.audioFiles, app.now());
+  expect((await read()).audioDeleted).toBe(true);
+});
+
 test("late audio during the summary leads to a new summary, not to a lost sentence", async () => {
   const app = await createTestApp();
   const anna = await app.signUp("Anna");
@@ -332,6 +400,14 @@ test("late audio during the summary leads to a new summary, not to a lost senten
         if (inputs.length === 1) {
           await anna.ok("PUT", uploadPath(take, 1, 60_000), tone());
           await anna.ok("POST", `/takes/${take.takeId}/finish`);
+          // The answer comes only when the new transcript already waits for its own summary.
+          await vi.waitUntil(
+            async () =>
+              (await anna.ok<Meeting>("GET", `/meetings/${take.meetingId}`)).status ===
+              "summarizing",
+            5000,
+          );
+          return { ...REPLY, overview: "Zastaralé." };
         }
         return REPLY;
       },
@@ -339,4 +415,7 @@ test("late audio during the summary leads to a new summary, not to a lost senten
   });
 
   expect(inputs.map((input) => input.split("\n").length)).toEqual([1, 2]);
+  expect(await anna.ok("GET", `/meetings/${take.meetingId}`)).toMatchObject({
+    summary: { overview: REPLY.overview },
+  });
 });

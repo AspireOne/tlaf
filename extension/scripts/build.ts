@@ -24,6 +24,8 @@ const manifest = {
   // Content scripts in the page's own world, and long-lived background connections.
   minimum_chrome_version: "120",
   icons: { 16: "icons/16.png", 48: "icons/48.png", 128: "icons/128.png" },
+  // Wakes the background up when uploads wait for the server.
+  permissions: ["alarms"],
   action: { default_title: "Otevřít Tl;Af" },
   background: { service_worker: "background.js" },
   host_permissions: [`${appUrl.replace(/:\d+$/u, "")}/*`],

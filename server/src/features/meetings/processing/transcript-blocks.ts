@@ -1,3 +1,5 @@
+import { settings } from "@tlaf/settings";
+
 export type TranscriptSegment = {
   startMs: number;
   endMs: number;
@@ -7,10 +9,7 @@ export type TranscriptSegment = {
 
 export type TranscriptBlock = TranscriptSegment;
 
-/** A pause this long starts a new block even when the same person goes on. */
-const MAX_PAUSE_MS = 4000;
-/** Long monologues are split, so that a timestamp stays close to what it points at. */
-const MAX_BLOCK_MS = 45_000;
+const { maxPauseMs, maxParagraphMs } = settings.transcript;
 
 /** Joins consecutive segments of one speaker into paragraphs. */
 export function toBlocks(segments: readonly TranscriptSegment[]): TranscriptBlock[] {
@@ -20,8 +19,8 @@ export function toBlocks(segments: readonly TranscriptSegment[]): TranscriptBloc
     if (
       last != null &&
       last.speaker === segment.speaker &&
-      segment.startMs - last.endMs < MAX_PAUSE_MS &&
-      segment.endMs - last.startMs < MAX_BLOCK_MS
+      segment.startMs - last.endMs < maxPauseMs &&
+      segment.endMs - last.startMs < maxParagraphMs
     ) {
       last.text += ` ${segment.text}`;
       last.endMs = Math.max(last.endMs, segment.endMs);

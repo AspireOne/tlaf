@@ -141,6 +141,21 @@ test("records what the call plays and who lit up, and ends when the tab closes",
   expect(finished()).toEqual([requests.at(-1)]);
 });
 
+test("closing the tab loses nothing, not even of a recording shorter than one upload", async () => {
+  const { meet } = await joinCall();
+  await clickRecord(meet);
+  await eventually(() => expect(sent(/\/activity$/u).length).toBeGreaterThanOrEqual(1));
+  await meet.waitForTimeout(3000);
+  expect(uploads()).toEqual([]);
+
+  await meet.close({ runBeforeUnload: false });
+  await eventually(() => expect(finished()).toHaveLength(1));
+
+  const [only] = uploads();
+  if (only == null) throw new Error("The last seconds were lost");
+  expect(only.body.length / 32).toBeGreaterThan(2500);
+});
+
 test("audio waits in the browser while the server is down, then arrives whole", async () => {
   const { meet } = await joinCall();
   await clickRecord(meet);

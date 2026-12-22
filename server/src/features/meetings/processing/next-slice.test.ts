@@ -16,11 +16,12 @@ test("a pause ends the slice, so a sentence is never joined with the one after i
   });
 });
 
-test("speech that may go on is not final until the recorder has heard past it", () => {
+test("speech is not final while the recorder may still hold its continuation", () => {
   const chunks = [chunk(0, 5000)];
+  const continuationSentMs = 5000 + settings.recording.uploadEverySeconds * 1000;
 
-  expect(nextSlice(chunks, 0, 5000)).toMatchObject({ isFinal: false });
-  expect(nextSlice(chunks, 0, 10_000)).toMatchObject({ isFinal: true });
+  expect(nextSlice(chunks, 0, continuationSentMs)).toMatchObject({ isFinal: false });
+  expect(nextSlice(chunks, 0, continuationSentMs + 1000)).toMatchObject({ isFinal: true });
   expect(nextSlice(chunks, 0, null)).toMatchObject({ isFinal: true });
 });
 

@@ -11,6 +11,9 @@ import type { Kysely } from "kysely";
 
 const log = logger.child({ module: "sweeper" });
 
+/** How long finished meetings are watched for late audio. Every piece starts the time again. */
+const LATE_AUDIO_HOURS = 24;
+
 /**
  * Does what is due because time has passed: closes abandoned recordings and deletes old data.
  *
@@ -22,14 +25,24 @@ export async function sweep(
   now: Temporal.Instant,
 ): Promise<void> {
   const silentSince = now.subtract({ minutes: settings.recording.abandonAfterMinutes });
-  const abandoned = await db
+  const lateAudioSince = silentSince.subtract({ hours: LATE_AUDIO_HOURS });
+  const silent = await db
     .selectFrom("meeting")
-    .select("id")
-    .where("status", "=", "recording")
+    .select(["id", "status"])
     .where("lastContactAt", "<", formatInstant(silentSince))
+    .where((eb) =>
+      eb.or([
+        eb("status", "=", "recording"),
+        // A browser that crashed may send the rest of its audio once it is back, but no word that
+        // this was all.
+        eb("status", "=", "ready").and("lastContactAt", ">=", formatInstant(lateAudioSince)),
+      ]),
+    )
     .execute();
-  for (const { id } of abandoned) {
-    log.warn({ meetingId: id }, "The recorder disappeared; processing what arrived");
+  for (const { id, status } of silent) {
+    if (status === "recording") {
+      log.warn({ meetingId: id }, "The recorder disappeared; processing what arrived");
+    }
     await finishMeeting(db, now, id);
   }
 
@@ -45,12 +58,13 @@ export async function sweep(
     )
     .execute();
   for (const { id } of expired) {
+    // Marked only once it is true. If deleting fails, the next sweep tries again.
+    await audioFiles.deleteAll(id);
     await db
       .updateTable("meeting")
       .set({ audioDeletedAt: formatInstant(now), hasPlayback: 0 })
       .where("id", "=", id)
       .execute();
-    await audioFiles.deleteAll(id);
     log.info({ meetingId: id }, "Old audio deleted");
   }
 

@@ -1,5 +1,5 @@
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
-import { $api } from "@/shared/api/client";
+import { $api, isRefusal } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 
@@ -15,7 +15,9 @@ export function SharedMeetingPage({ shareToken }: { shareToken: string }) {
     { refetchInterval: ({ state: { data } }) => data != null && isProcessing(data) && POLL_MS },
   );
 
-  if (meeting == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  if (meeting == null || isRefusal(error)) {
+    return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  }
   const title = meeting.title ?? UNTITLED;
   return (
     <>

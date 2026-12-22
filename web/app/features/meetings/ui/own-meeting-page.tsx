@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
-import { $api } from "@/shared/api/client";
+import { $api, isRefusal } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 
@@ -24,7 +24,9 @@ export function OwnMeetingPage({ meetingId }: { meetingId: string }) {
     "/api/meetings/{meetingId}/action-items/{actionItemId}",
   );
 
-  if (meeting == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  if (meeting == null || isRefusal(error)) {
+    return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  }
   return (
     <>
       <title>{`${meeting.title ?? "Schůzka"} · Tl;Af`}</title>

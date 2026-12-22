@@ -1,16 +1,19 @@
 import { settings } from "@tlaf/settings";
 
-const { indicatorOnDelayMs, indicatorOffDelayMs, indicatorGapMs, surroundingsMs, minSimilarity } =
-  settings.attribution;
+const {
+  indicatorOnDelayMs,
+  indicatorOffDelayMs,
+  indicatorGapMs,
+  surroundingsMs,
+  minSimilarity,
+  minOwnOverlap,
+} = settings.attribution;
 
 export const MIC_CHANNEL = "mic";
 
 type Span = { startMs: number; endMs: number };
 export type SpeakingSpan = Span & { deviceId: string };
 export type SpokenSegment = Span & { id: number; channel: string };
-
-/** The owner's own tile must light up for at least this part of their microphone speech. */
-const MIN_OWN_OVERLAP = 0.5;
 
 /** Speech this close together on one channel was only cut because it was long. */
 const CUT_GAP_MS = 300;
@@ -148,7 +151,7 @@ function findOwnDevice(
   for (const [deviceId, lit] of indicators) {
     const matched = own.reduce((sum, s) => sum + litShare(s, lit) * durationMs(s), 0);
     const share = total === 0 ? 0 : matched / total;
-    if (share >= MIN_OWN_OVERLAP && share > (best?.share ?? 0)) best = { deviceId, share };
+    if (share >= minOwnOverlap && share > (best?.share ?? 0)) best = { deviceId, share };
   }
   return best?.deviceId;
 }

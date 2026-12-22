@@ -354,6 +354,9 @@
           },
           "transcribedMs": {
             "type": "integer"
+          },
+          "audioPending": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -367,7 +370,8 @@
           "audioExpiresAt",
           "summary",
           "transcript",
-          "transcribedMs"
+          "transcribedMs",
+          "audioPending"
         ]
       }
     },
