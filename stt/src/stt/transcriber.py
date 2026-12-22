@@ -1,0 +1,129 @@
+"""Runs the voice detector and the speech model."""
+
+import logging
+import os
+import time
+from dataclasses import dataclass
+from functools import lru_cache
+from threading import Lock
+
+import numpy as np
+import numpy.typing as npt
+import onnx_asr
+import onnxruntime as ort
+from onnx_asr.adapters import TextResultsAsrAdapter, VadAdapter
+
+from stt.segmentation import PADDING_MS, Span, split_finished
+
+log = logging.getLogger("stt")
+
+SAMPLE_RATE = 16_000
+
+type Samples = npt.NDArray[np.float32]
+
+
+@dataclass(frozen=True)
+class ModelChoice:
+    """Which speech model to run."""
+
+    name: str
+    repository: str
+    revision: str
+    quantization: str
+
+
+@dataclass(frozen=True)
+class SpeechOptions:
+    """How to cut and read the audio. `settings/settings.ts` explains the values."""
+
+    language: str
+    join_gap_ms: int
+    max_segment_ms: int
+    min_speech_ms: int
+    vad_threshold: float
+
+
+@dataclass(frozen=True)
+class Segment:
+    """One stretch of transcribed speech, in milliseconds from the start of the audio."""
+
+    start_ms: int
+    end_ms: int
+    text: str
+
+
+# The model already uses every core, so requests take turns.
+_turn = Lock()
+
+
+def transcribe(
+    samples: Samples, model_choice: ModelChoice, options: SpeechOptions, *, is_final: bool
+) -> tuple[list[Segment], int]:
+    """Transcribe all finished speech. Also returns the time up to which the audio is done."""
+    with _turn:
+        model = _load_model(model_choice)
+        started = time.perf_counter()
+        total_ms = len(samples) * 1000 // SAMPLE_RATE
+        finished, consumed_ms = split_finished(
+            _find_speech(samples, options), total_ms, options.join_gap_ms, is_final=is_final
+        )
+        segments = [
+            Segment(span.start_ms, span.end_ms, text)
+            for span in finished
+            if (text := _read(model, samples, span, options))
+        ]
+    log.info(
+        "%.1f s of audio, %d segments, took %.1f s",
+        total_ms / 1000,
+        len(segments),
+        time.perf_counter() - started,
+    )
+    return segments, consumed_ms
+
+
+def _find_speech(samples: Samples, options: SpeechOptions) -> list[Span]:
+    result = _load_vad().process(samples, sample_rate=SAMPLE_RATE)
+    return [
+        Span(round(start * 1000), round(end * 1000))
+        for start, end in result.segment(
+            threshold=options.vad_threshold,
+            min_speech_duration_ms=options.min_speech_ms,
+            max_speech_duration_s=options.max_segment_ms / 1000,
+            min_silence_duration_ms=options.join_gap_ms,
+            speech_pad_ms=PADDING_MS,
+        )
+    ]
+
+
+def _read(
+    model: TextResultsAsrAdapter, samples: Samples, span: Span, options: SpeechOptions
+) -> str:
+    part = samples[span.start_ms * SAMPLE_RATE // 1000 : span.end_ms * SAMPLE_RATE // 1000]
+    return model.recognize(part, sample_rate=SAMPLE_RATE, language=options.language).strip()
+
+
+@lru_cache(maxsize=1)
+def _load_model(choice: ModelChoice) -> TextResultsAsrAdapter:
+    log.info("Loading %s (the first time also downloads it)", choice)
+    model = onnx_asr.load_model(
+        choice.name,
+        repo_id=choice.repository,
+        revision=choice.revision,
+        quantization=choice.quantization,
+        sess_options=_session_options(),
+        providers=["CPUExecutionProvider"],
+    )
+    log.info("Model loaded")
+    return model
+
+
+@lru_cache(maxsize=1)
+def _load_vad() -> VadAdapter:
+    return onnx_asr.load_vad("silero", providers=["CPUExecutionProvider"])
+
+
+def _session_options() -> ort.SessionOptions:
+    options = ort.SessionOptions()
+    # 0 lets ONNX Runtime use one thread per physical core.
+    options.intra_op_num_threads = int(os.environ.get("STT_THREADS", "0"))
+    return options
