@@ -14,6 +14,19 @@ CzechSpeech has the better published accuracy (7.3 % against 8.4 % on the full t
 
 On a real, noisy conversation with everybody on one track, Canary gets nearly everything a person speaks clearly, and stumbles over mumbling and simultaneous speech.
 
+## Threads
+
+The worker uses four threads, and they sleep while they wait (ONNX Runtime calls the opposite "spinning"). Measured on 45 seconds of a real meeting, on the same eight-core processor:
+
+| Threads         | Speed      | Processor time |
+| --------------- | ---------- | -------------- |
+| all, spinning   | 5.4 × real | 126 s          |
+| 8, spinning     | 5.5 × real | 70 s           |
+| 8               | 4.5 × real | 40 s           |
+| **4** (default) | 4.8 × real | 32 s           |
+
+The worker often runs on the computer that is in the call, so a quarter of the load is worth more than the last tenth of the speed.
+
 ## Changing it
 
 - `settings.transcription` names the model, its repository and revision. The revision belongs to the version of `onnx-asr` pinned in `stt/pyproject.toml`: with another one, Parakeet's transcripts came out as nonsense, without any error. Update both together and read a transcript.

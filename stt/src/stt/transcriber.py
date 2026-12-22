@@ -18,6 +18,8 @@ from stt.segmentation import PADDING_MS, Span, split_finished
 log = logging.getLogger("stt")
 
 SAMPLE_RATE = 16_000
+# More threads hardly help: see docs/speech-model.md.
+DEFAULT_THREADS = 4
 
 type Samples = npt.NDArray[np.float32]
 
@@ -52,7 +54,7 @@ class Segment:
     text: str
 
 
-# The model already uses every core, so requests take turns.
+# One request already uses all the threads it is given, so requests take turns.
 _turn = Lock()
 
 
@@ -124,6 +126,8 @@ def _load_vad() -> VadAdapter:
 
 def _session_options() -> ort.SessionOptions:
     options = ort.SessionOptions()
-    # 0 lets ONNX Runtime use one thread per physical core.
-    options.intra_op_num_threads = int(os.environ.get("STT_THREADS", "0"))
+    default = min(DEFAULT_THREADS, os.process_cpu_count() or 1)
+    options.intra_op_num_threads = int(os.environ.get("STT_THREADS") or default)
+    # Waiting threads would otherwise keep their cores busy and slow the call on the same computer.
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     return options

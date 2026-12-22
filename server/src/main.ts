@@ -44,7 +44,7 @@ const jobRunner = await startJobRunner({
     mix: createMixHandler(db, audioFiles),
     summarize: createSummarizeHandler(db, createLlmClient(config.deepseekApiKey)),
   },
-  // The speech model already uses every core; more at once would only slow each other down.
+  // The speech worker takes one request at a time.
   concurrency: { transcribe: 1, mix: 1, summarize: 3 },
 });
 const sweeper = startSweeper(db, audioFiles, now);

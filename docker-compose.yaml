@@ -24,7 +24,7 @@ services:
     restart: unless-stopped
     environment:
       # Leave some cores to others on a shared server; 0 uses all.
-      STT_THREADS: ${STT_THREADS:-0}
+      STT_THREADS: ${STT_THREADS:-}
     volumes:
       - models:/models
 
