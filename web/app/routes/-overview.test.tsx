@@ -53,6 +53,24 @@ test("a task checked off by mistake can be taken back", async () => {
   );
 });
 
+test("a task is removed only after a confirmation", async () => {
+  const removed = vi.fn();
+  apiMockServer.use(
+    http.delete("/api/meetings/{meetingId}/action-items/{actionItemId}", ({ params, response }) => {
+      removed(params.meetingId, params.actionItemId);
+      return response(204).empty();
+    }),
+  );
+  renderApp("/tasks");
+
+  await userEvent.click(await screen.findByRole("button", { name: "Odebrat úkol: Poslat návrh" }));
+  const dialog = await screen.findByRole("dialog", { name: "Odebrat úkol?" });
+  expect(removed).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Odebrat" }));
+
+  await waitFor(() => expect(removed.mock.calls).toEqual([["m1", "5"]]));
+});
+
 test("one's own tasks are found although Meet and the account write the name differently", async () => {
   const items = [TASK, { ...TASK, id: 6, text: "Zavolat klientovi", assignee: "anna nova" }];
   apiMockServer.use(

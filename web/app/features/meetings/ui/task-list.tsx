@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { $api } from "@/shared/api/client";
 import { formatTimestamp } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 import { UNTITLED } from "./title-field";
 
@@ -28,6 +29,7 @@ export function TaskList({
     "delete",
     "/api/meetings/{meetingId}/action-items/{actionItemId}",
   );
+  const [removing, setRemoving] = useState<Task | null>(null);
   const pathOf = ({ id, meetingId }: Task) => ({ path: { meetingId, actionItemId: id } });
 
   function toggle(task: Task) {
@@ -43,18 +45,28 @@ export function TaskList({
   }
 
   return (
-    <ul className="flex flex-col">
-      {tasks.map((task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          showsMeeting={showsMeeting}
-          isChanging={setDone.isPending && setDone.variables.params.path.actionItemId === task.id}
-          onToggle={() => toggle(task)}
-          onRemove={() => remove.mutate({ params: pathOf(task) })}
-        />
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-col">
+        {tasks.map((task) => (
+          <TaskRow
+            key={task.id}
+            task={task}
+            showsMeeting={showsMeeting}
+            isChanging={setDone.isPending && setDone.variables.params.path.actionItemId === task.id}
+            onToggle={() => toggle(task)}
+            onRemove={() => setRemoving(task)}
+          />
+        ))}
+      </ul>
+      <ConfirmDialog
+        target={removing}
+        onClose={() => setRemoving(null)}
+        title={() => "Odebrat úkol?"}
+        description={({ text }) => `„${text}“ zmizí i ze zápisu. Nejde to vrátit.`}
+        confirmLabel="Odebrat"
+        onConfirm={(task) => remove.mutateAsync({ params: pathOf(task) })}
+      />
+    </>
   );
 }
 
