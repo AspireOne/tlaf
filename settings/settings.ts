@@ -34,6 +34,11 @@ export const settings = {
     maxChunkBytes: 2_000_000,
   },
 
+  extension: {
+    /** Raise it with every change of the extension: the app tells people to update an older one. */
+    version: "1.1.0",
+  },
+
   /** Speech to text. The model choice is explained in docs/speech-model.md. */
   transcription: {
     /** A model name known to onnx-asr, with its Hugging Face repository and pinned revision. */
@@ -116,7 +121,7 @@ export const settings = {
   accounts: {
     sessionDays: 60,
     invitationDays: 7,
-    minPasswordLength: 10,
+    minPasswordLength: 8,
     /** Failed sign-ins allowed per email address and window. */
     maxFailedSignIns: 10,
     failedSignInWindowMinutes: 15,

@@ -5,6 +5,7 @@
 import { cp, glob, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { settings } from "@tlaf/settings";
 import { zipSync } from "fflate";
 import { build, type Plugin } from "rolldown";
 
@@ -20,7 +21,7 @@ const manifest = {
   manifest_version: 3,
   name: "Tl;Af",
   description: "Nahraje hovor v Google Meet a připraví z něj přepis a zápis.",
-  version: "1.0.0",
+  version: settings.extension.version,
   // Content scripts in the page's own world, and long-lived background connections.
   minimum_chrome_version: "120",
   icons: { 16: "icons/16.png", 48: "icons/48.png", 128: "icons/128.png" },
