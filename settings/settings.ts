@@ -43,12 +43,12 @@ export const settings = {
 
   extension: {
     /** Raise it with every change of the extension: the app tells people to update an older one. */
-    version: "1.1.0",
+    version: "1.2.0",
     /** After a call, the server is asked this often whether the notes are ready, to tell the
      * person who recorded. Browsers allow no less than half a minute. */
     checkNotesEveryMinutes: 1,
     /** Then it gives up. The meeting stays in the app either way. */
-    awaitNotesHours: 24,
+    awaitNotesDays: 7,
   },
 
   /** Speech to text. The model choice is explained in docs/speech-model.md. */

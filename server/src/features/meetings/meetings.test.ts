@@ -456,13 +456,16 @@ test("a new transcript without speech takes the old tasks with it", async () => 
 });
 
 test("old audio is deleted even while the notes wait for DeepSeek", async () => {
-  const { app, read } = await arrangeReadyMeeting();
+  const { app, read, take } = await arrangeReadyMeeting();
   await app.db.updateTable("meeting").set({ status: "summarizing" }).execute();
 
   app.advance({ hours: 31 * 24 });
   await sweep(app.db, app.audioFiles, app.now());
 
   expect(await read()).toMatchObject({ hasAudio: false, audioDeleted: true });
+  // A mix that was still waiting has nothing to work with anymore, which is no failure.
+  await createMixHandler(app.db, app.audioFiles)(take.meetingId, new AbortController().signal);
+  expect(await read()).toMatchObject({ hasAudio: false });
 });
 
 test("audio waiting in a browser cannot end up in a meeting made after a restored backup", async () => {
@@ -472,7 +475,6 @@ test("audio waiting in a browser cannot end up in a meeting made after a restore
   // The backup is from before the recording.
   await app.db.deleteFrom("meeting").execute();
   await sql`delete from sqlite_sequence where name = 'take'`.execute(app.db);
-  app.advance({ minutes: 10 });
 
   const next = await startRecording(anna);
 

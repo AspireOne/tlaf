@@ -12,7 +12,7 @@ export function InstallGuide({ isUpdate = false }: { isUpdate?: boolean }) {
         </a>{" "}
         {isUpdate
           ? "a rozbalte ho do stejné složky jako minule. Původní soubory přepište."
-          : "a rozbalte ho do složky, kterou si necháte."}
+          : "a rozbalte ho do složky, kterou si necháte. Starší verzi v ní přepište."}
       </li>
       <li>
         V Chromu nebo Brave otevřete{" "}

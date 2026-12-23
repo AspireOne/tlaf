@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 
 import { settings } from "@tlaf/settings";
 
@@ -15,6 +15,9 @@ import type { Kysely, Transaction } from "kysely";
 
 const { duringCallEverySeconds } = settings.transcription;
 const { resumeWithinMinutes } = settings.recording;
+
+/** The most `randomInt` can do, and safe as a JavaScript number. */
+const MAX_TAKE_ID = 2 ** 48 - 1;
 
 export type Take = { meetingId: string; takeId: number };
 
@@ -48,7 +51,7 @@ export async function startRecording(
           .where("id", "=", current.id)
           .execute();
         const elapsedMs = now.since(Temporal.Instant.from(current.startedAt)).total("milliseconds");
-        return { meetingId: current.id, takeId: await insertTake(trx, now, current.id, elapsedMs) };
+        return { meetingId: current.id, takeId: await insertTake(trx, current.id, elapsedMs) };
       }
       const meetingId = randomBytes(9).toString("base64url");
       await trx
@@ -64,7 +67,7 @@ export async function startRecording(
           shareToken: createToken(),
         })
         .execute();
-      return { meetingId, takeId: await insertTake(trx, now, meetingId, 0) };
+      return { meetingId, takeId: await insertTake(trx, meetingId, 0) };
     });
   } catch (error) {
     // One recording per call at a time; the database watches over it.
@@ -76,17 +79,15 @@ export async function startRecording(
 }
 
 /**
- * Takes are numbered by the time they start. A simple count would start over after a database is
- * restored from a backup, and audio still waiting in a browser would end up in another meeting.
+ * A take's number is random, so it is never used twice. A count would start over after a database
+ * is restored from a backup, and audio still waiting in a browser would end up in another meeting.
  */
 async function insertTake(
   trx: Transaction<Database>,
-  now: Temporal.Instant,
   meetingId: string,
   offsetMs: number,
 ): Promise<number> {
-  const last = await trx.selectFrom("take").select("id").orderBy("id", "desc").executeTakeFirst();
-  const id = Math.max(now.epochMilliseconds, (last?.id ?? 0) + 1);
+  const id = randomInt(1, MAX_TAKE_ID);
   await trx
     .insertInto("take")
     .values({ id, meetingId, offsetMs: Math.round(offsetMs) })

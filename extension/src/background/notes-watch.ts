@@ -12,7 +12,8 @@ import {
 import { api } from "./api-client.ts";
 
 const CHECK_ALARM = "check-notes";
-const { checkNotesEveryMinutes, awaitNotesHours } = settings.extension;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const { checkNotesEveryMinutes, awaitNotesDays } = settings.extension;
 
 type Options = {
   /** Whether the server has everything that was recorded in this take. */
@@ -29,7 +30,7 @@ export function createNotesWatch({ isDelivered, onFinished }: Options) {
     const ended = [...(await readAwaitedMeetings())].filter(([, { endedAt }]) => endedAt != null);
     if (ended.length === 0) await chrome.alarms.clear(CHECK_ALARM);
     for (const [meetingId, meeting] of ended) {
-      if (Date.now() - (meeting.endedAt ?? 0) > awaitNotesHours * 3_600_000) {
+      if (Date.now() - (meeting.endedAt ?? 0) > awaitNotesDays * DAY_MS) {
         console.warn("Gave up waiting for the notes of", meetingId);
         await forgetAwaitedMeeting(meetingId);
         continue;

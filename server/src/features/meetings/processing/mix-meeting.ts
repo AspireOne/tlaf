@@ -23,24 +23,32 @@ export function createMixHandler(db: Kysely<Database>, audioFiles: AudioFiles) {
       .orderBy("startMs")
       .execute();
     if (chunks.length === 0) return;
-    const { durationMs } = await db
+    const { durationMs, audioDeletedAt } = await db
       .selectFrom("meeting")
-      .select("durationMs")
+      .select(["durationMs", "audioDeletedAt"])
       .where("id", "=", meetingId)
       .executeTakeFirstOrThrow();
+    if (audioDeletedAt != null) return;
 
     const outputPath = audioFiles.playbackPath(meetingId);
-    const encoder = startEncoder(`${outputPath}.part`, signal);
-    for (let startMs = 0; startMs < durationMs; startMs += WINDOW_MS) {
-      const endMs = Math.min(startMs + WINDOW_MS, durationMs);
-      const window = createWindow(startMs, endMs);
-      for (const chunk of chunks) {
-        if (chunk.startMs >= endMs || chunk.endMs <= startMs) continue;
-        window.add(await audioFiles.readChunk(meetingId, chunk.takeId, chunk.seq), chunk.startMs);
+    const failure = new AbortController();
+    const encoder = startEncoder(`${outputPath}.part`, AbortSignal.any([signal, failure.signal]));
+    try {
+      for (let startMs = 0; startMs < durationMs; startMs += WINDOW_MS) {
+        const endMs = Math.min(startMs + WINDOW_MS, durationMs);
+        const window = createWindow(startMs, endMs);
+        for (const chunk of chunks) {
+          if (chunk.startMs >= endMs || chunk.endMs <= startMs) continue;
+          window.add(await audioFiles.readChunk(meetingId, chunk.takeId, chunk.seq), chunk.startMs);
+        }
+        await encoder.write(window.toPcm());
       }
-      await encoder.write(window.toPcm());
+      await encoder.finish();
+    } catch (error) {
+      // Otherwise FFmpeg would wait for the rest forever.
+      failure.abort();
+      throw error;
     }
-    await encoder.finish();
     await rename(`${outputPath}.part`, outputPath);
     await db
       .updateTable("meeting")

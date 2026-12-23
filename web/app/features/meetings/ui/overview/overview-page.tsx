@@ -1,7 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowRightIcon } from "lucide-react";
-import { type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
 import { MeetingRow } from "@/features/meetings/ui/meeting-row";
@@ -56,8 +57,7 @@ export function OverviewPage({ notice, firstSteps }: { notice: ReactNode; firstS
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <RecentMeetings meetings={finished} />
         <aside className="grid gap-6 sm:max-lg:grid-cols-2">
-          {/* Starts over, and so reads the tasks again, when a meeting is done. */}
-          <OpenTasks key={ongoing.length} />
+          <OpenTasks finishedMeetings={finished.length} />
           <MeetingTime meetings={meetings} />
         </aside>
       </div>
@@ -100,7 +100,12 @@ function RecentMeetings({ meetings }: { meetings: readonly Meeting[] }) {
   );
 }
 
-function OpenTasks() {
+function OpenTasks({ finishedMeetings }: { finishedMeetings: number }) {
+  const queryClient = useQueryClient();
+  // Every finished meeting can bring tasks.
+  useEffect(() => {
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/action-items"] });
+  }, [finishedMeetings, queryClient]);
   const { data } = $api.useQuery("get", "/api/action-items", {
     params: { query: { done: "false" } },
   });

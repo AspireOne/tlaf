@@ -106,7 +106,7 @@ export function createUploadQueue({ onChange, onDelivered, onDeleted }: QueueEve
     /** What stands in the way of one take, or of anything. */
     problem(takeId?: number): UploadProblem | null {
       const isWaiting = takeId == null ? waitingTakes.size > 0 : waitingTakes.has(takeId);
-      if (problem === "offline" && store.hasUnsaved()) return "storage";
+      if (store.hasUnsaved() && (problem != null || isWaiting)) return "storage";
       if (problem != null) return problem;
       return isWaiting ? "other-account" : null;
     },

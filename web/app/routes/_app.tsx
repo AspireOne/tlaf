@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 
+import { announceAccountChange } from "@/shared/api/account-change";
 import { $api, ApiError } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
@@ -34,6 +35,7 @@ function AppLayout() {
               onSuccess: () => {
                 // Nothing of this account may stay for the next one.
                 queryClient.clear();
+                announceAccountChange();
                 void navigate({ to: "/sign-in" });
               },
             },

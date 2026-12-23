@@ -21,7 +21,7 @@ const TOLD_SIGNED_OUT = "told-signed-out";
 type Recorder = { takeId: number; meetCode: string; isRecording: boolean };
 
 /** Calls whose recording is just starting, and in which tab. */
-const starting = new Map<string, number>();
+const starting = new Map<string, { tabId: number | undefined }>();
 const FOLLOW_MS = 2000;
 
 const recorders = new Map<chrome.runtime.Port, Recorder>();
@@ -142,25 +142,30 @@ async function startRecording(
     ([port, recorder]) =>
       recorder.isRecording && recorder.meetCode === meetCode && port.sender?.tab?.id !== tabId,
   );
-  const startingTab = starting.get(meetCode);
-  if (isRecordedElsewhere || (startingTab != null && startingTab !== tabId)) {
+  const other = starting.get(meetCode);
+  if (isRecordedElsewhere || (other != null && other.tabId !== tabId)) {
     return { ok: false, reason: "already-recording-here" };
   }
-  if (tabId != null) starting.set(meetCode, tabId);
+  const attempt = { tabId };
+  starting.set(meetCode, attempt);
+  const release = () => {
+    // Not a later attempt of the same tab.
+    if (starting.get(meetCode) === attempt) starting.delete(meetCode);
+  };
   try {
     const { data } = await api.POST("/api/recordings", { body: { meetCode, title } });
-    if (data == null) return { ok: false, reason: "failed" };
+    if (data == null) throw new Error("The server answered without a take");
     await notes.begin(data.meetingId, { meetCode, takeId: data.takeId }).catch(reportNoNotes);
+    // By then the tab has said that it records, or it is gone.
+    setTimeout(release, FOLLOW_MS);
     return { ok: true, ...data };
   } catch (error) {
+    release();
     console.error("Could not start recording", error);
     if (!(error instanceof ApiError) || error.code == null) return { ok: false, reason: "offline" };
     if (error.code === "signed_out") return { ok: false, reason: "signed-out" };
     if (error.code === "already_recording") return { ok: false, reason: "already-recording" };
     return { ok: false, reason: "failed" };
-  } finally {
-    // By then the tab has said that it records, or it is gone.
-    setTimeout(() => starting.delete(meetCode), FOLLOW_MS);
   }
 }
 

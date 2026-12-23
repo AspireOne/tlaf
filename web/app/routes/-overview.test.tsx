@@ -145,3 +145,21 @@ test("after a change of account in another tab, nothing of the first one is show
   expect(await screen.findByRole("button", { name: "Účet: Boris" })).toBeVisible();
   expect(screen.queryByText("Porada týmu")).not.toBeInTheDocument();
 });
+
+test("the tasks of a meeting that has just been finished appear by themselves", async () => {
+  let isDone = false;
+  apiMockServer.use(
+    http.get("/api/meetings", ({ response }) =>
+      response(200).json([{ ...LISTED, status: isDone ? "ready" : "summarizing" }]),
+    ),
+    http.get("/api/action-items", ({ response }) =>
+      response(200).json({ items: isDone ? [TASK] : [], hasMore: false }),
+    ),
+  );
+  renderApp("/");
+  expect(await screen.findByText(/Nic nečeká/u)).toBeVisible();
+
+  isDone = true;
+
+  expect(await screen.findByRole("checkbox", { name: "Poslat návrh" })).toBeVisible();
+});

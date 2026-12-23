@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
 
+import { reloadOnAccountChange } from "@/shared/api/account-change";
 import { createQueryClient } from "@/shared/api/query-client";
 
 import { createAppRouter } from "./routes/-app-router";
@@ -11,6 +12,8 @@ import "./app.css";
 
 // Otherwise zod probes `eval`, which the content security policy blocks and reports.
 z.config({ jitless: true });
+
+reloadOnAccountChange();
 
 const queryClient = createQueryClient();
 const router = createAppRouter();

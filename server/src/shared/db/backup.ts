@@ -32,7 +32,11 @@ export async function backUpDaily(
   if (!existsSync(join(directory, name))) await copyDatabase(db, join(directory, name));
 
   const copies = (await readdir(directory)).filter((file) => NAME.test(file)).toSorted();
-  for (const file of copies.slice(0, -settings.backup.keep)) await rm(join(directory, file));
+  for (const file of copies.slice(0, -settings.backup.keep)) {
+    await rm(join(directory, file)).catch((error: unknown) =>
+      log.error({ err: error, file }, "An old backup could not be deleted"),
+    );
+  }
 }
 
 /** SQLite makes the copy itself, so it is whole even while the app writes. */
