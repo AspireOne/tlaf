@@ -332,6 +332,7 @@ test("audio that arrives while the transcript is being finished is still transcr
   const { app, anna, take, finish } = await arrangeLastStep();
 
   await finish(() => anna.ok("PUT", uploadPath(take, 1, 60_000), tone()));
+  app.advance({ seconds: settings.transcription.duringCallEverySeconds });
   await processUntil(app, take.meetingId, "ready");
 
   const { transcript } = await anna.ok<Meeting>("GET", `/meetings/${take.meetingId}`);
@@ -432,6 +433,18 @@ test("a recording whose browser disappeared is processed, and late audio is stil
   await sweep(app.db, app.audioFiles, app.now());
   await processUntil(app, take.meetingId, "ready");
   expect((await read()).transcript.map(({ startMs }) => startMs)).toEqual([0, 60_000]);
+});
+
+test("late audio is added to the recording people play", async () => {
+  const { app, anna, take, path } = await arrangeReadyMeeting();
+  const size = async () => (await (await anna.send("GET", `${path}/audio`)).blob()).size;
+  const sizeBefore = await size();
+
+  await anna.ok("PUT", uploadPath(take, 1), tone());
+  app.advance({ seconds: settings.transcription.duringCallEverySeconds });
+  await processUntil(app, take.meetingId, "ready");
+
+  expect(await size()).toBeGreaterThan(sizeBefore * 1.5);
 });
 
 test("audio is deleted when it is old, the transcript and the notes stay", async () => {

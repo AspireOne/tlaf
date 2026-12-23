@@ -26,8 +26,10 @@ const STATUS: Record<Meeting["status"], string | null> = {
   ready: null,
 };
 
-/** Shorter words are in every other sentence. */
-const MIN_QUOTE_SEARCH = 3;
+/** One letter is in every sentence. */
+const MIN_QUOTE_SEARCH = 2;
+/** The most the server accepts. */
+const MAX_SEARCH = 200;
 
 /** Every meeting by day, newest first. `emptyState` shows before the first one. */
 export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
@@ -65,14 +67,16 @@ export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
             aria-label="Hledat ve schůzkách"
             placeholder="Název, účastník, co zaznělo"
             className="h-9 bg-card pl-9"
+            maxLength={MAX_SEARCH}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
       </div>
-      {found.length === 0 && quotes.length === 0 && !quoteSearch.isFetching && (
-        <p className="text-muted-foreground">Nic takového tu není.</p>
-      )}
+      {found.length === 0 &&
+        quotes.length === 0 &&
+        !quoteSearch.isFetching &&
+        quoteSearch.error == null && <p className="text-muted-foreground">Nic takového tu není.</p>}
       <div className="flex flex-col gap-8">
         {[...Map.groupBy(found, ({ startedAt }) => formatDay(startedAt))].map(([day, group]) => (
           <section key={day}>
@@ -86,6 +90,7 @@ export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
             </ul>
           </section>
         ))}
+        {isSearchingQuotes && quoteSearch.error != null && <LoadError error={quoteSearch.error} />}
         {quotes.length > 0 && <TranscriptQuotes quotes={quotes} search={words} />}
       </div>
     </div>

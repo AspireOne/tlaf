@@ -129,7 +129,7 @@ export interface SegmentTable {
   endMs: number;
   text: string;
   /** `text` as search compares it (`toSearchText`). */
-  searchText: Generated<string>;
+  searchText: string;
   /** The speaker's name; null while unknown. */
   speaker: string | null;
 }

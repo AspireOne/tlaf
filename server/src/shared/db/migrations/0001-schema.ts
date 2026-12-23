@@ -82,6 +82,7 @@ const TABLES = [
     start_ms integer not null,
     end_ms integer not null,
     text text not null,
+    search_text text not null,
     speaker text
   ) strict`,
   sql`create index segment_meeting on segment (meeting_id, start_ms)`,

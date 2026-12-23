@@ -65,8 +65,8 @@ export interface MigratedDatabase {
     startMs: number;
     endMs: number;
     text: string;
+    searchText: string;
     speaker: string | null;
-    searchText: Generated<string>;
   };
   session: {
     tokenHash: string;

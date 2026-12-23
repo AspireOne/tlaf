@@ -140,6 +140,10 @@ export async function addAudio(
       .executeTakeFirstOrThrow();
     if (status === "recording") {
       await enqueueJob(trx, meetingId, "transcribe", now.add({ seconds: duringCallEverySeconds }));
+    } else {
+      // Late audio belongs in the recording people play too. A little later, so that one mix is
+      // enough for all of it.
+      await enqueueJob(trx, meetingId, "mix", now.add({ seconds: duringCallEverySeconds }));
     }
   });
 }
