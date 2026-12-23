@@ -42,7 +42,8 @@ Rules:
 - Group points by subject, not by time. Order topics by importance, and points within a topic by time.
 - Mark decisions by starting the point with "Rozhodnuto:" (or its equivalent in ${language}), and unresolved questions with "Otevřené:".
 - A point is one sentence that makes sense on its own. Keep names, numbers, dates and reasons. Do not write "it was discussed that".
-- Scale with the meeting: a 10 minute call needs 1 to 3 topics, an hour 4 to 8. Prefer few points that matter over many that do not: at most about 6 per topic, and none of who was late or absent, small talk, or technical trouble with the call.
+- Scale with the meeting: a 10 minute call needs 1 to 3 topics, an hour 5 to 8 with about 30 points in all. A topic holds at most about 6 points: when a subject needs more, split it into two topics instead of dropping facts.
+- Choose what a reader will need later: decisions, concrete problems, requests, requirements and responsibilities come before descriptions of how things stand. Leave out who was late or absent, small talk, and technical trouble with the call.
 - Say each thing once: do not repeat action items among the points, nor a point under two topics.${
     glossary.trim() === ""
       ? ""

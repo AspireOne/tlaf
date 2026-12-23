@@ -90,7 +90,8 @@ export const settings = {
     /** "low", "high" or "max". */
     effort: "high",
     language: "Czech",
-    timeoutSeconds: 300,
+    /** An hour-long meeting takes one to three minutes. */
+    timeoutSeconds: 600,
   },
 
   /** The mixed recording people play back. */
