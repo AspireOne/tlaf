@@ -1,38 +1,26 @@
 import { keepPreviousData } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
-import { formatDay, formatDuration, formatTime } from "@/shared/lib/format";
+import { formatDay } from "@/shared/lib/format";
 import { Input } from "@/shared/ui/input";
 import { LoadError } from "@/shared/ui/load-error";
-import { PageSpinner } from "@/shared/ui/page-spinner";
 
+import { MeetingRow } from "./meeting-row";
+import { MeetingsSkeleton } from "./meetings-skeleton";
 import { UNTITLED } from "./title-field";
 import { TranscriptQuotes } from "./transcript-quotes";
-
-import type { components } from "@generated/api/schema";
-
-type Meeting = components["schemas"]["MeetingListItem"];
-
-const STATUS: Record<Meeting["status"], string | null> = {
-  recording: "Nahrává se",
-  transcribing: "Přepisuje se",
-  summarizing: "Píše se zápis",
-  failed: "Nezpracováno",
-  ready: null,
-};
 
 /** One letter is in every sentence. */
 const MIN_QUOTE_SEARCH = 2;
 /** The most the server accepts. */
 const MAX_SEARCH = 200;
 
-/** Every meeting by day, newest first. `emptyState` shows before the first one. */
-export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
+/** Every meeting by day, newest first. `firstSteps` shows before the first one. */
+export function MeetingList({ firstSteps }: { firstSteps: ReactNode }) {
   const [search, setSearch] = useState("");
   const { data: meetings, error } = $api.useQuery("get", "/api/meetings", undefined, {
     refetchInterval: ({ state: { data } }) =>
@@ -48,8 +36,8 @@ export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
   );
   const quotes = (isSearchingQuotes ? quoteSearch.data : null) ?? [];
 
-  if (meetings == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
-  if (meetings.length === 0) return emptyState;
+  if (meetings == null) return error == null ? <MeetingsSkeleton /> : <LoadError error={error} />;
+  if (meetings.length === 0) return firstSteps;
   const found = meetings.filter(({ title, speakers }) =>
     matches([title ?? UNTITLED, ...speakers].join(" "), search),
   );
@@ -94,35 +82,5 @@ export function MeetingList({ emptyState }: { emptyState: ReactNode }) {
         {quotes.length > 0 && <TranscriptQuotes quotes={quotes} search={words} />}
       </div>
     </div>
-  );
-}
-
-function MeetingRow({ meeting }: { meeting: Meeting }) {
-  const { id, title, startedAt, durationMs, status, speakers } = meeting;
-  const statusLabel = STATUS[status];
-  return (
-    <li>
-      <Link
-        to="/meetings/$meetingId"
-        params={{ meetingId: id }}
-        className="grid grid-cols-[3.5rem_1fr_auto] items-baseline gap-x-3 px-4 py-3.5 outline-none hover:bg-muted/60 focus-visible:bg-muted sm:px-5"
-      >
-        <span className="text-sm text-muted-foreground tabular-nums">{formatTime(startedAt)}</span>
-        <span className="min-w-0">
-          <span className="line-clamp-2 font-medium sm:line-clamp-1">{title ?? UNTITLED}</span>
-          {speakers.length > 0 && (
-            <span className="block truncate text-sm text-muted-foreground">
-              {speakers.join(", ")}
-            </span>
-          )}
-        </span>
-        <span className="flex items-center gap-2 text-sm text-muted-foreground">
-          {status === "recording" && (
-            <span aria-hidden className="size-2 animate-pulse rounded-full bg-live" />
-          )}
-          {statusLabel ?? formatDuration(durationMs)}
-        </span>
-      </Link>
-    </li>
   );
 }

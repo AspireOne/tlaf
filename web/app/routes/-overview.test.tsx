@@ -1,0 +1,98 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { settings } from "@tlaf/settings";
+import { HttpResponse } from "msw";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { apiMockServer, http } from "@/test/api-mock-server";
+import { apiDefaults, LISTED, TASK } from "@/test/fixtures";
+import { renderApp } from "@/test/test-utils";
+
+const EXTENSION = "data-tlaf-extension";
+
+beforeEach(() => apiMockServer.use(...apiDefaults()));
+afterEach(() => document.documentElement.removeAttribute(EXTENSION));
+
+test("the overview separates what is going on from finished meetings", async () => {
+  const recording = { ...LISTED, id: "m2", title: "Volání s Janou", overview: null };
+  apiMockServer.use(
+    http.get("/api/meetings", ({ response }) =>
+      response(200).json([{ ...recording, status: "recording" }, LISTED]),
+    ),
+  );
+  renderApp("/");
+
+  const ongoing = await screen.findByRole("region", { name: "Právě probíhá" });
+  expect(within(ongoing).getByRole("link", { name: /Volání s Janou/u })).toBeVisible();
+  expect(within(ongoing).getByRole("listitem", { current: "step" })).toHaveTextContent("Nahrávání");
+  expect(within(ongoing).queryByText("Porada týmu")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Porada týmu.*Domluvili jsme se/u })).toBeVisible();
+});
+
+test("a task checked off by mistake can be taken back", async () => {
+  const saved = vi.fn();
+  apiMockServer.use(
+    http.put(
+      "/api/meetings/{meetingId}/action-items/{actionItemId}",
+      async ({ request, params, response }) => {
+        saved(params.meetingId, params.actionItemId, await request.json());
+        return response(204).empty();
+      },
+    ),
+  );
+  renderApp("/");
+
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Poslat návrh" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Vrátit" }));
+
+  await waitFor(() =>
+    expect(saved.mock.calls).toEqual([
+      ["m1", "5", { done: true }],
+      ["m1", "5", { done: false }],
+    ]),
+  );
+});
+
+test("one's own tasks are found although Meet and the account write the name differently", async () => {
+  const items = [TASK, { ...TASK, id: 6, text: "Zavolat klientovi", assignee: "anna nova" }];
+  apiMockServer.use(
+    http.get("/api/action-items", ({ response }) => response(200).json({ items, hasMore: false })),
+  );
+  renderApp("/tasks");
+  expect(await screen.findAllByRole("checkbox")).toHaveLength(2);
+
+  await userEvent.click(screen.getByRole("button", { name: "Jen moje" }));
+
+  expect(screen.getByRole("checkbox")).toHaveAccessibleName("Zavolat klientovi");
+});
+
+test("the first steps notice when the extension is installed", async () => {
+  apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([])));
+  renderApp("/");
+  expect(await screen.findByRole("link", { name: "Stáhněte rozšíření" })).toBeVisible();
+
+  document.documentElement.setAttribute(EXTENSION, settings.extension.version);
+
+  expect(await screen.findByText("Rozšíření je nainstalované")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Stáhněte rozšíření" })).not.toBeInTheDocument();
+});
+
+test("the overview asks to update an old extension and is silent about the current one", async () => {
+  document.documentElement.setAttribute(EXTENSION, "0.0.1");
+  renderApp("/");
+  expect(await screen.findByRole("link", { name: "Aktualizovat" })).toBeVisible();
+
+  document.documentElement.setAttribute(EXTENSION, settings.extension.version);
+
+  await waitFor(() =>
+    expect(screen.queryByRole("link", { name: "Aktualizovat" })).not.toBeInTheDocument(),
+  );
+});
+
+test("a server that stops answering is announced while the page stays", async () => {
+  apiMockServer.use(http.get("/api/health", () => HttpResponse.error()));
+  renderApp("/");
+
+  expect(await screen.findByText(/Server neodpovídá/u)).toBeVisible();
+  expect(await screen.findByRole("link", { name: /Porada týmu.*Domluvili/u })).toBeVisible();
+});

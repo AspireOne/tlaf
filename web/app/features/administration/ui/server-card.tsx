@@ -1,0 +1,136 @@
+import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
+import { useId, useState } from "react";
+import { toast } from "sonner";
+
+import { $api } from "@/shared/api/client";
+import { formatDate, formatGigabytes } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { SettingsSection } from "@/shared/ui/settings-section";
+import { Skeleton } from "@/shared/ui/skeleton";
+
+const REFRESH_MS = 30_000;
+/** A few long meetings with several people fill this much. */
+const LOW_DISK_BYTES = 5_000_000_000;
+
+/** Whether the server has all it needs, and what administrators can change about it. */
+export function ServerCard() {
+  return (
+    <SettingsSection
+      title="Server"
+      description="Když některá služba neodpovídá, nahrávky počkají a zpracují se samy, až bude zpátky."
+    >
+      <ServerStatus />
+      <AudioDaysForm />
+    </SettingsSection>
+  );
+}
+
+function ServerStatus() {
+  const { data } = $api.useQuery("get", "/api/server/status", undefined, {
+    refetchInterval: REFRESH_MS,
+  });
+  if (data == null) return <Skeleton className="h-44" />;
+  const { speechWorkerReady, languageModelReady, languageModelBalance, lastBackup } = data;
+  return (
+    <ul className="divide-y rounded-lg border">
+      <StatusRow label="Přepis řeči" isOk={speechWorkerReady}>
+        {speechWorkerReady ? "běží" : "neodpovídá"}
+      </StatusRow>
+      <StatusRow label="Psaní zápisů (DeepSeek)" isOk={languageModelReady}>
+        {languageModelReady ? "běží" : "neodpovídá, chybí kredit nebo neplatí klíč"}
+        {languageModelBalance != null && `, zbývá ${languageModelBalance}`}
+      </StatusRow>
+      <StatusRow label="Místo na disku" isOk={data.freeDiskBytes > LOW_DISK_BYTES}>
+        volných {formatGigabytes(data.freeDiskBytes)} z {formatGigabytes(data.totalDiskBytes)}
+      </StatusRow>
+      <StatusRow label="Záloha databáze" isOk={lastBackup != null}>
+        {lastBackup == null ? "zatím žádná" : `poslední ${formatDate(lastBackup)}`}
+      </StatusRow>
+    </ul>
+  );
+}
+
+function StatusRow({
+  label,
+  isOk,
+  children,
+}: {
+  label: string;
+  isOk: boolean;
+  children: React.ReactNode;
+}) {
+  const Icon = isOk ? CircleCheckIcon : CircleAlertIcon;
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5">
+      <Icon
+        aria-label={isOk ? "v pořádku" : "problém"}
+        className={isOk ? "size-4 text-muted-foreground" : "size-4 text-destructive"}
+      />
+      <span className="font-medium">{label}</span>
+      <span className="text-sm text-muted-foreground sm:ml-auto">{children}</span>
+    </li>
+  );
+}
+
+function AudioDaysForm() {
+  const { data } = $api.useQuery("get", "/api/server/settings");
+  const [draft, setDraft] = useState<number | null>(null);
+  const [shortening, setShortening] = useState<number | null>(null);
+  const id = useId();
+  const save = $api.useMutation("put", "/api/server/settings", {
+    onSuccess: () => {
+      setDraft(null);
+      toast.success("Uloženo");
+    },
+  });
+  const saveDays = (audioDays: number) => save.mutateAsync({ body: { audioDays } });
+  return (
+    <form
+      className="mt-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (draft == null || data == null) return;
+        if (draft < data.audioDays) setShortening(draft);
+        else void saveDays(draft).catch(() => undefined);
+      }}
+    >
+      <Label htmlFor={id}>Kolik dní uchovávat zvuk</Label>
+      <div className="mt-1.5 flex gap-3">
+        <Input
+          id={id}
+          type="number"
+          required
+          min={1}
+          max={3650}
+          className="h-9 w-28 tabular-nums"
+          aria-describedby={`${id}-hint`}
+          disabled={data == null}
+          value={Number.isNaN(draft) ? "" : (draft ?? data?.audioDays ?? "")}
+          onChange={(event) => setDraft(event.target.valueAsNumber)}
+        />
+        <Button
+          type="submit"
+          variant="outline"
+          className="h-9"
+          disabled={draft == null || save.isPending}
+        >
+          Uložit
+        </Button>
+      </div>
+      <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted-foreground">
+        Přepisy a zápisy zůstávají napořád.
+      </p>
+      <ConfirmDialog
+        target={shortening}
+        onClose={() => setShortening(null)}
+        title={() => "Smazat starší zvuk?"}
+        description="Zvuk všech schůzek starších než nová doba se hned smaže, a to všem. Nejde to vrátit."
+        confirmLabel="Zkrátit a smazat"
+        onConfirm={saveDays}
+      />
+    </form>
+  );
+}

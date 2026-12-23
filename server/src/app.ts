@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 
 import { createAccountsRoutes } from "#/features/accounts/accounts-routes.ts";
+import { createAdministrationRoutes } from "#/features/administration/administration-routes.ts";
 import { createHealthRoutes } from "#/features/health/health-routes.ts";
 import { createMeetingRoutes } from "#/features/meetings/library/meeting-routes.ts";
 import { createRecordingRoutes } from "#/features/meetings/recording/recording-routes.ts";
@@ -11,6 +12,7 @@ import { createSessions } from "#/shared/auth/sessions.ts";
 import { AppError, ERROR_CODES } from "#/shared/http/errors.ts";
 import { logger } from "#/shared/logger.ts";
 
+import type { ServiceChecks } from "#/features/administration/service-checks.ts";
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
 import type { Database } from "#/shared/db/schema.ts";
 import type { Clock } from "#/shared/time.ts";
@@ -40,6 +42,8 @@ export const OPENAPI_CONFIG = { openapi: "3.1.0", info: { title: "Tl;Af API", ve
 export type AppDependencies = {
   db: Kysely<Database>;
   audioFiles: AudioFiles;
+  dataDir: string;
+  serviceChecks: ServiceChecks;
   /** The origin people open the app at, for links and the session cookie. */
   publicUrl: string;
   /** The built web app to serve next to the API; null in development and tests. */
@@ -56,6 +60,7 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
   app
     .route(API_PREFIX, createHealthRoutes(deps.db))
     .route(API_PREFIX, createAccountsRoutes({ ...deps, sessions }))
+    .route(API_PREFIX, createAdministrationRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createRecordingRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createMeetingRoutes({ ...deps, sessions }));
   if (webDistDir != null) serveWebApp(app, webDistDir);

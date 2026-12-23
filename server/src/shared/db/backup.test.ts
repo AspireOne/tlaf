@@ -7,15 +7,15 @@ import { expect, onTestFinished, test } from "vitest";
 
 import { createTestDatabase } from "#/test/test-database.ts";
 
-import { backUpDaily } from "./backup.ts";
+import { backUpDaily, latestBackup } from "./backup.ts";
 import { createDatabase } from "./database.ts";
 
 test("keeps one usable copy a day, and only the latest ones", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "tlaf-backup-"));
+  const dataDir = await mkdtemp(join(tmpdir(), "tlaf-backup-"));
   const db = await createTestDatabase();
   onTestFinished(async () => {
     await db.destroy();
-    await rm(directory, { recursive: true });
+    await rm(dataDir, { recursive: true });
   });
   const start = Temporal.Instant.from("2026-11-02T01:00:00Z");
   const { keep } = settings.backup;
@@ -29,14 +29,16 @@ test("keeps one usable copy a day, and only the latest ones", async () => {
         .values({ ...user, createdAt: "" })
         .execute();
     }
-    await backUpDaily(db, directory, now);
-    await backUpDaily(db, directory, now.add({ hours: 1 }));
+    await backUpDaily(db, dataDir, now);
+    await backUpDaily(db, dataDir, now.add({ hours: 1 }));
   }
 
+  const directory = join(dataDir, "backups");
   const files = (await readdir(directory)).toSorted();
   expect(files).toHaveLength(keep);
   expect(files).not.toContain("tlaf-2026-11-02.sqlite");
   const copy = createDatabase(join(directory, files.at(-1) ?? ""));
   expect(await copy.selectFrom("user").select("name").execute()).toEqual([{ name: "Anna" }]);
   await copy.destroy();
+  expect(await latestBackup(dataDir)).toBe("2026-11-09");
 });

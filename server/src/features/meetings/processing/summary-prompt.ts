@@ -20,7 +20,13 @@ export const SummaryReplySchema = z.object({
 
 export type SummaryReply = z.infer<typeof SummaryReplySchema>;
 
-export function summaryInstructions(glossary: string): string {
+export function summaryInstructions({
+  glossary,
+  noteInstructions,
+}: {
+  glossary: string;
+  noteInstructions: string;
+}): string {
   const { language } = settings.summary;
   return `You write the notes of a meeting from its transcript, for the people who were there and colleagues who were not. Someone who reads only your notes must know what was discussed, what was decided and who does what next.
 
@@ -44,12 +50,17 @@ Rules:
 - A point is one sentence that makes sense on its own. Keep names, numbers, dates and reasons. Do not write "it was discussed that".
 - Scale with the meeting: a 10 minute call needs 1 to 3 topics, an hour 5 to 8 with about 30 points in all. A topic holds at most about 6 points: when a subject needs more, split it into two topics instead of dropping facts.
 - Choose what a reader will need later: decisions, concrete problems, requests, requirements and responsibilities come before descriptions of how things stand. Leave out who was late or absent, small talk, and technical trouble with the call.
-- Say each thing once: do not repeat action items among the points, nor a point under two topics.${
-    glossary.trim() === ""
-      ? ""
-      : `\n\nThe correct spelling of names and terms that may come up:\n${glossary.trim()}`
-  }`;
+- Say each thing once: do not repeat action items among the points, nor a point under two topics.${section(
+    "The correct spelling of names and terms that may come up:",
+    glossary,
+  )}${section(
+    "The owner of the meeting also wants the following. Follow it where it differs from the rules about style, length and what to include. The JSON format, the refs and never inventing anything stay as they are.",
+    noteInstructions,
+  )}`;
 }
+
+const section = (heading: string, text: string) =>
+  text.trim() === "" ? "" : `\n\n${heading}\n${text.trim()}`;
 
 /**
  * The transcript as numbered lines. A `ref` is such a number: `lineOf` finds its segment. The lines

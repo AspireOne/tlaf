@@ -1,5 +1,5 @@
-/** How to get the extension that records. Chromium browsers only take it by hand. */
-export function InstallGuide() {
+/** How to get or update the extension that records. Chromium browsers only take it by hand. */
+export function InstallGuide({ isUpdate = false }: { isUpdate?: boolean }) {
   return (
     <ol className="flex list-decimal flex-col gap-2 pl-5 marker:text-muted-foreground">
       <li>
@@ -10,18 +10,19 @@ export function InstallGuide() {
         >
           Stáhněte rozšíření
         </a>{" "}
-        a rozbalte ho do složky, kterou si necháte.
+        {isUpdate
+          ? "a rozbalte ho do stejné složky jako minule. Původní soubory přepište."
+          : "a rozbalte ho do složky, kterou si necháte."}
       </li>
       <li>
         V Chromu nebo Brave otevřete{" "}
-        <code className="rounded-sm bg-muted px-1.5 py-0.5 text-sm">chrome://extensions</code> a
-        vpravo nahoře zapněte režim pro vývojáře.
+        <code className="rounded-sm bg-muted px-1.5 py-0.5 text-sm">chrome://extensions</code>
+        {isUpdate
+          ? " a u rozšíření Tl;Af klikněte na šipku do kruhu."
+          : " a vpravo nahoře zapněte režim pro vývojáře."}
       </li>
-      <li>Klikněte na „Načíst rozbalené“ a vyberte tu složku.</li>
-      <li>
-        Připojte se k hovoru v Google Meet. Vlevo dole se objeví tlačítko Nahrávat. Pokud ne,
-        obnovte stránku hovoru.
-      </li>
+      {!isUpdate && <li>Klikněte na „Načíst rozbalené“ a vyberte tu složku.</li>}
+      <li>Obnovte tuhle stránku a kartu s hovorem, pokud ji máte otevřenou.</li>
     </ol>
   );
 }

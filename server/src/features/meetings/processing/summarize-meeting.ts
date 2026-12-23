@@ -17,7 +17,8 @@ export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient) {
     const meeting = await db
       .selectFrom("meeting")
       .innerJoin("user", "user.id", "meeting.ownerId")
-      .select(["meeting.title", "meeting.status", "user.glossary"])
+      .select(["meeting.title", "meeting.status"])
+      .select(["user.glossary", "user.noteInstructions"])
       .where("meeting.id", "=", meetingId)
       .executeTakeFirst();
     if (meeting?.status !== "summarizing") return;
@@ -30,7 +31,7 @@ export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient) {
 
     const reply = SummaryReplySchema.parse(
       await llm.completeJson(
-        summaryInstructions(meeting.glossary),
+        summaryInstructions(meeting),
         summaryInput(meeting.title, segments),
         signal,
       ),

@@ -1,7 +1,8 @@
 /**
  * Every value worth tuning, in one place. The server, the extension and (through the server's
  * requests) the speech worker all read it. Secrets and what differs per machine, such as ports
- * and paths, are environment variables instead: see `.env.example`.
+ * and paths, are environment variables instead: see `.env.example`. What people and administrators
+ * change while the app runs is in its own settings page.
  */
 export const settings = {
   /** What the extension captures and how it sends it. */
@@ -118,11 +119,10 @@ export const settings = {
     keep: 7,
   },
 
-  retention: {
-    /** Audio is deleted this long after the meeting. Transcripts and summaries stay. */
-    audioDays: 30,
-    /** How often old audio, abandoned recordings and expired sessions are looked for. */
-    sweepEverySeconds: 60,
+  /** How often old audio, abandoned recordings and expired sessions are looked for. How long audio
+   * is kept is set in the app. */
+  sweeper: {
+    everySeconds: 60,
   },
 
   accounts: {

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -11,19 +12,22 @@ import type { Clock } from "#/shared/time.ts";
 
 const log = logger.child({ module: "backup" });
 
-const NAME = /^tlaf-\d{4}-\d{2}-\d{2}\.sqlite$/u;
+const directoryIn = (dataDir: string) => join(dataDir, "backups");
+
+const NAME = /^tlaf-(\d{4}-\d{2}-\d{2})\.sqlite$/u;
 
 /**
- * Copies the database into `directory` once a day and keeps the latest few copies. SQLite makes
+ * Copies the database into the data directory once a day and keeps the latest few copies. SQLite makes
  * the copy itself, so it is whole even while the app writes.
  *
  * @internal Exported for its test.
  */
 export async function backUpDaily(
   db: Kysely<Database>,
-  directory: string,
+  dataDir: string,
   now: Temporal.Instant,
 ): Promise<void> {
+  const directory = directoryIn(dataDir);
   await mkdir(directory, { recursive: true });
   const name = `tlaf-${now.toString().slice(0, 10)}.sqlite`;
   const existing = (await readdir(directory)).filter((file) => NAME.test(file));
@@ -40,11 +44,19 @@ export async function backUpDaily(
   for (const file of outdated) await rm(join(directory, file));
 }
 
+/** The date of the newest copy, or null before the first one. */
+export async function latestBackup(dataDir: string): Promise<string | null> {
+  const directory = directoryIn(dataDir);
+  if (!existsSync(directory)) return null;
+  const dates = (await readdir(directory)).map((file) => NAME.exec(file)?.[1] ?? "");
+  return dates.toSorted().at(-1) || null;
+}
+
 const CHECK_MS = 60 * 60 * 1000;
 
-export function startBackups(db: Kysely<Database>, directory: string, now: Clock) {
+export function startBackups(db: Kysely<Database>, dataDir: string, now: Clock) {
   const run = () =>
-    backUpDaily(db, directory, now()).catch((error: unknown) => {
+    backUpDaily(db, dataDir, now()).catch((error: unknown) => {
       log.error({ err: error }, "Backup failed; trying again in an hour");
     });
   void run();

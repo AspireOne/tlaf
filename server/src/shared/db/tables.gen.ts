@@ -69,6 +69,10 @@ export interface MigratedDatabase {
     searchText: string;
     speaker: string | null;
   };
+  serverSettings: {
+    id: Generated<number>;
+    audioDays: number;
+  };
   session: {
     tokenHash: string;
     userId: number;
@@ -93,5 +97,6 @@ export interface MigratedDatabase {
     isAdmin: number;
     glossary: Generated<string>;
     createdAt: string;
+    noteInstructions: Generated<string>;
   };
 }

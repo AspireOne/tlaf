@@ -18,8 +18,8 @@ export function ConfirmDialog<T>({
   target: T | null;
   onClose: () => void;
   title: (target: T) => string;
-  description: string;
-  confirmLabel: string;
+  description: string | ((target: T) => string);
+  confirmLabel: string | ((target: T) => string);
   onConfirm: (target: T) => Promise<unknown>;
 }) {
   return (
@@ -28,7 +28,7 @@ export function ConfirmDialog<T>({
         <>
           <DialogHeader>
             <DialogTitle>{title(shown)}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+            <DialogDescription>{textFor(description, shown)}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -43,7 +43,7 @@ export function ConfirmDialog<T>({
                 void onConfirm(target).then(onClose, () => undefined);
               }}
             >
-              {confirmLabel}
+              {textFor(confirmLabel, shown)}
             </Button>
           </DialogFooter>
         </>
@@ -51,3 +51,6 @@ export function ConfirmDialog<T>({
     </TargetDialog>
   );
 }
+
+const textFor = <T,>(text: string | ((target: T) => string), target: T) =>
+  typeof text === "string" ? text : text(target);

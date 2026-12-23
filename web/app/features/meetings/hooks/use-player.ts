@@ -2,12 +2,18 @@ import { useCallback, useMemo, useRef, useState, type ComponentProps } from "rea
 
 const RATES = [1, 1.25, 1.5, 1.75, 2] as const;
 
+/** The speed carries over to the next recording. */
+const RATE_KEY = "playback-rate";
+
+const readRate = (): number =>
+  RATES.find((option) => String(option) === localStorage.getItem(RATE_KEY)) ?? RATES[0];
+
 /** The state of the page's one `<audio>` element, which gets `audioProps`. It waits at `startMs`. */
 export function usePlayer(startMs: number) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [currentMs, setCurrentMs] = useState(startMs);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [rate, setRate] = useState<number>(RATES[0]);
+  const [rate, setRate] = useState(readRate);
 
   const seek = useCallback((ms: number) => {
     if (audioRef.current != null) audioRef.current.currentTime = Math.max(0, ms) / 1000;
@@ -33,6 +39,7 @@ export function usePlayer(startMs: number) {
     return {
       ref: audioRef,
       onLoadedMetadata: ({ currentTarget }) => {
+        currentTarget.playbackRate = readRate();
         // Not over a jump somebody made before the recording loaded.
         if (currentTarget.currentTime === 0) currentTarget.currentTime = startMs / 1000;
       },
@@ -56,6 +63,7 @@ export function usePlayer(startMs: number) {
     nextRate: () => {
       const next = RATES[(RATES.findIndex((option) => option === rate) + 1) % RATES.length] ?? 1;
       setRate(next);
+      localStorage.setItem(RATE_KEY, String(next));
       if (audioRef.current != null) audioRef.current.playbackRate = next;
     },
   };

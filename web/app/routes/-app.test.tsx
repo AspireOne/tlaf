@@ -4,53 +4,12 @@ import { HttpResponse } from "msw";
 import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
+import { apiDefaults, LISTED, MEETING, USER } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
 import type { components } from "@generated/api/schema";
 
-type Schemas = components["schemas"];
-
-const USER: Schemas["User"] = {
-  id: 1,
-  name: "Anna Nová",
-  email: "anna@example.com",
-  isAdmin: false,
-};
-
-const MEETING: Schemas["OwnMeeting"] = {
-  id: "m1",
-  title: "Porada týmu",
-  status: "ready",
-  startedAt: "2026-11-02T09:00:00Z",
-  durationMs: 120_000,
-  hasAudio: true,
-  audioDeleted: false,
-  audioExpiresAt: "2026-12-02T09:00:00Z",
-  transcribedMs: 120_000,
-  audioPending: false,
-  waitsForService: false,
-  transcript: [
-    { speaker: "Anna Nová", startMs: 0, endMs: 5000, text: "Kdy to pošleme?" },
-    { speaker: "Boris Malý", startMs: 65_000, endMs: 70_000, text: "V pátek." },
-  ],
-  summary: {
-    overview: "Domluvili jsme se na pátku.",
-    actionItems: [
-      { id: 5, text: "Poslat návrh", assignee: "Boris Malý", atMs: 65_000, done: false },
-    ],
-    topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", atMs: 65_000 }] }],
-  },
-  share: { access: "none", url: "https://tlaf.test/s/token" },
-};
-
-const LISTED: Schemas["MeetingListItem"] = {
-  ...MEETING,
-  overview: "Domluvili jsme se na pátku.",
-  speakers: ["Anna Nová", "Boris Malý"],
-  openActionItems: 1,
-};
-
-const error = (status: 401 | 404, code: Schemas["Error"]["code"]) => () =>
+const error = (status: 401 | 404, code: components["schemas"]["Error"]["code"]) => () =>
   HttpResponse.json({ code, message: "" }, { status });
 
 let play: MockInstance<HTMLMediaElement["play"]>;
@@ -58,11 +17,7 @@ let play: MockInstance<HTMLMediaElement["play"]>;
 beforeEach(() => {
   // jsdom has the element, but plays nothing.
   play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-  apiMockServer.use(
-    http.get("/api/me", ({ response }) => response(200).json(USER)),
-    http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(MEETING)),
-    http.get("/api/transcripts/search", ({ response }) => response(200).json([])),
-  );
+  apiMockServer.use(...apiDefaults());
 });
 
 test("signing in leads back to the page somebody wanted", async () => {
@@ -225,7 +180,7 @@ test("search finds what was said and opens the meeting at that moment", async ()
       ),
     ),
   );
-  renderApp("/");
+  renderApp("/meetings");
 
   await userEvent.type(await screen.findByRole("searchbox"), "patek");
   await userEvent.click(await screen.findByRole("link", { name: /1:05.*V pátek\..*Boris Malý/u }));
@@ -242,7 +197,7 @@ test("search finds a meeting by its title or people, without Czech accents", asy
     { ...LISTED, id: "m2", title: "Školení", speakers: ["Řehoř Žák"] },
   ];
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json(list)));
-  renderApp("/");
+  renderApp("/meetings");
   const user = userEvent.setup();
   const search = await screen.findByRole("searchbox");
   const titles = () => screen.getAllByRole("link", { name: /Porada|Školení/u }).length;
@@ -255,4 +210,37 @@ test("search finds a meeting by its title or people, without Czech accents", asy
   await user.type(search, "tymu boris");
   expect(screen.getByRole("link", { name: /Porada týmu/u })).toBeVisible();
   expect(titles()).toBe(1);
+});
+
+test("rewriting the notes replaces checked tasks, so it asks first", async () => {
+  const started = vi.fn();
+  apiMockServer.use(
+    http.post("/api/meetings/{meetingId}/reprocess", async ({ request, response }) => {
+      started(await request.json());
+      return response(204).empty();
+    }),
+  );
+  renderApp("/meetings/m1");
+
+  await userEvent.click(await screen.findByRole("button", { name: "Další možnosti" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Vytvořit zápis znovu" }));
+  const dialog = await screen.findByRole("dialog", { name: "Vytvořit zápis znovu?" });
+  expect(started).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Vytvořit znovu" }));
+
+  await waitFor(() => expect(started.mock.calls).toEqual([[{ from: "summary" }]]));
+});
+
+test("a meeting that waits for a service says that nothing is lost", async () => {
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({
+        ...MEETING,
+        ...{ status: "summarizing", summary: null, waitsForService: true },
+      }),
+    ),
+  );
+  renderApp("/meetings/m1");
+
+  expect(await screen.findByText(/Nic se neztratilo/u)).toBeVisible();
 });

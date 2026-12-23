@@ -1,5 +1,7 @@
 import { formatTimestamp } from "@/shared/lib/format";
 
+import { speakerName, type TranscriptBlock } from "./speakers";
+
 import type { components } from "@generated/api/schema";
 
 /** The summary as Markdown, to paste into a chat, an email or a wiki. */
@@ -28,4 +30,13 @@ export function summaryToMarkdown(
     ),
   ];
   return `${sections.join("\n\n")}\n`;
+}
+
+/** The transcript as plain text, one paragraph per block. */
+export function transcriptToText(title: string, blocks: readonly TranscriptBlock[]): string {
+  const paragraphs = blocks.map(
+    ({ speaker, startMs, text }) =>
+      `[${formatTimestamp(startMs)}] ${speakerName(speaker)}: ${text}`,
+  );
+  return `${[title, ...paragraphs].join("\n\n")}\n`;
 }

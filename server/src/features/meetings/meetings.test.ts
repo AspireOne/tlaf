@@ -1,6 +1,7 @@
 import { settings } from "@tlaf/settings";
 import { expect, test, vi } from "vitest";
 
+import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { createTestApp, tokenOf, type TestApp, type TestClient } from "#/test/test-app.ts";
 
 import { startJobRunner } from "./processing/job-runner.ts";
@@ -469,7 +470,10 @@ test("late audio is added to the recording people play", async () => {
 
 test("audio is deleted when it is old, the transcript and the notes stay", async () => {
   const { app, anna, path, read } = await arrangeReadyMeeting();
-  const days = settings.retention.audioDays;
+  const days = 3;
+  const admin = await app.signUp("Dana", { isAdmin: true });
+  await admin.ok("PUT", "/server/settings", { audioDays: days });
+  expect(await read()).toMatchObject({ audioExpiresAt: "2026-11-05T09:00:00Z" });
 
   app.advance({ hours: days * 24 });
   await sweep(app.db, app.audioFiles, app.now());
@@ -486,14 +490,39 @@ test("audio is deleted when it is old, the transcript and the notes stay", async
 
 test("audio that could not be deleted, or came after a deletion, is deleted later", async () => {
   const { app } = await arrangeReadyMeeting();
+  const { audioDays } = await readServerSettings(app.db);
   await app.audioFiles.writeChunk("a-deleted-meeting", 1, 0, tone());
-  app.advance({ hours: settings.retention.audioDays * 24, seconds: 1 });
+  app.advance({ hours: audioDays * 24, seconds: 1 });
   const broken = { ...app.audioFiles, deleteAll: () => Promise.reject(new Error("Disk error")) };
 
   await sweep(app.db, broken, app.now());
   expect(await app.audioFiles.listMeetings()).toHaveLength(2);
   await sweep(app.db, app.audioFiles, app.now());
   expect(await app.audioFiles.listMeetings()).toEqual([]);
+});
+
+test("the notes follow what their owner asks for", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  await anna.ok("PUT", "/me/note-preferences", {
+    ...{ glossary: "Projekt Aurora", noteInstructions: "Piš stručně." },
+  });
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  const asked: string[] = [];
+
+  await processUntil(app, take.meetingId, "ready", {
+    stt,
+    llm: {
+      completeJson(instructions, input, signal) {
+        asked.push(instructions);
+        return llm.completeJson(instructions, input, signal);
+      },
+    },
+  });
+
+  expect(asked).toEqual([expect.stringMatching(/Projekt Aurora[^]*Piš stručně\./u)]);
 });
 
 test("late audio during the summary leads to a new summary, not to a lost sentence", async () => {

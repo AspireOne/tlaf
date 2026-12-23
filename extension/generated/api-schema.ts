@@ -86,15 +86,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/me/glossary": {
+    "/api/me/note-preferences": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getGlossary"];
-        put: operations["setGlossary"];
+        get: operations["getNotePreferences"];
+        put: operations["setNotePreferences"];
         post?: never;
         delete?: never;
         options?: never;
@@ -197,6 +197,39 @@ export interface paths {
         put?: never;
         /** Creates the account and signs in. */
         post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Administrators only, like everything about the server. */
+        get: operations["getServerSettings"];
+        put: operations["setServerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getServerStatus"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -433,8 +466,21 @@ export interface components {
             name: string;
             isAdmin: boolean;
         };
-        Glossary: {
+        NotePreferences: {
             glossary: string;
+            noteInstructions: string;
+        };
+        ServerSettings: {
+            audioDays: number;
+        };
+        ServerStatus: {
+            speechWorkerReady: boolean;
+            languageModelReady: boolean;
+            languageModelBalance: string | null;
+            freeDiskBytes: number;
+            totalDiskBytes: number;
+            /** Format: date */
+            lastBackup: string | null;
         };
         MeetingListItem: {
             id: string;
@@ -704,7 +750,7 @@ export interface operations {
             };
         };
     };
-    getGlossary: {
+    getNotePreferences: {
         parameters: {
             query?: never;
             header?: never;
@@ -713,13 +759,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Names and terms to spell right, one per line. */
+            /** @description What the notes of your meetings follow. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Glossary"];
+                    "application/json": components["schemas"]["NotePreferences"];
                 };
             };
             /** @description The request failed. `code` says why. */
@@ -733,7 +779,7 @@ export interface operations {
             };
         };
     };
-    setGlossary: {
+    setNotePreferences: {
         parameters: {
             query?: never;
             header?: never;
@@ -742,7 +788,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Glossary"];
+                "application/json": components["schemas"]["NotePreferences"];
             };
         };
         responses: {
@@ -945,6 +991,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getServerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerSettings"];
+                };
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setServerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerSettings"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getServerStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the server has all it needs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStatus"];
+                };
             };
             /** @description The request failed. `code` says why. */
             default: {

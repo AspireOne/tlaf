@@ -21,6 +21,7 @@ export interface Database {
   segment: SegmentTable;
   actionItem: ActionItemTable;
   job: JobTable;
+  serverSettings: ServerSettingsTable;
 }
 
 export interface UserTable {
@@ -32,6 +33,8 @@ export interface UserTable {
   isAdmin: number;
   /** Names and terms the owner wants spelled right, one per line. */
   glossary: Generated<string>;
+  /** How the owner wants their notes written, in their own words. */
+  noteInstructions: Generated<string>;
   createdAt: string;
 }
 
@@ -157,4 +160,11 @@ interface JobTable {
   /** The last attempt did not reach the service it needs. It is tried again until it does. */
   unavailable: Generated<number>;
   runAfter: string;
+}
+
+/** What administrators change in the app. Always one row, which a migration has added. */
+interface ServerSettingsTable {
+  id: Generated<number>;
+  /** Audio is deleted this many days after the meeting. Transcripts and notes stay. */
+  audioDays: number;
 }

@@ -1,10 +1,12 @@
-import { useMemo, type ReactNode } from "react";
+import { cn } from "cn";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { usePlayer } from "@/features/meetings/hooks/use-player";
 import { usePlayerKeys } from "@/features/meetings/hooks/use-player-keys";
 import { findCurrentBlock } from "@/features/meetings/lib/current-block";
 import { listSpeakers, type Speaker } from "@/features/meetings/lib/speakers";
 import { formatDay, formatDuration, formatShare, formatTime } from "@/shared/lib/format";
+import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 
 import { PlayerDock } from "./player-dock";
 import { ProcessingNotice } from "./processing-notice";
@@ -14,6 +16,8 @@ import { Transcript } from "./transcript";
 import type { components } from "@generated/api/schema";
 
 type Meeting = components["schemas"]["MeetingContent"];
+
+type PhoneView = "notes" | "transcript";
 
 /** A meeting as its owner and visitors of its link both see it. */
 export function MeetingView({
@@ -37,12 +41,15 @@ export function MeetingView({
   usePlayerKeys(player, hasAudio);
   const speakers = useMemo(() => listSpeakers(transcript), [transcript]);
   const onPlay = hasAudio ? player.playFrom : null;
+  // Next to each other on a wide screen, one at a time on a phone.
+  const [phoneView, setPhoneView] = useState<PhoneView>(openAtMs == null ? "notes" : "transcript");
+  const hasTranscript = transcript.length > 0;
 
   return (
     <>
-      <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 pt-6 pb-8 sm:px-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-10">
+      <div className="mx-auto grid w-full max-w-7xl flex-1 content-start gap-6 px-4 pt-6 pb-8 sm:px-6 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-10">
         <article className="min-w-0">
-          <header className="mb-8">
+          <header className="lg:mb-8">
             <div className="flex items-start justify-between gap-4">
               {title}
               {actions}
@@ -52,16 +59,42 @@ export function MeetingView({
             </p>
             <SpeakerShares speakers={[...speakers.values()]} />
           </header>
-          {(status !== "ready" || summary == null) && <ProcessingNotice meeting={meeting} />}
-          {/* After a failure, the previous notes are better than none. */}
-          {summary != null && (status === "ready" || status === "failed") && (
-            <Summary summary={summary} onPlay={onPlay} onToggle={onToggleActionItem} />
+          {hasTranscript && (
+            <ToggleGroup
+              aria-label="Co zobrazit"
+              variant="outline"
+              spacing={0}
+              className="mt-6 w-full lg:hidden"
+              value={[phoneView]}
+              onValueChange={([pressed]) => {
+                if (pressed === "notes" || pressed === "transcript") setPhoneView(pressed);
+              }}
+            >
+              <ToggleGroupItem value="notes" className="flex-1">
+                Zápis
+              </ToggleGroupItem>
+              <ToggleGroupItem value="transcript" className="flex-1">
+                Přepis
+              </ToggleGroupItem>
+            </ToggleGroup>
           )}
+          <div
+            className={cn("max-lg:mt-6", hasTranscript && phoneView !== "notes" && "max-lg:hidden")}
+          >
+            {(status !== "ready" || summary == null) && <ProcessingNotice meeting={meeting} />}
+            {/* After a failure, the previous notes are better than none. */}
+            {summary != null && (status === "ready" || status === "failed") && (
+              <Summary summary={summary} onPlay={onPlay} onToggle={onToggleActionItem} />
+            )}
+          </div>
         </article>
-        {transcript.length > 0 && (
+        {hasTranscript && (
           <section
             aria-labelledby="transcript-heading"
-            className="flex min-w-0 flex-col rounded-xl border bg-card lg:sticky lg:top-6 lg:h-[calc(100dvh-10rem)]"
+            className={cn(
+              "flex min-w-0 flex-col rounded-xl border bg-card lg:sticky lg:top-6 lg:h-[calc(100dvh-10rem)]",
+              phoneView !== "transcript" && "max-lg:hidden",
+            )}
           >
             <h2 id="transcript-heading" className="border-b px-5 py-3 font-semibold">
               Přepis

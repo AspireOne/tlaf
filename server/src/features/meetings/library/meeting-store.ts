@@ -1,9 +1,8 @@
-import { settings } from "@tlaf/settings";
-
 import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
 import { toBlocks } from "#/features/meetings/processing/transcript-blocks.ts";
 import { restartProcessing } from "#/features/meetings/recording/recording-store.ts";
 import { TopicsSchema } from "#/features/meetings/topics.ts";
+import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
 
 import type { Database, MeetingTable } from "#/shared/db/schema.ts";
@@ -72,10 +71,11 @@ export async function listMeetings(db: Kysely<Database>, ownerId: number) {
     .where("actionItem.done", "=", 0)
     .groupBy("actionItem.meetingId")
     .execute();
+  const { audioDays } = await readServerSettings(db);
   const speakersOf = Map.groupBy(speakers, (row) => row.meetingId);
   const openItemsOf = new Map(openItems.map((row) => [row.meetingId, row.count]));
   return meetings.map((meeting) => ({
-    ...toMeeting(meeting),
+    ...toMeeting(meeting, audioDays),
     overview: meeting.overview,
     speakers: (speakersOf.get(meeting.id) ?? []).map((row) => row.speaker),
     openActionItems: openItemsOf.get(meeting.id) ?? 0,
@@ -125,8 +125,9 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
     .where("meetingId", "=", meeting.id)
     .orderBy("id")
     .execute();
+  const { audioDays } = await readServerSettings(db);
   return {
-    ...toMeeting(meeting),
+    ...toMeeting(meeting, audioDays),
     summary:
       meeting.overview == null || meeting.topics == null
         ? null
@@ -154,7 +155,10 @@ export const whereTranscribed = (eb: ExpressionBuilder<Database, "meeting">) =>
     eb("meeting.status", "=", "failed").and("meeting.error", "=", "summarize"),
   ]);
 
-function toMeeting({ id, title, status, startedAt, durationMs, ...row }: MeetingRow) {
+function toMeeting(
+  { id, title, status, startedAt, durationMs, ...row }: MeetingRow,
+  audioDays: number,
+) {
   return {
     ...{ id, title, status, startedAt, durationMs },
     hasAudio: row.hasPlayback === 1,
@@ -162,7 +166,7 @@ function toMeeting({ id, title, status, startedAt, durationMs, ...row }: Meeting
     audioExpiresAt:
       row.audioDeletedAt == null
         ? Temporal.Instant.from(startedAt)
-            .add({ hours: settings.retention.audioDays * 24 })
+            .add({ hours: audioDays * 24 })
             .toString()
         : null,
   };

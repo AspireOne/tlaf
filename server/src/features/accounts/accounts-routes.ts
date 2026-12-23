@@ -40,7 +40,14 @@ const UserSchema = z
   .object({ id: z.int(), email: z.string(), name: z.string(), isAdmin: z.boolean() })
   .openapi("User");
 
-const GlossarySchema = z.object({ glossary: z.string().max(5000) }).openapi("Glossary");
+const NotePreferencesSchema = z
+  .object({
+    /** Names and terms to spell right, one per line. */
+    glossary: z.string().max(5000),
+    /** How to write the notes, in the person's own words. */
+    noteInstructions: z.string().max(2000),
+  })
+  .openapi("NotePreferences");
 
 const UserParams = z.object({ userId: z.coerce.number().int().positive() });
 const TokenParams = z.object({ token: z.string() });
@@ -86,21 +93,21 @@ const changePasswordRoute = createRoute({
   responses: { 204: noContent, ...errorResponses },
 });
 
-const getGlossaryRoute = createRoute({
+const getNotePreferencesRoute = createRoute({
   method: "get",
-  path: "/me/glossary",
-  operationId: "getGlossary",
+  path: "/me/note-preferences",
+  operationId: "getNotePreferences",
   responses: {
-    200: jsonResponse(GlossarySchema, "Names and terms to spell right, one per line."),
+    200: jsonResponse(NotePreferencesSchema, "What the notes of your meetings follow."),
     ...errorResponses,
   },
 });
 
-const setGlossaryRoute = createRoute({
+const setNotePreferencesRoute = createRoute({
   method: "put",
-  path: "/me/glossary",
-  operationId: "setGlossary",
-  request: { body: jsonBody(GlossarySchema) },
+  path: "/me/note-preferences",
+  operationId: "setNotePreferences",
+  request: { body: jsonBody(NotePreferencesSchema) },
   responses: { 204: noContent, ...errorResponses },
 });
 
@@ -233,16 +240,16 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
       log.info({ userId: id }, "Password changed");
       return c.body(null, 204);
     })
-    .openapi(getGlossaryRoute, async (c) => {
+    .openapi(getNotePreferencesRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       const row = await db
         .selectFrom("user")
-        .select("glossary")
+        .select(["glossary", "noteInstructions"])
         .where("id", "=", id)
         .executeTakeFirstOrThrow();
       return c.json(row, 200);
     })
-    .openapi(setGlossaryRoute, async (c) => {
+    .openapi(setNotePreferencesRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       await db.updateTable("user").set(c.req.valid("json")).where("id", "=", id).execute();
       return c.body(null, 204);

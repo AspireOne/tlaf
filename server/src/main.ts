@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 
 import { createApp } from "#/app.ts";
 import { createInvitation, hasUsers, invitationUrl } from "#/features/accounts/accounts-store.ts";
+import { createServiceChecks } from "#/features/administration/service-checks.ts";
 import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 import { startJobRunner } from "#/features/meetings/processing/job-runner.ts";
 import { createLlmClient } from "#/features/meetings/processing/llm-client.ts";
@@ -49,12 +50,13 @@ const jobRunner = await startJobRunner({
   concurrency: { transcribe: 1, mix: 1, summarize: 3 },
 });
 const sweeper = startSweeper(db, audioFiles, now);
-const backups = startBackups(db, join(config.dataDir, "backups"), now);
+const backups = startBackups(db, config.dataDir, now);
 
-const { publicUrl, webDistDir } = config;
+const { publicUrl, webDistDir, dataDir } = config;
+const serviceChecks = createServiceChecks(config.sttUrl, config.deepseekApiKey);
 const server = serve(
   {
-    fetch: createApp({ db, audioFiles, publicUrl, webDistDir, now }).fetch,
+    fetch: createApp({ db, audioFiles, dataDir, serviceChecks, publicUrl, webDistDir, now }).fetch,
     hostname: config.host ?? undefined,
     port: config.port,
   },

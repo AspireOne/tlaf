@@ -24,7 +24,15 @@ export async function createTestApp() {
   let instant = Temporal.Instant.from("2026-11-02T09:00:00Z");
   const now = () => instant;
   const audioFiles = createAudioFiles(dataDir);
-  const app = createApp({ db, audioFiles, publicUrl: PUBLIC_URL, webDistDir: null, now });
+  const app = createApp({
+    ...{ db, audioFiles, dataDir, now },
+    publicUrl: PUBLIC_URL,
+    webDistDir: null,
+    serviceChecks: {
+      isSpeechWorkerReady: () => Promise.resolve(true),
+      checkLanguageModel: () => Promise.resolve({ isReady: false, balance: null }),
+    },
+  });
 
   /** Somebody's browser: sends JSON and keeps the session cookie. */
   function createClient() {

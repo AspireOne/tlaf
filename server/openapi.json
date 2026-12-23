@@ -72,16 +72,72 @@
           "isAdmin"
         ]
       },
-      "Glossary": {
+      "NotePreferences": {
         "type": "object",
         "properties": {
           "glossary": {
             "type": "string",
             "maxLength": 5000
+          },
+          "noteInstructions": {
+            "type": "string",
+            "maxLength": 2000
           }
         },
         "required": [
-          "glossary"
+          "glossary",
+          "noteInstructions"
+        ]
+      },
+      "ServerSettings": {
+        "type": "object",
+        "properties": {
+          "audioDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          }
+        },
+        "required": [
+          "audioDays"
+        ]
+      },
+      "ServerStatus": {
+        "type": "object",
+        "properties": {
+          "speechWorkerReady": {
+            "type": "boolean"
+          },
+          "languageModelReady": {
+            "type": "boolean"
+          },
+          "languageModelBalance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "freeDiskBytes": {
+            "type": "integer"
+          },
+          "totalDiskBytes": {
+            "type": "integer"
+          },
+          "lastBackup": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        },
+        "required": [
+          "speechWorkerReady",
+          "languageModelReady",
+          "languageModelBalance",
+          "freeDiskBytes",
+          "totalDiskBytes",
+          "lastBackup"
         ]
       },
       "MeetingListItem": {
@@ -653,16 +709,16 @@
         }
       }
     },
-    "/api/me/glossary": {
+    "/api/me/note-preferences": {
       "get": {
-        "operationId": "getGlossary",
+        "operationId": "getNotePreferences",
         "responses": {
           "200": {
-            "description": "Names and terms to spell right, one per line.",
+            "description": "What the notes of your meetings follow.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Glossary"
+                  "$ref": "#/components/schemas/NotePreferences"
                 }
               }
             }
@@ -680,13 +736,13 @@
         }
       },
       "put": {
-        "operationId": "setGlossary",
+        "operationId": "setNotePreferences",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Glossary"
+                "$ref": "#/components/schemas/NotePreferences"
               }
             }
           }
@@ -950,6 +1006,89 @@
         "responses": {
           "204": {
             "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server/settings": {
+      "get": {
+        "operationId": "getServerSettings",
+        "summary": "Administrators only, like everything about the server.",
+        "responses": {
+          "200": {
+            "description": "The settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setServerSettings",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server/status": {
+      "get": {
+        "operationId": "getServerStatus",
+        "responses": {
+          "200": {
+            "description": "Whether the server has all it needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerStatus"
+                }
+              }
+            }
           },
           "default": {
             "description": "The request failed. `code` says why.",

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { summaryToMarkdown } from "./summary-text";
+import { summaryToMarkdown, transcriptToText } from "./summary-text";
 
 test("copies the whole summary as Markdown", () => {
   const markdown = summaryToMarkdown("Porada", {
@@ -25,4 +25,13 @@ Domluvili jsme termín.
 
 - Rozhodnuto: pátek. (1:05)
 `);
+});
+
+test("saves the transcript with times and names, unknown speakers too", () => {
+  const text = transcriptToText("Porada", [
+    { speaker: "Anna", startMs: 0, endMs: 1000, text: "Kdy to pošleme?" },
+    { speaker: null, startMs: 65_000, endMs: 66_000, text: "V pátek." },
+  ]);
+
+  expect(text).toBe("Porada\n\n[0:00] Anna: Kdy to pošleme?\n\n[1:05] Neznámý mluvčí: V pátek.\n");
 });

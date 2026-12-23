@@ -3,6 +3,7 @@
 import { writeFileSync } from "node:fs";
 
 import { createApp, OPENAPI_CONFIG } from "#/app.ts";
+import { createServiceChecks } from "#/features/administration/service-checks.ts";
 import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 import { createDatabase, IN_MEMORY_DATABASE } from "#/shared/db/database.ts";
 
@@ -13,6 +14,8 @@ const db = createDatabase(IN_MEMORY_DATABASE);
 const document = createApp({
   db,
   audioFiles: createAudioFiles("/nonexistent"),
+  dataDir: "/nonexistent",
+  serviceChecks: createServiceChecks("http://localhost", ""),
   publicUrl: "http://localhost",
   webDistDir: null,
   now: () => Temporal.Instant.from("2000-01-01T00:00:00Z"),

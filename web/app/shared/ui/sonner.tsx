@@ -9,11 +9,13 @@ import {
 } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+import { useTheme } from "@/shared/hooks/use-theme";
+
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { theme } = useTheme();
   return (
     <Sonner
-      // The app follows the system color scheme.
-      theme="system"
+      theme={theme}
       // At the top: the player is at the bottom.
       position="top-center"
       className="toaster group"

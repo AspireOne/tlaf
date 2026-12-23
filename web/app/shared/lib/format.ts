@@ -18,6 +18,21 @@ export function formatDay(instant: string, now = new Date()): string {
   return (date.getFullYear() === now.getFullYear() ? DAY : DAY_WITH_YEAR).format(date);
 }
 
+/** "středa 23. prosince" */
+export const formatToday = (now = new Date()) => DAY.format(now);
+
+export function greeting(now = new Date()): string {
+  const hour = now.getHours();
+  if (hour >= 4 && hour < 10) return "Dobré ráno";
+  return hour >= 10 && hour < 18 ? "Dobrý den" : "Dobrý večer";
+}
+
+/** "23. prosince 2026" */
+export const formatDate = (instant: string) => DAY_WITH_YEAR.format(new Date(instant));
+
+export const formatGigabytes = (bytes: number) =>
+  `${Math.round(bytes / 1e9).toLocaleString(LOCALE)}\u00A0GB`;
+
 export const formatTime = (instant: string) => TIME.format(new Date(instant));
 
 /** A position in a recording: "4:07", "1:02:33". */

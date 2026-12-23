@@ -3,8 +3,17 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/figtree";
 
-/* The app follows the system's color scheme. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* The system's color scheme, unless somebody chose one: then `data-theme` holds it. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(html:not([data-theme]), html:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --font-sans: "Figtree Variable", system-ui, sans-serif;
@@ -30,6 +39,12 @@
   --color-link: var(--link);
   --color-link-soft: var(--link-soft);
   --color-live: var(--live);
+  --animate-grow-up: grow-up 500ms ease-out;
+  @keyframes grow-up {
+    from {
+      transform: scaleY(0);
+    }
+  }
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -72,6 +87,14 @@
   --radius: 0.625rem;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -81,6 +104,23 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Moving between pages: a quick cross-fade in which the header stays still. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 140ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
   }
   /* Tailwind 4 resets buttons to the default cursor; anything clickable shows a pointer. */
   button:not(:disabled),

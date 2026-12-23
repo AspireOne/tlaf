@@ -1,5 +1,6 @@
 import { settings } from "@tlaf/settings";
 
+import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { logger } from "#/shared/logger.ts";
 import { formatInstant, type Clock } from "#/shared/time.ts";
 
@@ -49,16 +50,13 @@ export async function sweep(
     }
   });
 
+  const { audioDays } = await readServerSettings(db);
   await db
     .updateTable("meeting")
     .set({ audioDeletedAt: formatInstant(now), hasPlayback: 0 })
     .where("audioDeletedAt", "is", null)
     .where("status", "in", ["ready", "failed"])
-    .where(
-      "startedAt",
-      "<",
-      formatInstant(now.subtract({ hours: settings.retention.audioDays * 24 })),
-    )
+    .where("startedAt", "<", formatInstant(now.subtract({ hours: audioDays * 24 })))
     .execute();
 
   for (const table of ["session", "invitation"] as const) {
@@ -92,6 +90,6 @@ export function startSweeper(db: Kysely<Database>, audioFiles: AudioFiles, now: 
       log.error({ err: error }, "Sweep failed");
     });
   void run();
-  const timer = setInterval(() => void run(), settings.retention.sweepEverySeconds * 1000);
+  const timer = setInterval(() => void run(), settings.sweeper.everySeconds * 1000);
   return { stop: () => clearInterval(timer) };
 }

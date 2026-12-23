@@ -5,6 +5,7 @@ import { $api, ApiError } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 import { AppHeader } from "@/shell/app-header";
+import { ConnectionBanner } from "@/shell/connection-banner";
 import { SignInRedirect } from "@/shell/sign-in-redirect";
 
 /** Everything that needs an account. */
@@ -22,6 +23,7 @@ function AppLayout() {
   if (user == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
   return (
     <div className="flex min-h-dvh flex-col">
+      <ConnectionBanner />
       <AppHeader
         user={user}
         onSignOut={() =>
