@@ -34,7 +34,7 @@ test("after the call the bar follows the notes, and a notification opens them", 
   await bar.waitFor("Píšu zápis");
   expect(await readNotifications(context)).toEqual([]);
 
-  Object.assign(server.meeting, { status: "ready", summary: {} });
+  Object.assign(server.meeting, { status: "ready", hasNotes: true });
   await ring(context, "check-notes");
   await bar.waitFor("Zápis je hotový");
   await eventually(async () => expect(await readNotifications(context)).toEqual(["/meetings/m1"]));

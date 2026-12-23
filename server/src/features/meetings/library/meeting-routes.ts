@@ -194,6 +194,21 @@ const setActionItemRoute = createRoute({
   responses: { 204: noContent, ...errorResponses },
 });
 
+const getMeetingProgressRoute = createRoute({
+  method: "get",
+  path: "/meetings/{meetingId}/progress",
+  operationId: "getMeetingProgress",
+  summary: "How far the processing is, for the extension to ask repeatedly.",
+  request: { params: MeetingParams },
+  responses: {
+    200: jsonResponse(
+      MeetingSchema.pick({ status: true, title: true }).extend({ hasNotes: z.boolean() }),
+      "How far it is.",
+    ),
+    ...errorResponses,
+  },
+});
+
 const deleteActionItemRoute = createRoute({
   method: "delete",
   path: "/meetings/{meetingId}/action-items/{actionItemId}",
@@ -304,6 +319,10 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     .openapi(listActionItemsRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       return c.json(await listActionItems(db, id, c.req.valid("query").done === "true"), 200);
+    })
+    .openapi(getMeetingProgressRoute, async (c) => {
+      const { status, title, overview } = await ownMeeting(c, c.req.valid("param").meetingId);
+      return c.json({ status, title, hasNotes: overview != null }, 200);
     })
     .openapi(getSharedMeetingRoute, async (c) => {
       const meeting = await sharedMeeting(c, c.req.valid("param").shareToken);

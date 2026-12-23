@@ -1821,6 +1821,70 @@
         }
       }
     },
+    "/api/meetings/{meetingId}/progress": {
+      "get": {
+        "operationId": "getMeetingProgress",
+        "summary": "How far the processing is, for the extension to ask repeatedly.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "meetingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How far it is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "recording",
+                        "transcribing",
+                        "summarizing",
+                        "ready",
+                        "failed"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "hasNotes": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "title",
+                    "hasNotes"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shared/{shareToken}": {
       "get": {
         "operationId": "getSharedMeeting",

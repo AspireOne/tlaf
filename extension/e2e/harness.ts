@@ -34,7 +34,7 @@ export const server = {
   meeting: {
     status: "transcribing",
     title: "Porada týmu" as string | null,
-    summary: null as unknown,
+    hasNotes: false,
   },
 };
 
@@ -102,7 +102,7 @@ export function useExtension(): void {
     server.requests = [];
     server.intercept = () => null;
     server.hold = Promise.resolve();
-    server.meeting = { status: "transcribing", title: "Porada týmu", summary: null };
+    server.meeting = { status: "transcribing", title: "Porada týmu", hasNotes: false };
   });
   afterAll(async () => {
     httpServer.close();

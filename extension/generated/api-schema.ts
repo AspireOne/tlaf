@@ -431,6 +431,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meetings/{meetingId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far the processing is, for the extension to ask repeatedly. */
+        get: operations["getMeetingProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shared/{shareToken}": {
         parameters: {
             query?: never;
@@ -1554,6 +1571,42 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["MeetingActionItem"][];
                         hasMore: boolean;
+                    };
+                };
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMeetingProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How far it is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "recording" | "transcribing" | "summarizing" | "ready" | "failed";
+                        title: string | null;
+                        hasNotes: boolean;
                     };
                 };
             };

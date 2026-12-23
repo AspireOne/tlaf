@@ -249,6 +249,15 @@ test("a meeting is private to its owner until they share it", async () => {
   expect(await status(stranger, sharedPath)).toBe(404);
 });
 
+test("the recorder learns when the notes are ready, others learn nothing", async () => {
+  const { app, anna, path } = await arrangeReadyMeeting();
+
+  expect(await anna.ok("GET", `${path}/progress`)).toEqual({
+    ...{ status: "ready", title: "Páteční zásilka", hasNotes: true },
+  });
+  expect((await (await app.signUp("Boris")).send("GET", `${path}/progress`)).status).toBe(404);
+});
+
 test("tasks from all meetings are listed, checked off and removed by their owner only", async () => {
   type Items = { items: { id: number; meetingTitle: string }[]; hasMore: boolean };
   const { app, anna, path } = await arrangeReadyMeeting();

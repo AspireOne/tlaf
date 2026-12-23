@@ -106,17 +106,17 @@ async function readStage(
   meetingId: string,
 ): Promise<{ stage: NotesStage; title: string | null } | "gone" | null> {
   try {
-    const { data } = await api.GET("/api/meetings/{meetingId}", {
+    const { data } = await api.GET("/api/meetings/{meetingId}/progress", {
       params: { path: { meetingId } },
     });
     if (data == null) return null;
-    const { status, title, summary } = data;
+    const { status, title, hasNotes } = data;
     switch (status) {
       case "recording":
         // The server ends it soon by itself, if nobody else does.
         return { stage: "transcribing", title };
       case "ready":
-        return { stage: summary == null ? "empty" : "ready", title };
+        return { stage: hasNotes ? "ready" : "empty", title };
       case "transcribing":
       case "summarizing":
       case "failed":
