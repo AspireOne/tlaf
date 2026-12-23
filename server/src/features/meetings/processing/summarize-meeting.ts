@@ -1,6 +1,7 @@
 import { type Topics } from "#/features/meetings/topics.ts";
 
 import {
+  lineOf,
   summaryInput,
   summaryInstructions,
   SummaryReplySchema,
@@ -44,12 +45,7 @@ async function saveSummary(
   reply: SummaryReply,
   segments: readonly { startMs: number }[],
 ): Promise<void> {
-  const timeOf = (ref: number): number => {
-    const segment = segments[ref];
-    // Failing lets the job ask again; a wrong timestamp would go unnoticed.
-    if (segment == null) throw new Error(`The summary refers to a missing transcript line: ${ref}`);
-    return segment.startMs;
-  };
+  const timeOf = (ref: number) => lineOf(segments, ref).startMs;
   const topics: Topics = reply.topics.map(({ heading, points }) => ({
     heading,
     points: points.map(({ text, ref }) => ({ text, atMs: timeOf(ref) })),

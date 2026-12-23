@@ -51,8 +51,8 @@ const stt: SttClient = {
 const REPLY = {
   title: "Páteční zásilka",
   overview: "Domluvili jsme se na pátku.",
-  actionItems: [{ text: "Poslat to v pátek", assignee: "Anna", ref: 0 }],
-  topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", ref: 0 }] }],
+  actionItems: [{ text: "Poslat to v pátek", assignee: "Anna", ref: 1 }],
+  topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", ref: 1 }] }],
 };
 const llm: LlmClient = { completeJson: () => Promise.resolve(REPLY) };
 
@@ -506,7 +506,7 @@ test("late audio during the summary leads to a new summary, not to a lost senten
     },
   });
 
-  expect(inputs.map((input) => input.split("\n").length)).toEqual([1, 2]);
+  expect(inputs.map((input) => input.match(/^\[\d+\]/gmu)?.length)).toEqual([1, 2]);
   expect(await anna.ok("GET", `/meetings/${take.meetingId}`)).toMatchObject({
     summary: { overview: REPLY.overview },
   });

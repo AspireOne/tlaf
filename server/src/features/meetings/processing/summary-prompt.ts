@@ -26,7 +26,7 @@ export function summaryInstructions(glossary: string): string {
 
 Write in ${language}, whatever language is spoken. Use natural, correct, concise ${language}, the way a careful colleague would.
 
-The transcript comes from speech recognition. Every line has a number, a time and a speaker. Words may be misheard: work out what was meant from the context, and use the correct form. Never repeat an obvious recognition error, and leave out what you cannot make sense of rather than guess. Never invent facts, names, numbers, dates or assignees.
+The transcript comes from speech recognition. Every line starts with its number and speaker. Words may be misheard: work out what was meant from the context, and use the correct form. Never repeat an obvious recognition error, and leave out what you cannot make sense of rather than guess. Never invent facts, names, numbers, dates or assignees.
 
 Reply with one JSON object and nothing else:
 {
@@ -37,7 +37,7 @@ Reply with one JSON object and nothing else:
 }
 
 Rules:
-- "ref" is the number of the transcript line where the statement is made. Pick the line a reader should jump to.
+- "ref" is the number of the transcript line where the statement is made, exactly as in its brackets. Pick the line a reader should jump to.
 - Action items are only what someone committed to or was asked to do. An empty list is fine. List each once.
 - Group points by subject, not by time. Order topics by importance, and points within a topic by time.
 - Mark decisions by starting the point with "Rozhodnuto:" (or its equivalent in ${language}), and unresolved questions with "Otevřené:".
@@ -51,12 +51,25 @@ Rules:
   }`;
 }
 
-/** The transcript as numbered lines. A `ref` is an index into `segments`. */
+/**
+ * The transcript as numbered lines. A `ref` is such a number: `lineOf` finds its segment. The lines
+ * show no times, which the model would confuse with their numbers.
+ */
 export function summaryInput(title: string | null, segments: readonly TranscriptSegment[]): string {
-  const lines = segments.map(({ startMs, speaker, text }, index) => {
-    const seconds = Math.floor(startMs / 1000);
-    const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    return `[${index}] ${time} ${speaker ?? "?"}: ${text}`;
-  });
-  return `${title == null ? "" : `Meeting name: ${title}\n\n`}${lines.join("\n")}`;
+  const minutes = Math.ceil((segments.at(-1)?.endMs ?? 0) / 60_000);
+  return [
+    ...(title == null ? [] : [`Meeting name: ${title}`]),
+    `Length: ${minutes} min`,
+    `Lines: 1 to ${segments.length}`,
+    "",
+    ...segments.map(({ speaker, text }, index) => `[${index + 1}] ${speaker ?? "?"}: ${text}`),
+  ].join("\n");
+}
+
+/** The segment behind a `ref`. */
+export function lineOf<Segment>(segments: readonly Segment[], ref: number): Segment {
+  const segment = segments[ref - 1];
+  // Failing lets the job ask again; a wrong timestamp would go unnoticed.
+  if (segment == null) throw new Error(`The summary refers to a missing transcript line: ${ref}`);
+  return segment;
 }
