@@ -2,6 +2,7 @@ import { CheckIcon, LinkIcon, Share2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { $api } from "@/shared/api/client";
+import { copyText } from "@/shared/lib/copy-text";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 
 import type { components } from "@generated/api/schema";
@@ -75,15 +77,19 @@ export function ShareDialog({ meetingId, share }: { meetingId: string; share: Sh
 }
 
 function CopyLinkButton({ url, disabled }: { url: string; disabled: boolean }) {
-  const [isCopied, setIsCopied] = useState(false);
+  const [isCopied, setIsCopied] = useState<boolean | null>(null);
+  if (isCopied === false && !disabled) {
+    return (
+      <div className="space-y-1.5">
+        <label htmlFor="share-link" className="text-sm">
+          Prohlížeč nedovolil kopírování. Zkopírujte odkaz ručně:
+        </label>
+        <Input id="share-link" readOnly value={url} onFocus={(event) => event.target.select()} />
+      </div>
+    );
+  }
   return (
-    <Button
-      size="lg"
-      disabled={disabled}
-      onClick={() => {
-        void navigator.clipboard.writeText(url).then(() => setIsCopied(true));
-      }}
-    >
+    <Button size="lg" disabled={disabled} onClick={() => void copyText(url).then(setIsCopied)}>
       {isCopied ? <CheckIcon /> : <LinkIcon />}
       {isCopied ? "Odkaz je zkopírovaný" : "Zkopírovat odkaz"}
     </Button>

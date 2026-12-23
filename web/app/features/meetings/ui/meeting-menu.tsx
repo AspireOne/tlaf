@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { summaryToMarkdown, transcriptToText } from "@/features/meetings/lib/summary-text";
 import { $api } from "@/shared/api/client";
+import { copyText } from "@/shared/lib/copy-text";
 import { download } from "@/shared/lib/download";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -80,10 +81,7 @@ export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDelete
           <DropdownMenuItem
             disabled={summary == null}
             onClick={() => {
-              if (summary == null) return;
-              void navigator.clipboard
-                .writeText(summaryToMarkdown(name, summary))
-                .then(() => toast.success("Zápis je zkopírovaný"));
+              if (summary != null) void copyNotes(name, summary);
             }}
           >
             <CopyIcon />
@@ -156,4 +154,9 @@ export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDelete
       />
     </>
   );
+}
+
+async function copyNotes(name: string, summary: NonNullable<Meeting["summary"]>): Promise<void> {
+  if (await copyText(summaryToMarkdown(name, summary))) toast.success("Zápis je zkopírovaný");
+  else toast.error("Prohlížeč nedovolil kopírování. Zápis si můžete stáhnout.");
 }

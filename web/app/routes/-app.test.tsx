@@ -108,6 +108,23 @@ test("a new title is saved on Enter, an empty one is not", async () => {
   await waitFor(() => expect(saved.mock.calls).toEqual([[{ title: "Plán na pátek" }]]));
 });
 
+test("a link the browser refuses to copy can be copied by hand", async () => {
+  const share = { ...MEETING.share, access: "anyone" as const, url: "http://localhost/s/token" };
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({ ...MEETING, share }),
+    ),
+  );
+  renderApp("/meetings/m1");
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Refused"));
+
+  await user.click(await screen.findByRole("button", { name: "Sdílet" }));
+  await user.click(await screen.findByRole("button", { name: "Zkopírovat odkaz" }));
+
+  expect(await screen.findByRole("textbox", { name: /ručně/u })).toHaveValue(share.url);
+});
+
 test("a visitor of a shared link reads and plays, but changes nothing", async () => {
   apiMockServer.use(
     http.get("/api/shared/{shareToken}", ({ response }) => response(200).json(MEETING)),

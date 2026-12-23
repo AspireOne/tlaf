@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { $api } from "@/shared/api/client";
+import { copyText } from "@/shared/lib/copy-text";
 import { initials } from "@/shared/lib/initials";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
@@ -31,12 +32,9 @@ export function PeopleCard({ ownId }: { ownId: number }) {
   const remove = $api.useMutation("delete", "/api/users/{userId}");
   const reset = $api.useMutation("post", "/api/users/{userId}/password");
   const invite = $api.useMutation("post", "/api/invitations", {
-    onSuccess: ({ url }) => {
-      // Fails when the browser refuses the clipboard; the link is on the page either way.
-      void navigator.clipboard.writeText(url).then(
-        () => toast.success("Odkaz s pozvánkou je zkopírovaný"),
-        () => undefined,
-      );
+    onSuccess: async ({ url }) => {
+      // The link is on the page either way.
+      if (await copyText(url)) toast.success("Odkaz s pozvánkou je zkopírovaný");
     },
   });
   return (
