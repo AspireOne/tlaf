@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { formatElapsed } from "./widget.ts";
+import { formatElapsed } from "./recording-controls.ts";
 
 test.each([
   [0, "0:00"],

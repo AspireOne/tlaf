@@ -1,137 +1,150 @@
+import { button, element, logo } from "./elements.ts";
+import { enter, leave, move, resize } from "./motion.ts";
+import { makeMovable } from "./placement.ts";
+import { createRecordingControls } from "./recording-controls.ts";
+import { describe, type Handlers, type View } from "./views.ts";
 import styles from "./widget.css?text";
 
-import type { RecordingFailure, UploadProblem } from "#/shared/messages.ts";
+import type { Corner, Placement } from "#/shared/storage.ts";
 
-export type View =
-  | { view: "hidden" }
-  | { view: "ready" }
-  | { view: "starting" }
-  | { view: "recording"; startedAt: number }
-  | { view: "stopping" }
-  | { view: "done"; meetingId: string }
-  | { view: "error"; reason: RecordingFailure };
+type Options = Handlers & { onStop: () => void; onPlace: (placement: Placement) => void };
 
-type Handlers = {
-  onStart: () => void;
-  onStop: () => void;
-  onOpenMeeting: (meetingId: string) => void;
-  onSignIn: () => void;
-};
-
-const FAILURES: Record<RecordingFailure, string> = {
-  "signed-out": "Nejdřív se přihlaste do Tl;Af",
-  "already-recording": "Tento hovor už nahrává někdo jiný",
-  offline: "Server Tl;Af neodpovídá",
-  failed: "Nahrávání se nepodařilo spustit",
-  interrupted:
-    "Rozšíření se aktualizovalo a nahrávání skončilo. Obnovte stránku a nahrávejte znovu",
-};
-
-const PROBLEMS: Record<Exclude<UploadProblem, null>, string> = {
-  offline: "Server neodpovídá, nahrávka zatím čeká v prohlížeči",
-  "signed-out": "Přihlaste se do Tl;Af, nahrávka zatím čeká v prohlížeči",
-};
-
-/** The small bar in the corner of Meet. */
-export function createWidget(handlers: Handlers) {
+/** The bar in the corner of Meet: says what goes on with the recording, and controls it. */
+export function createWidget({ onPlace, onStop, ...handlers }: Options) {
   const host = document.createElement("tlaf-widget");
   // Meet's styles stay out, and ours stay in.
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
   style.textContent = styles;
-  const bar = document.createElement("div");
-  bar.className = "bar";
-  bar.role = "status";
-  root.append(style, bar);
+  const handle = button("", toggleTucked, "handle");
+  handle.append(logo());
+  handle.title = "Přetažením nebo šipkami lištu přesunete";
+  const content = element("div", "content");
+  const close = button("", handlers.onClose, "close");
+  close.ariaLabel = "Zavřít";
+  const bar = element("div", "bar", handle, content, close);
+  bar.role = "group";
+  bar.ariaLabel = "Tl;Af";
+  const announcer = element("div", "announcer");
+  announcer.role = "status";
+  root.append(style, bar, announcer);
+
+  const controls = createRecordingControls({ onStop, onChange: render });
+  const progress = element("span", "progress");
 
   let current: View = { view: "hidden" };
-  let problem: UploadProblem = null;
+  let corner: Corner = "bottom-left";
+  /** What people chose while nothing needed their attention. */
+  let prefersTucked = false;
+  let isTucked = false;
 
   function render(): void {
-    host.hidden = current.view === "hidden";
-    bar.replaceChildren(...content(current));
-    if (!host.isConnected) document.documentElement.append(host);
-  }
-
-  function content(state: View): Node[] {
-    switch (state.view) {
-      case "hidden":
-        return [];
-      case "ready":
-        return [button("Nahrávat", handlers.onStart, "record")];
-      case "starting":
-        return [text("Spouštím nahrávání…")];
-      case "recording":
-        return [
-          element("span", "live-dot"),
-          element("span", "time", formatElapsed(Date.now() - state.startedAt)),
-          ...(problem == null ? [] : [text(PROBLEMS[problem])]),
-          ...(problem === "signed-out" ? [button("Přihlásit", handlers.onSignIn)] : []),
-          button("Ukončit", handlers.onStop),
-        ];
-      case "stopping":
-        return [text("Ukončuji nahrávání…")];
-      case "done":
-        return [
-          text("Nahráno, připravuji zápis"),
-          button("Otevřít", () => handlers.onOpenMeeting(state.meetingId)),
-          button("Zavřít", () => show({ view: "hidden" })),
-        ];
-      case "error":
-        return [
-          text(FAILURES[state.reason]),
-          ...(state.reason === "signed-out" ? [button("Přihlásit", handlers.onSignIn)] : []),
-          ...(state.reason === "interrupted" ? [] : [button("Zkusit znovu", handlers.onStart)]),
-        ];
+    if (current.view === "hidden") {
+      announcer.textContent = "";
+      if (!host.hidden) leave(bar, () => (host.hidden = current.view === "hidden"));
+      return;
     }
+    if (!host.isConnected) {
+      host.hidden = true;
+      document.documentElement.append(host);
+    }
+    const before = host.hidden ? null : bar.getBoundingClientRect();
+    const focused = root.activeElement;
+
+    host.hidden = false;
+    host.dataset["corner"] = corner;
+    drawContent(current);
+    // The keyboard stays on the bar when what it was on is gone.
+    if (focused != null && !focused.checkVisibility()) {
+      (content.querySelector("button") ?? handle).focus({ preventScroll: true });
+    }
+    if (before == null) enter(bar, corner.startsWith("top") ? -16 : 16);
+    else resize(bar, content, before);
   }
 
-  function show(next: View): void {
-    current = next;
+  function drawContent(state: Exclude<View, { view: "hidden" }>): void {
+    const { text, tone, actions, canClose, announcement } = describe(state, handlers);
+    const isRecording = state.view === "recording";
+    bar.dataset["tone"] = tone;
+    bar.classList.toggle("recording", isRecording);
+    bar.classList.toggle("tucked", isTucked);
+    handle.ariaLabel = isTucked ? "Rozbalit lištu Tl;Af" : "Sbalit lištu Tl;Af";
+    close.hidden = canClose !== true;
+    content.replaceChildren(
+      ...(text == null ? [] : [element("span", "text", text)]),
+      ...(state.view === "uploading" && state.problem == null ? [progress] : []),
+      ...(isRecording ? controls.nodes() : []),
+      ...(actions.length === 0
+        ? []
+        : [element("span", "actions", ...actions.map((a) => button(a.label, a.run, a.look)))]),
+    );
+    const news = controls.question() ?? announcement ?? text;
+    if (announcer.textContent !== news) announcer.textContent = news;
+  }
+
+  function toggleTucked(): void {
+    isTucked = !isTucked;
+    // Tucking a problem away says nothing about the next, calm recording.
+    if (!needsAttention(current)) {
+      prefersTucked = isTucked;
+      onPlace({ corner, isTucked });
+    }
     render();
   }
 
-  setInterval(() => {
-    const time = bar.querySelector(".time");
-    if (current.view === "recording" && time != null) {
-      time.textContent = formatElapsed(Date.now() - current.startedAt);
-    }
-  }, 500);
+  function moveTo(next: Corner): void {
+    const before = bar.getBoundingClientRect();
+    corner = next;
+    host.style.transform = "";
+    host.dataset["corner"] = corner;
+    move(host, before, bar.getBoundingClientRect());
+    onPlace({ corner, isTucked: prefersTucked });
+  }
+
+  makeMovable({ host, bar, handle, onMove: moveTo });
+  bar.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") controls.reset();
+    // Meet has shortcuts of its own, such as the space bar for the microphone.
+    event.stopPropagation();
+  });
+  bar.addEventListener("keyup", (event) => event.stopPropagation());
 
   return {
-    show,
-    /** After the call, the link to the finished recording stays. */
-    hideUnlessDone(): void {
-      if (current.view !== "done") show({ view: "hidden" });
+    current: () => current,
+    show(next: View): void {
+      if (JSON.stringify(next) === JSON.stringify(current)) return;
+      current = next;
+      // What needs attention is shown in full, until people tuck it away as well.
+      isTucked = needsAttention(next) ? false : prefersTucked;
+      if (next.view !== "recording") controls.reset();
+      render();
     },
-    setProblem(next: UploadProblem): void {
-      problem = next;
-      if (current.view === "recording") render();
+    /** Puts the bar where people left it the last time. */
+    place(placement: Placement): void {
+      ({ corner } = placement);
+      prefersTucked = placement.isTucked;
+      if (!needsAttention(current)) isTucked = prefersTucked;
+      render();
     },
+    showPulse: (elapsedMs: number, peak: number) => controls.showPulse(elapsedMs, peak),
+    /** How much of the recording is on the server, from 0 to 1. */
+    showProgress: (done: number) => progress.style.setProperty("--done", String(done)),
+    remove: () => host.remove(),
   };
 }
 
-function element(tag: string, className: string, content = ""): HTMLElement {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.textContent = content;
-  return node;
-}
-
-const text = (content: string) => element("span", "text", content);
-
-function button(label: string, onClick: () => void, className = ""): HTMLElement {
-  const node = element("button", className, label);
-  node.addEventListener("click", onClick);
-  return node;
-}
-
-/** @internal Exported for its test. */
-export function formatElapsed(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
-  const hours = Math.floor(seconds / 3600);
-  return (hours > 0 ? [hours, ...parts] : parts)
-    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, "0")))
-    .join(":");
+/** Everything but the everyday states, which people may want out of the way. */
+function needsAttention(state: View): boolean {
+  switch (state.view) {
+    case "hidden":
+    case "ready":
+    case "starting":
+      return false;
+    case "recording":
+      return state.trouble != null;
+    case "uploading":
+    case "notes":
+    case "failed":
+      return true;
+  }
 }

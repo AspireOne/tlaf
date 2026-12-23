@@ -1,116 +1,286 @@
-// Runs next to Meet's page: shows the button and carries the recording to the background.
+// Runs next to Meet's page: shows the bar and carries the recording to the background.
+import { settings } from "@tlaf/settings";
+
 import { samplesToBase64 } from "#/shared/base64.ts";
 import {
   listenAcross,
   sendAcross,
-  RECORDER_PORT,
+  type BackgroundMessage,
   type BackgroundRequest,
   type PageEvent,
-  type RecorderMessage,
+  type SoundTrouble,
   type StartReply,
-  type Upload,
-  type UploadState,
+  type UploadProblem,
 } from "#/shared/messages.ts";
+import { readAwaitedMeetings, readPlacement, savePlacement, watchStage } from "#/shared/storage.ts";
 
-import { readMeetCode, readMeetingTitle } from "./meeting-info.ts";
+import { openBackgroundLink, type BackgroundLink } from "./background-link.ts";
+import { readMeetingTitle } from "./meeting-title.ts";
 import { createWidget } from "./widget.ts";
 
-type Take = { meetingId: string; takeId: number; nextSeq: number };
+const SLOW_START_MS = 4000;
 
-let take: Take | null = null;
-let port: chrome.runtime.Port | null = null;
+type Recording = {
+  meetingId: string;
+  takeId: number;
+  link: BackgroundLink;
+  nextSeq: number;
+  uploadProblem: UploadProblem | null;
+  soundTrouble: SoundTrouble | null;
+  /** The most uploads that waited after the end. */
+  uploadsAtEnd: number;
+};
+
+/** The call this tab is in. */
+let meetCode: string | null = null;
+let isStarting = false;
+let running: Recording | null = null;
+/** The finished recording whose fate the bar shows. */
+let shown: Recording | null = null;
+
+const request = async <Reply>(message: BackgroundRequest): Promise<Reply> =>
+  await chrome.runtime.sendMessage<BackgroundRequest, Reply>(message);
+
+const openApp = (path: string) =>
+  void request({ type: "open-app", path }).catch((error: unknown) => {
+    console.error("Tl;Af could not open the app:", error);
+    widget.show({ view: "failed", reason: "interrupted" });
+  });
 
 const widget = createWidget({
   onStart: () => void start(),
-  onStop: () => {
-    widget.show({ view: "stopping" });
+  onStop() {
     sendAcross("to-page", { type: "stop" });
+    // The page has answered by now, unless something went wrong there.
+    endRecording();
   },
-  onOpenMeeting: (meetingId) => void request({ type: "open-app", path: `/meetings/${meetingId}` }),
-  onSignIn: () => void request({ type: "open-app", path: "/" }),
+  onOpenMeeting: (meetingId) => openApp(`/meetings/${meetingId}`),
+  onSignIn: () => openApp("/"),
+  onReload: () => window.location.reload(),
+  onClose() {
+    shown = null;
+    widget.show({ view: "hidden" });
+  },
+  onPlace: (placement) => void savePlacement(placement),
 });
+void readPlacement().then((placement) => widget.place(placement));
 
-const request = <Reply>(message: BackgroundRequest) =>
-  chrome.runtime.sendMessage<BackgroundRequest, Reply>(message);
+const listening = new AbortController();
+
+/**
+ * After the extension is updated or reloaded, a new copy of this script joins the page, and the
+ * old one, cut off from the extension, makes room for it.
+ */
+const REPLACED = "tlaf-replaced";
+document.dispatchEvent(new Event(REPLACED));
+document.addEventListener(
+  REPLACED,
+  () => {
+    if (running != null) sendAcross("to-page", { type: "stop" });
+    listening.abort();
+    widget.remove();
+  },
+  { once: true },
+);
 
 async function start(): Promise<void> {
-  const meetCode = readMeetCode(window.location);
-  if (meetCode == null || take != null) return;
-  widget.show({ view: "starting" });
-  const title = readMeetingTitle(document.title, meetCode);
-  const reply = await request<StartReply>({ type: "start-recording", meetCode, title }).catch(
-    // The extension was updated under an open Meet tab.
-    (): StartReply => ({ ok: false, reason: "failed" }),
-  );
+  const code = meetCode;
+  if (code == null || running != null || isStarting) return;
+  isStarting = true;
+  widget.show({ view: "starting", isSlow: false });
+  const slow = setTimeout(() => widget.show({ view: "starting", isSlow: true }), SLOW_START_MS);
+  const title = readMeetingTitle(document.title, code);
+  const reply = await request<StartReply>({
+    ...{ type: "start-recording", meetCode: code, title },
+  }).catch((error: unknown) => {
+    console.error("Tl;Af could not ask its background:", error);
+    return { ok: false, reason: "interrupted" } as const;
+  });
+  clearTimeout(slow);
+  isStarting = false;
+
   if (!reply.ok) {
-    widget.show({ view: "error", reason: reply.reason });
+    if (meetCode === code) widget.show({ view: "failed", reason: reply.reason });
+    else showCall();
     return;
   }
-  take = { meetingId: reply.meetingId, takeId: reply.takeId, nextSeq: 0 };
-  connect(take.takeId);
-  sendAcross("to-page", { type: "start" });
+  running = open(code, reply);
+  // The call can end while the server is answering, or another one begin.
+  if (meetCode === code) sendAcross("to-page", { type: "start" });
+  else {
+    endRecording();
+    showCall();
+  }
 }
 
-/** The open port tells the background that this tab is recording. */
-function connect(takeId: number): void {
-  const opened = chrome.runtime.connect({ name: RECORDER_PORT });
-  port = opened;
-  opened.postMessage({ type: "recording", takeId } satisfies RecorderMessage);
-  opened.onMessage.addListener(({ problem }: UploadState) => widget.setProblem(problem));
-  opened.onDisconnect.addListener(() => {
-    if (take == null || port !== opened) return;
-    try {
-      // Browsers restart an extension's background now and then.
-      connect(takeId);
-    } catch (error) {
-      // The extension was updated or removed, and this page can no longer reach it.
-      console.error("Tl;Af lost its background:", error);
-      take = null;
-      port = null;
-      sendAcross("to-page", { type: "stop" });
-      widget.show({ view: "error", reason: "interrupted" });
-    }
+function open(code: string, { meetingId, takeId }: { meetingId: string; takeId: number }) {
+  const link = openBackgroundLink(
+    { takeId, meetCode: code },
+    { onMessage: (message) => onNews(recording, message), onLost: () => onLost(recording) },
+  );
+  const recording: Recording = {
+    ...{ meetingId, takeId, link, nextSeq: 0, uploadsAtEnd: 0 },
+    ...{ uploadProblem: null, soundTrouble: null },
+  };
+  return recording;
+}
+
+/** The background tells how the recording is getting to the server. */
+function onNews(
+  recording: Recording,
+  message: Exclude<BackgroundMessage, { type: "accepted" }>,
+): void {
+  switch (message.type) {
+    case "uploads":
+      recording.uploadProblem = message.problem;
+      recording.uploadsAtEnd = Math.max(recording.uploadsAtEnd, message.waiting);
+      if (recording === running) showTrouble(recording);
+      if (recording !== shown) return;
+      widget.showProgress(1 - message.waiting / Math.max(1, recording.uploadsAtEnd));
+      widget.show({ view: "uploading", problem: message.problem });
+      return;
+    case "delivered":
+      recording.link.close();
+      if (recording === shown) showNotes(recording);
+      return;
+    case "deleted":
+      recording.link.close();
+      if (recording === running) {
+        running = null;
+        sendAcross("to-page", { type: "stop" });
+        widget.show({ view: "failed", reason: "meeting-deleted" });
+      } else if (recording === shown) {
+        shown = null;
+        widget.show({ view: "hidden" });
+      }
+  }
+}
+
+function onLost(recording: Recording): void {
+  if (recording === running) {
+    running = null;
+    sendAcross("to-page", { type: "stop" });
+    widget.show({ view: "failed", reason: "interrupted" });
+  } else if (recording === shown) {
+    // What was saved goes on without this page.
+    shown = null;
+    widget.show({ view: "hidden" });
+  }
+}
+
+function showTrouble({ uploadProblem, soundTrouble }: Recording): void {
+  // Until the first sound arrives, the bar says that the recording is starting.
+  if (widget.current().view !== "recording") return;
+  widget.show({ view: "recording", trouble: uploadProblem ?? soundTrouble });
+}
+
+function showNotes(recording: Recording): void {
+  const { meetingId } = recording;
+  widget.show({ view: "notes", meetingId, stage: "transcribing" });
+  watchStage(meetingId, (stage) => {
+    if (recording === shown) widget.show({ view: "notes", meetingId, stage });
   });
 }
 
-const upload = (message: Upload) =>
-  port?.postMessage({ type: "upload", upload: message } satisfies RecorderMessage);
+/** Offers to record the call this tab is in, if it is in one. */
+function showCall(): void {
+  const code = meetCode;
+  if (code == null) {
+    // After the call, the finished recording stays.
+    if (shown == null) widget.show({ view: "hidden" });
+    return;
+  }
+  shown = null;
+  void wasRecordedJustNow(code).then((isContinuing) => {
+    if (code !== meetCode || running != null || isStarting) return;
+    widget.show({ view: "ready", isContinuing });
+  });
+}
 
-listenAcross("from-page", (event: PageEvent) => {
+/** Whether recording it again continues the same meeting. */
+async function wasRecordedJustNow(code: string): Promise<boolean> {
+  const latestEnd = Date.now() - settings.recording.resumeWithinMinutes * 60_000;
+  const meetings = await readAwaitedMeetings().catch(() => new Map<string, never>());
+  return [...meetings.values()].some(
+    ({ meetCode: recorded, endedAt }) =>
+      recorded === code && endedAt != null && endedAt > latestEnd,
+  );
+}
+
+function endRecording(): void {
+  if (running == null) return;
+  running.link.upload({ type: "finish", takeId: running.takeId });
+  shown = running;
+  shown.uploadsAtEnd = 0;
+  running = null;
+  widget.showProgress(0);
+  widget.show({ view: "uploading", problem: shown.uploadProblem });
+}
+
+/** Of the script inside Meet's page; null when there is none. */
+let pageVersion: string | null = null;
+/** Otherwise the page is older than this version of the extension, and has to be loaded again. */
+const isPageCurrent = () => pageVersion === settings.extension.version;
+
+function onPageEvent(event: PageEvent): void {
   switch (event.type) {
+    case "hello":
+      pageVersion = event.version;
+      return;
     case "call":
-      if (event.inCall) widget.show({ view: "ready" });
-      else if (take == null) widget.hideUnlessDone();
+      if (!isPageCurrent()) return;
+      ({ meetCode } = event);
+      if (running == null && !isStarting) showCall();
       return;
     case "started":
-      widget.show({ view: "recording", startedAt: Date.now() });
+      widget.showPulse(0, 0);
+      if (running != null) {
+        widget.show({ view: "recording", trouble: running.uploadProblem });
+      }
       return;
     case "start-failed":
       console.error("Tl;Af could not record:", event.message);
-      finish();
-      widget.show({ view: "error", reason: "failed" });
+      endRecording();
+      shown = null;
+      widget.show({ view: "failed", reason: "failed" });
       return;
     case "audio": {
-      if (take == null) return;
+      if (running == null) return;
       const { channel, startMs, samples } = event.piece;
-      const { takeId } = take;
-      const seq = take.nextSeq++;
-      upload({ type: "audio", takeId, seq, channel, startMs, samples: samplesToBase64(samples) });
+      const { takeId } = running;
+      const seq = running.nextSeq++;
+      running.link.upload({
+        ...{ type: "audio", takeId, seq, channel, startMs },
+        samples: samplesToBase64(samples),
+      });
       return;
     }
     case "activity":
-      if (take != null) upload({ type: "activity", takeId: take.takeId, activity: event.activity });
+      running?.link.upload({
+        ...{ type: "activity", takeId: running.takeId, activity: event.activity },
+      });
+      return;
+    case "pulse":
+      widget.showPulse(event.elapsedMs, event.peak);
+      if (running == null) return;
+      running.soundTrouble = event.trouble;
+      showTrouble(running);
       return;
     case "stopped":
-      if (take != null) widget.show({ view: "done", meetingId: take.meetingId });
-      finish();
+      endRecording();
   }
-});
-
-function finish(): void {
-  if (take == null) return;
-  upload({ type: "finish", takeId: take.takeId });
-  take = null;
-  port?.disconnect();
-  port = null;
 }
+
+listenAcross("from-page", onPageEvent, listening.signal);
+sendAcross("to-page", { type: "hello" });
+if (!isPageCurrent()) {
+  listening.abort();
+  widget.show({ view: "failed", reason: "outdated-page" });
+}
+
+// People sign in in another tab. When they are back, the button should simply work.
+document.addEventListener("visibilitychange", () => {
+  const current = widget.current();
+  const isSignedOut = current.view === "failed" && current.reason === "signed-out";
+  if (!document.hidden && isSignedOut) showCall();
+});

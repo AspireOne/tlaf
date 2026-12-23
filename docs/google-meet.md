@@ -21,6 +21,8 @@ The indicators keep working while the tab is in the background. They need a tile
 
 ## When speakers are missing or recording is silent
 
+The bar in Meet warns when an indicator is lit but no sound comes, or when nothing is heard for minutes (`hearing-watch.ts`). Nothing warns about indicators that stopped working: the transcript then has no names.
+
 1. Join a call with a second person, in a window with the developer tools open.
 2. **Names:** inspect a tile while its person talks and while they do not. The class that comes and goes is the indicator; update `SPEAKING` in `tiles.ts`.
 3. **Sound:** run `document.querySelectorAll("audio, video")` and look for one with a `srcObject`. If there is none, the sound goes through Web Audio; follow what is connected to `AudioContext.destination`.

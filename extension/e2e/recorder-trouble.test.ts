@@ -1,0 +1,74 @@
+import { expect, test } from "vitest";
+
+import {
+  background,
+  eventually,
+  finished,
+  openBrowser,
+  openCall,
+  recordCall,
+  refusal,
+  sent,
+  server,
+  unbroken,
+  uploads,
+  useExtension,
+} from "./harness.ts";
+
+useExtension();
+
+test("a call that ends while the server is slow to answer leaves no recording running", async () => {
+  const { meet, bar } = await openCall(await openBrowser());
+  let release = () => {};
+  server.hold = new Promise((resolve) => (release = resolve));
+  await bar.press("Nahrávat");
+  await bar.waitFor("Server odpovídá pomalu");
+  await meet.evaluate("hangUp()");
+  await meet.waitForTimeout(8000);
+  release();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  expect((await bar.read()).names).not.toContain("Ukončit nahrávání");
+});
+
+test("deleting the meeting ends its recording, and says so", async () => {
+  const { bar } = await recordCall(await openBrowser());
+  server.intercept = (path) => (path.includes("/takes/") ? refusal(404, "not_found") : null);
+  await bar.waitFor("smazal");
+  expect((await bar.read()).names).not.toContain("Ukončit nahrávání");
+});
+
+test("a full disk does not stop uploads, and is only a problem while the server is down", async () => {
+  const context = await openBrowser();
+  const { meet, bar } = await recordCall(context);
+  const worker = await background(context);
+  await worker.evaluate(() => {
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException("No space", "QuotaExceededError");
+    };
+  });
+  await eventually(() => expect(uploads().length).toBeGreaterThanOrEqual(1));
+  expect((await bar.read()).text).not.toContain("disk");
+
+  server.intercept = () => ({ status: 502 });
+  await bar.waitFor("disk je plný");
+  server.intercept = () => null;
+  await meet.close();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());
+});
+
+test("the same call is not recorded from two tabs", async () => {
+  const context = await openBrowser();
+  await recordCall(context);
+  const { bar } = await openCall(context);
+  await bar.press("Nahrávat");
+  await bar.waitFor("v jiné kartě");
+  expect(sent(/\/recordings$/u)).toHaveLength(1);
+});
+
+test("people who light up without a sound are pointed out", async () => {
+  const { meet, bar } = await recordCall(await openBrowser());
+  await meet.evaluate("silenceOthers()");
+  await bar.waitFor("Někdo mluví, ale v nahrávce to není slyšet");
+  expect((await bar.read()).names).toContain("Obnovit stránku");
+});

@@ -22,6 +22,12 @@ export const settings = {
     /** The call counts as over once Meet has shown no participants for this long. It reconnects by
      * itself after a short network failure. */
     callEndGraceSeconds: 5,
+    /** A browser that takes longer to start the audio is not going to. */
+    startTimeoutSeconds: 10,
+    /** Meet showing people speak for this long without any sound means that the recorder is deaf. */
+    unheardSpeechSeconds: 15,
+    /** Complete silence this long is pointed out, in case the recorder is deaf. */
+    silenceMinutes: 5,
     /** An upload that takes longer is tried again. */
     uploadTimeoutSeconds: 30,
     /** Wait between attempts while the server cannot be reached. */
@@ -38,6 +44,11 @@ export const settings = {
   extension: {
     /** Raise it with every change of the extension: the app tells people to update an older one. */
     version: "1.1.0",
+    /** After a call, the server is asked this often whether the notes are ready, to tell the
+     * person who recorded. Browsers allow no less than half a minute. */
+    checkNotesEveryMinutes: 1,
+    /** Then it gives up. The meeting stays in the app either way. */
+    maxNotesChecks: 180,
   },
 
   /** Speech to text. The model choice is explained in docs/speech-model.md. */

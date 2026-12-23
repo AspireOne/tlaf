@@ -16,21 +16,44 @@
 </div>
 <script type="module">
   const context = new AudioContext();
-  const microphone = new MediaStreamAudioDestinationNode(context);
-  const local = new RTCPeerConnection();
-  const remote = new RTCPeerConnection();
-  local.onicecandidate = ({ candidate }) => candidate && remote.addIceCandidate(candidate);
-  remote.onicecandidate = ({ candidate }) => candidate && local.addIceCandidate(candidate);
-  local.addTrack(microphone.stream.getAudioTracks()[0], microphone.stream);
-  await local.setLocalDescription();
-  await remote.setRemoteDescription(local.localDescription);
-  await remote.setLocalDescription();
-  await local.setRemoteDescription(remote.localDescription);
+  let local, remote, microphone;
+
+  /** Joins the call with a muted microphone. */
+  window.join = async () => {
+    local = new RTCPeerConnection();
+    remote = new RTCPeerConnection();
+    const [here, there] = [local, remote];
+    here.onicecandidate = ({ candidate }) => candidate && there.addIceCandidate(candidate);
+    there.onicecandidate = ({ candidate }) => candidate && here.addIceCandidate(candidate);
+    const silence = new MediaStreamAudioDestinationNode(context);
+    microphone = here.addTrack(silence.stream.getAudioTracks()[0], silence.stream);
+    await here.setLocalDescription();
+    await there.setRemoteDescription(here.localDescription);
+    await there.setLocalDescription();
+    await here.setRemoteDescription(there.localDescription);
+  };
+
+  window.hangUp = () => {
+    local.close();
+    remote.close();
+  };
+
+  /** Speaks into a new microphone, or takes the present one away. */
+  window.switchMicrophone = async (frequency) => {
+    if (frequency == null) return await microphone.replaceTrack(null);
+    const destination = new MediaStreamAudioDestinationNode(context);
+    const voice = new OscillatorNode(context, { frequency });
+    voice.connect(new GainNode(context, { gain: 0.2 })).connect(destination);
+    voice.start();
+    await microphone.replaceTrack(destination.stream.getAudioTracks()[0]);
+  };
 
   const voice = new OscillatorNode(context, { frequency: 220 });
   const output = new GainNode(context, { gain: 0.2 });
   voice.connect(output).connect(context.destination);
   voice.start();
+  /** The others are no longer heard, although they still light up. */
+  window.silenceOthers = () => (output.gain.value = 0);
 
   const lights = [...document.querySelectorAll(".DYfzY")];
   let speaker = 0;
@@ -39,8 +62,5 @@
     lights.forEach((light, index) => light.classList.toggle("HX2H7", index === speaker));
   }, 2000);
 
-  window.hangUp = () => {
-    local.close();
-    remote.close();
-  };
+  await join();
 </script>

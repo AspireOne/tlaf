@@ -1,7 +1,7 @@
 /**
  * What the extension's three parts tell each other:
  *
- *   page (inside Meet, hears the audio) <-> content (the button) <-> background (uploads)
+ *   page (inside Meet, hears the audio) <-> content (the bar) <-> background (uploads)
  */
 
 /** One stretch of a channel's sound. Samples are 16-bit at `settings.recording.sampleRate`. */
@@ -14,14 +14,29 @@ export type Activity = {
   speaking: { deviceId: string; startMs: number; endMs: number }[];
 };
 
-export type PageCommand = { type: "start" } | { type: "stop" };
+export type PageCommand =
+  /** Asks the page script whether it is there, and for the call the tab is in. */
+  { type: "hello" } | { type: "start" } | { type: "stop" };
+
+/** Why the recording is probably no good, although it runs. */
+export type SoundTrouble =
+  /** Meet shows people speaking, but no sound comes. Meet may have changed. */
+  | "unheard-speech"
+  /** Nothing at all for a long while. */
+  | "silence";
 
 export type PageEvent =
-  | { type: "call"; inCall: boolean }
+  /** The answer to `hello`. */
+  | { type: "hello"; version: string }
+  /** The call this tab is in now, if any. */
+  | { type: "call"; meetCode: string | null }
   | { type: "started" }
   | { type: "start-failed"; message: string }
   | { type: "audio"; piece: AudioPiece }
   | { type: "activity"; activity: Activity }
+  /** What the recorder hears. `peak` is the loudest sample since the last one (1 is full scale).
+   * Only sent while somebody can see the tab, or when the trouble changes. */
+  | { type: "pulse"; elapsedMs: number; peak: number; trouble: SoundTrouble | null }
   /** The last event of a recording: everything before it has been sent. */
   | { type: "stopped" };
 
@@ -39,22 +54,46 @@ export type Upload =
   | { type: "activity"; takeId: number; activity: Activity }
   | { type: "finish"; takeId: number };
 
-/** Sent over the port a recording tab keeps open. The background ends the take when it closes. */
+/** Sent over the port that a tab keeps open until the server has its whole recording. */
 export type RecorderMessage =
-  | { type: "recording"; takeId: number }
+  /** Always the first one. While `isRecording`, the background ends the take if the port closes. */
+  | { type: "follow"; takeId: number; meetCode: string; isRecording: boolean }
   | { type: "upload"; upload: Upload };
 
-/** What stands in the way of uploading; null when nothing does. */
-export type UploadProblem = "offline" | "signed-out" | null;
+/** What stands in the way of uploading. */
+export type UploadProblem =
+  | "offline"
+  | "signed-out"
+  /** Another account is signed in than the one that recorded. */
+  | "other-account"
+  /** The server cannot be reached and the disk is full, so there is nowhere to keep the audio. */
+  | "storage";
 
-export type UploadState = { problem: UploadProblem };
+export type BackgroundMessage =
+  /** One more upload is safe with the background. Answers every `upload`, in order. */
+  | { type: "accepted" }
+  | { type: "uploads"; waiting: number; problem: UploadProblem | null }
+  /** The server has the whole recording. */
+  | { type: "delivered" }
+  /** The server no longer wants the recording: its meeting was deleted. */
+  | { type: "deleted" };
 
 export type StartRequest = { type: "start-recording"; meetCode: string; title: string | null };
 
-type StartFailure = "signed-out" | "already-recording" | "offline" | "failed";
+type StartFailure =
+  | "signed-out"
+  | "already-recording"
+  | "already-recording-here"
+  | "offline"
+  | "failed";
 
-/** `interrupted` needs a reload of the page: its connection to the extension is gone. */
-export type RecordingFailure = StartFailure | "interrupted";
+export type RecordingFailure =
+  | StartFailure
+  /** The extension was updated or removed; this page's connection to it is gone. */
+  | "interrupted"
+  /** The page was opened before this version of the extension was there. */
+  | "outdated-page"
+  | "meeting-deleted";
 
 export type StartReply =
   | { ok: true; meetingId: string; takeId: number }
@@ -82,10 +121,22 @@ export function sendAcross(direction: Direction, detail: PageCommand | PageEvent
 }
 
 export function listenAcross(direction: "to-page", listener: (m: PageCommand) => void): void;
-export function listenAcross(direction: "from-page", listener: (m: PageEvent) => void): void;
-export function listenAcross(direction: Direction, listener: (message: never) => void): void {
-  document.addEventListener(eventName(direction), (event) => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only `sendAcross` sends these.
-    listener((event as CustomEvent).detail as never);
-  });
+export function listenAcross(
+  direction: "from-page",
+  listener: (m: PageEvent) => void,
+  signal: AbortSignal,
+): void;
+export function listenAcross(
+  direction: Direction,
+  listener: (message: never) => void,
+  signal?: AbortSignal,
+): void {
+  document.addEventListener(
+    eventName(direction),
+    (event) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only `sendAcross` sends these.
+      listener((event as CustomEvent).detail as never);
+    },
+    signal == null ? {} : { signal },
+  );
 }

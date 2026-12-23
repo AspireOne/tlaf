@@ -1,8 +1,10 @@
 :host {
+  --ink: #1d1e24;
+  --paper: #fff;
+  --coral: #ff5a4f;
+  --amber: #f5b44c;
+  --edge: 16px;
   position: fixed;
-  /* The one corner Meet leaves empty. */
-  bottom: 20px;
-  left: 16px;
   z-index: 2147483647;
 }
 
@@ -10,94 +12,342 @@
   display: none;
 }
 
+/* The bottom left is the one corner Meet leaves empty. */
+:host([data-corner^="bottom"]) {
+  bottom: 18px;
+}
+
+:host([data-corner^="top"]) {
+  top: 16px;
+}
+
+:host([data-corner$="left"]) {
+  left: var(--edge);
+}
+
+:host([data-corner$="right"]) {
+  right: var(--edge);
+}
+
+/* In a narrower window there is no room next to Meet's controls, so the bar goes above them. */
+@media (max-width: 1200px) {
+  :host([data-corner^="bottom"]) {
+    bottom: 92px;
+  }
+}
+
 .bar {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  max-width: min(520px, calc(100vw - 32px));
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: max-content;
+  /* Meet's controls sit in the middle of the bottom edge, about 500 pixels wide. */
+  max-width: min(100vw - 2 * var(--edge), clamp(330px, 50vw - 270px, 400px));
   padding: 4px;
-  border-radius: 999px;
-  background: #26272b;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--ink);
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 6px 20px rgb(0 0 0 / 0.35);
-  color: #f4f4f6;
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 6px 24px rgb(0 0 0 / 0.4);
+  color: #f3f3f6;
   font:
-    500 14px/1.3 "Google Sans Text",
+    500 14px/20px "Google Sans Text",
+    "Google Sans",
     Roboto,
     system-ui,
     sans-serif;
+  transition: box-shadow 200ms;
+  user-select: none;
+  touch-action: none;
 }
 
-.text:first-child {
-  padding-left: 12px;
+.bar.recording {
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 90 79 / 0.75),
+    0 6px 24px rgb(0 0 0 / 0.4);
 }
 
-.text:last-child {
-  padding-right: 14px;
+.bar[data-tone="trouble"] {
+  box-shadow:
+    inset 0 0 0 1.5px rgb(245 180 76 / 0.75),
+    0 6px 24px rgb(0 0 0 / 0.4);
 }
 
-.time {
-  min-width: 38px;
-  font-variant-numeric: tabular-nums;
+.bar.dragging {
+  cursor: grabbing;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    0 12px 36px rgb(0 0 0 / 0.55);
+}
+
+.bar.dragging * {
+  cursor: inherit;
 }
 
 button {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
+  justify-content: center;
+  height: 36px;
+  margin: 0;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.12);
+  border-radius: 18px;
+  background: transparent;
   color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color 150ms,
+    color 150ms,
+    scale 150ms;
 }
 
 button:hover {
-  background: rgb(255 255 255 / 0.2);
+  background: rgb(255 255 255 / 0.12);
+}
+
+button:active {
+  scale: 0.96;
 }
 
 button:focus-visible {
   outline: 2px solid #8ab4f8;
-  outline-offset: 2px;
+  outline-offset: -2px;
+}
+
+button.plain {
+  background: rgb(255 255 255 / 0.12);
+}
+
+button.plain:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+button.primary,
+button.record {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+button.primary:hover,
+button.record:hover {
+  background: #dfe0e6;
+}
+
+button.primary:focus-visible,
+button.record:focus-visible {
+  outline-color: #1a62d6;
 }
 
 button.record {
-  background: transparent;
+  gap: 8px;
 }
 
-button.record:hover {
-  background: rgb(255 255 255 / 0.1);
-}
-
-button.record::before,
-.live-dot {
-  flex: none;
+button.record::before {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ff5a4f;
+  background: var(--coral);
   content: "";
 }
 
-.live-dot {
-  margin-left: 14px;
+button.close {
+  width: 36px;
+  padding: 0;
+}
+
+button.close::before {
+  width: 12px;
+  height: 12px;
+  background: currentcolor;
+  clip-path: polygon(
+    12% 0,
+    50% 38%,
+    88% 0,
+    100% 12%,
+    62% 50%,
+    100% 88%,
+    88% 100%,
+    50% 62%,
+    12% 100%,
+    0 88%,
+    38% 50%,
+    0 12%
+  );
+  content: "";
+}
+
+/* The logo. Its dot is the recording light. */
+.handle {
+  width: 36px;
+  padding: 0;
+  cursor: grab;
+}
+
+.handle svg {
+  width: 20px;
+  height: 24px;
+  overflow: visible;
+}
+
+.handle path {
+  fill: var(--paper);
+}
+
+.handle circle {
+  fill: rgb(255 255 255 / 0.55);
+  transition: fill 200ms;
+}
+
+.recording .handle circle {
+  fill: var(--coral);
   animation: pulse 2s ease-in-out infinite;
+}
+
+[data-tone="trouble"]:not(.recording) .handle circle {
+  fill: var(--amber);
+}
+
+[data-tone="busy"] .handle circle {
+  animation: pulse 1.2s ease-in-out infinite;
 }
 
 @keyframes pulse {
   50% {
-    opacity: 0.35;
+    opacity: 0.45;
   }
 }
 
+.content {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  min-width: 0;
+}
+
+.tucked :is(.content, .close),
+button[hidden] {
+  display: none;
+}
+
+.text {
+  max-width: 100%;
+  padding: 8px 8px 8px 4px;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+}
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding-left: 4px;
+}
+
+/* The answer that changes nothing stays under the pointer in the right corners too. */
+:host([data-corner$="right"]) .answers {
+  flex-direction: row-reverse;
+}
+
+/* Next to the stop button of a recording in trouble. */
+.stop + .actions {
+  margin-left: auto;
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+}
+
+.meter i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--coral);
+  transform: scaleY(calc(0.17 + 0.83 * var(--level, 0)));
+  transition: transform 100ms linear;
+}
+
+.clock {
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stop {
+  padding: 0 11px;
+}
+
+.stop::before {
+  width: 11px;
+  height: 11px;
+  border-radius: 2.5px;
+  background: currentcolor;
+  content: "";
+}
+
+.stop-label {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width 200ms,
+    margin 200ms,
+    opacity 200ms;
+}
+
+/* At rest the recording takes little room; the word appears when somebody reaches for it. */
+.bar:hover .stop-label,
+.stop:focus-visible .stop-label {
+  max-width: 60px;
+  margin-left: 8px;
+  opacity: 1;
+}
+
+.progress {
+  width: 64px;
+  height: 4px;
+  margin-right: 12px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.progress::before {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--paper);
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+  transition: transform 300ms;
+  content: "";
+}
+
+.announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .live-dot {
-    animation: none;
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
   }
 }

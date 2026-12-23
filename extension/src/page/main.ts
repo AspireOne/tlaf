@@ -1,6 +1,7 @@
 // Runs inside Meet's page, before Meet's own scripts.
 import { settings } from "@tlaf/settings";
 
+import { readMeetCode } from "#/shared/meet-code.ts";
 import { listenAcross, sendAcross, type PageEvent } from "#/shared/messages.ts";
 
 import { isInCall, watchMeetAudio } from "./meet-audio.ts";
@@ -15,22 +16,33 @@ watchMeetAudio();
 
 let recorder: Recorder | null = null;
 let isStarting = false;
-let inCall = false;
+/** The call this tab is in. */
+let meetCode: string | null = null;
 let lastInCallAt = -Infinity;
 
 listenAcross("to-page", ({ type }) => {
-  if (type === "start") void start();
-  else stop();
+  switch (type) {
+    case "hello":
+      emit({ type: "hello", version: settings.extension.version });
+      emit({ type: "call", meetCode });
+      return;
+    case "start":
+      void start();
+      return;
+    case "stop":
+      stop();
+  }
 });
 
 async function start(): Promise<void> {
   if (recorder != null || isStarting) return;
   isStarting = true;
+  const startedIn = meetCode;
   try {
     recorder = await startRecorder(emit);
     emit({ type: "started" });
     // The call may have ended meanwhile.
-    if (!inCall) stop();
+    if (meetCode == null || meetCode !== startedIn) stop();
   } catch (error) {
     emit({ type: "start-failed", message: String(error) });
   } finally {
@@ -50,11 +62,13 @@ window.addEventListener("pagehide", stop);
 
 setInterval(() => {
   const now = performance.now();
-  if (isInCall()) lastInCallAt = now;
+  let next = isInCall() ? readMeetCode(window.location) : null;
+  if (next != null) lastInCallAt = now;
   // Meet reconnects by itself after a short network failure. That is not the end of the call.
-  const next = lastInCallAt === now || (inCall && now - lastInCallAt < callEndGraceSeconds * 1000);
-  if (next === inCall) return;
-  inCall = next;
-  emit({ type: "call", inCall });
-  if (!inCall) stop();
+  else if (now - lastInCallAt < callEndGraceSeconds * 1000) next = meetCode;
+  if (next === meetCode) return;
+  // Also when one call follows another without a pause: each is a meeting of its own.
+  stop();
+  meetCode = next;
+  emit({ type: "call", meetCode });
 }, CALL_CHECK_MS);

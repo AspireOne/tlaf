@@ -1,37 +1,39 @@
 import { settings } from "@tlaf/settings";
-import { openDB, type DBSchema } from "idb";
 
 import { base64ToBytes } from "#/shared/base64.ts";
 
 import { api, ApiError } from "./api-client.ts";
+import { createUploadStore } from "./upload-store.ts";
 
 import type { Upload, UploadProblem } from "#/shared/messages.ts";
 
 const RETRY_ALARM = "retry-uploads";
 /** The shortest that browsers allow. */
 const RETRY_ALARM_MINUTES = 0.5;
+/** One failed attempt is a hiccup; people hear about it from the second one. */
+const ATTEMPTS_BEFORE_OFFLINE = 2;
 
-interface QueueSchema extends DBSchema {
-  uploads: { key: number; value: Upload };
-}
+type QueueEvents = {
+  /** An upload was added or sent, or the problem changed. */
+  onChange: () => void;
+  /** The server has the whole take. */
+  onDelivered: (takeId: number) => void;
+  /** The take's meeting was deleted. Its other uploads are dropped as they come up. */
+  onDeleted: (takeId: number) => void;
+};
 
-const database = openDB<QueueSchema>("tlaf", 1, {
-  upgrade: (db) => void db.createObjectStore("uploads", { autoIncrement: true }),
-});
+/** `settled`: the server has it, or will never take it. */
+type Outcome = "settled" | "deleted" | Exclude<UploadProblem, "storage">;
 
-/**
- * Sends uploads to the server one by one, in order. They wait in IndexedDB, so neither an
- * offline spell nor a restarted browser loses them.
- */
-export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
+/** Sends uploads to the server one by one, in order, for as long as it takes. */
+export function createUploadQueue({ onChange, onDelivered, onDeleted }: QueueEvents) {
+  const store = createUploadStore();
+  /** Takes recorded while another account was signed in. They wait until that one is back. */
+  const waitingTakes = new Set<number>();
   let isSending = false;
-  let problem: UploadProblem = null;
-
-  function report(next: UploadProblem): void {
-    if (next === problem) return;
-    problem = next;
-    onProblem(problem);
-  }
+  let failedAttempts = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let problem: "offline" | "signed-out" | null = null;
 
   async function sendAll(): Promise<void> {
     if (isSending) return;
@@ -39,61 +41,96 @@ export function createUploadQueue(onProblem: (problem: UploadProblem) => void) {
     // Wakes this background up again if the browser stops it, or if something is left to send.
     void chrome.alarms.create(RETRY_ALARM, { delayInMinutes: RETRY_ALARM_MINUTES });
     try {
-      const db = await database;
       let skippedUntil = 0;
-      /** Takes recorded while another account was signed in. They wait until that one is back. */
-      const waitingTakes = new Set<number>();
+      const skippedTakes = new Set<number>();
       for (;;) {
-        const range = IDBKeyRange.lowerBound(skippedUntil, true);
-        const cursor = await db.transaction("uploads").store.openCursor(range);
-        if (cursor == null) break;
-        const { key, value } = cursor;
+        const next = await store.findNext(skippedUntil, skippedTakes);
+        if (next == null) break;
+        const { key, upload, remove } = next;
         // Once one piece waits, so does the rest of its take: the server needs them in order.
-        const result = waitingTakes.has(value.takeId) ? "somebody-elses" : await trySend(value);
-        if (result === "somebody-elses") {
-          waitingTakes.add(value.takeId);
+        const outcome = skippedTakes.has(upload.takeId) ? "other-account" : await trySend(upload);
+        if (outcome === "other-account") {
+          skippedTakes.add(upload.takeId);
+          waitingTakes.add(upload.takeId);
           skippedUntil = key;
           continue;
         }
-        report(result);
-        if (result != null) {
-          setTimeout(() => void sendAll(), settings.recording.retrySeconds * 1000);
+        if (outcome === "offline" || outcome === "signed-out") {
+          retryLater(outcome);
           return;
         }
-        await db.delete("uploads", key);
+        await remove();
+        failedAttempts = 0;
+        problem = null;
+        waitingTakes.delete(upload.takeId);
+        if (outcome === "deleted") onDeleted(upload.takeId);
+        else if (upload.type === "finish") onDelivered(upload.takeId);
+        onChange();
       }
+      problem = null;
+      onChange();
       // Not awaited: an upload added during the wait would find the queue busy and no alarm set.
-      if (waitingTakes.size === 0) void chrome.alarms.clear(RETRY_ALARM);
+      if (skippedTakes.size === 0) void chrome.alarms.clear(RETRY_ALARM);
+    } catch (error) {
+      console.error("Sending uploads failed; the alarm tries again", error);
     } finally {
       isSending = false;
     }
   }
 
-  chrome.alarms.onAlarm.addListener(() => void sendAll());
+  function retryLater(reason: "offline" | "signed-out"): void {
+    failedAttempts++;
+    if (reason === "signed-out" || failedAttempts >= ATTEMPTS_BEFORE_OFFLINE) problem = reason;
+    onChange();
+    // Only one: every upload added meanwhile fails as well, and must not start its own.
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => void sendAll(), settings.recording.retrySeconds * 1000);
+  }
+
+  chrome.alarms.onAlarm.addListener(({ name }) => {
+    if (name === RETRY_ALARM) void store.save().then(sendAll);
+  });
 
   return {
+    /** Resolves once the upload is safe. */
     async add(upload: Upload): Promise<void> {
-      await (await database).add("uploads", upload);
+      await store.add(upload);
       void sendAll();
+      onChange();
     },
     /** Goes on with what an earlier run left behind. */
     resume: () => void sendAll(),
-    problem: () => problem,
+    /** How many uploads wait, of one take or of all. */
+    count: (takeId?: number) => store.count(takeId),
+    /** What stands in the way of one take, or of anything. */
+    problem(takeId?: number): UploadProblem | null {
+      const isWaiting = takeId == null ? waitingTakes.size > 0 : waitingTakes.has(takeId);
+      if (problem === "offline" && store.hasUnsaved()) return "storage";
+      if (problem != null) return problem;
+      return isWaiting ? "other-account" : null;
+    },
   };
 }
 
-/** Returns what stands in the way, or null once the upload is settled. */
-async function trySend(upload: Upload): Promise<UploadProblem | "somebody-elses"> {
+async function trySend(upload: Upload): Promise<Outcome> {
   try {
     await send(upload);
-    return null;
+    return "settled";
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status >= 500 || error.code == null) return "offline";
+    if (!(error instanceof ApiError) || error.status >= 500) return "offline";
     if (error.code === "signed_out") return "signed-out";
-    if (error.code === "forbidden") return "somebody-elses";
-    // Sending it again cannot help: the meeting was deleted, for example.
-    console.error("The server refused an upload", upload.type, error);
-    return null;
+    if (error.code === "forbidden") return "other-account";
+    if (error.code === "not_found" || error.code === "audio_deleted") {
+      console.warn("The meeting was deleted; dropping its upload", upload.type);
+      return "deleted";
+    }
+    if (error.code === "invalid_request") {
+      // Sending it again cannot help.
+      console.error("The server refused an upload", upload.type, error);
+      return "settled";
+    }
+    // Something else answered, such as a proxy.
+    return "offline";
   }
 }
 

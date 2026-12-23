@@ -8,7 +8,10 @@ declare const APP_URL: string;
 
 export type ErrorCode = components["schemas"]["Error"]["code"];
 
-/** The server refused or failed. `code` is null when something else answered, such as a proxy. */
+/**
+ * The server refused or failed. `code` is null when something else answered, such as a proxy or a
+ * hotel's sign-in page, whatever status it claims.
+ */
 export class ApiError extends Error {
   override name = "ApiError";
   readonly status: number;
@@ -21,9 +24,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Our server answers with JSON or with nothing. */
+const isOurs = ({ status, headers }: Response) =>
+  status === 204 || headers.get("content-type")?.startsWith("application/json") === true;
+
 const throwErrors: Middleware = {
   async onResponse({ response }) {
-    if (response.ok) return;
+    if (response.ok && isOurs(response)) return;
     const body: unknown = await response.json().catch(() => null);
     const code =
       typeof body === "object" && body != null && "code" in body && typeof body.code === "string"

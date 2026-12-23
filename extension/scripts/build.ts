@@ -16,6 +16,14 @@ const ARCHIVE = join(PROJECT, "../web/public/tlaf-extension.zip");
 const appUrl = new URL(process.env["PUBLIC_URL"] || "http://localhost:5300").origin;
 
 const MEET = "https://meet.google.com/*";
+/** Match patterns cannot name a port. */
+const APP = `${appUrl.replace(/:\d+$/u, "")}/*`;
+
+/** Tells the web app that it need not offer the extension, or that there is a newer one. */
+const APP_SCRIPT = `if (location.origin === ${JSON.stringify(appUrl)}) {
+  document.documentElement.dataset.tlafExtension = ${JSON.stringify(settings.extension.version)};
+}
+`;
 
 const manifest = {
   manifest_version: 3,
@@ -25,15 +33,26 @@ const manifest = {
   // Content scripts in the page's own world, and long-lived background connections.
   minimum_chrome_version: "120",
   icons: { 16: "icons/16.png", 48: "icons/48.png", 128: "icons/128.png" },
-  // Wakes the background up when uploads wait for the server.
-  permissions: ["alarms"],
+  permissions: [
+    // Wakes the background up when uploads or notes wait for the server.
+    "alarms",
+    // Tells that the notes are ready, when the Meet tab is long closed.
+    "notifications",
+    // Puts the bar into Meet tabs that were open before the extension.
+    "scripting",
+    // Remembers where the bar is, and which notes are awaited.
+    "storage",
+    // Keeps the browser from deleting recordings that wait, however long they are.
+    "unlimitedStorage",
+  ],
   action: { default_title: "Otevřít Tl;Af" },
   background: { service_worker: "background.js" },
-  host_permissions: [`${appUrl.replace(/:\d+$/u, "")}/*`],
+  host_permissions: [APP, MEET],
   content_scripts: [
     // Must run before Meet's scripts, to see the audio they set up.
     { matches: [MEET], js: ["page.js"], run_at: "document_start", world: "MAIN" },
     { matches: [MEET], js: ["content.js"], run_at: "document_idle" },
+    { matches: [APP], js: ["app.js"], run_at: "document_start" },
   ],
 };
 
@@ -62,6 +81,7 @@ for (const part of ["page", "content", "background"]) {
     logLevel: "warn",
   });
 }
+await writeFile(join(OUTPUT, "app.js"), APP_SCRIPT);
 await cp(join(PROJECT, "icons"), join(OUTPUT, "icons"), { recursive: true });
 await writeFile(join(OUTPUT, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 if (customOutput == null) {

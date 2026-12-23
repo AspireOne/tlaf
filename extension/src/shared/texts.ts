@@ -1,0 +1,9 @@
+import type { UploadProblem } from "./messages.ts";
+
+/** What to do about uploads that wait. Short enough for the toolbar button's title. */
+export const UPLOAD_PROBLEMS: Record<UploadProblem, string> = {
+  offline: "Server neodpovídá. Nahrávka zatím čeká v prohlížeči.",
+  "signed-out": "Nahrávka čeká v prohlížeči, až se přihlásíte do Tl;Af.",
+  "other-account": "Nahrávka čeká v prohlížeči na účet, který ji pořídil.",
+  storage: "Server neodpovídá a disk je plný. Uvolněte místo, jinak o část nahrávky přijdete.",
+};
