@@ -1,22 +1,32 @@
 # Speech model
 
-The worker runs **Canary-1b-v2** (NVIDIA, CC-BY-4.0), quantized to 8 bits, through ONNX Runtime on the CPU.
+The worker runs **Fluid Speech Pro**, quantized to 8 bits, through ONNX Runtime on the CPU. The model is by FluidVoice, built on NVIDIA Parakeet TDT 0.6B v3 and Moondream Parakeet Ultra, and licensed under CC-BY-4.0.
 
-It was chosen in December 2026 on 16 Czech clips from [FLEURS](https://huggingface.co/datasets/google/fleurs) (187 s), with 8 threads of a Ryzen 7 7735HS:
+It was chosen in December 2026, on four threads of a Ryzen 7 7735HS. The clips are Czech, from FLEURS, VoxPopuli and Common Voice, 100 of each. "Call" is the same clips with background noise, compressed the way calls are. Lower is better for wrong words:
 
-| Model                      | Wrong words | Speed       | Memory | Licence        |
-| -------------------------- | ----------- | ----------- | ------ | -------------- |
-| **Canary-1b-v2, int8**     | 12.6 %      | 4.7 × real  | 1.8 GB | CC-BY-4.0      |
-| CzechSpeech, q5_0          | 16.5 %      | 1.3 × real  | 0.8 GB | non-commercial |
-| Parakeet-TDT-0.6b-v3, int8 | 33.0 %      | 14.3 × real | –      | CC-BY-4.0      |
+| Model                         | Wrong words, clean | Wrong words, call | Speed      | Memory |
+| ----------------------------- | ------------------ | ----------------- | ---------- | ------ |
+| **Fluid Speech Pro, int8**    | 8.5 %              | 13.2 %            | 9.3 × real | 1.3 GB |
+| Canary-1b-v2, int8            | 9.8 %              | 19.9 %            | 4.9 × real | 1.8 GB |
+| Parakeet Ultra, 8-bit weights | 9.8 %              | 14.0 %            | 9.4 × real | 1.7 GB |
+| Parakeet TDT 0.6B v3, int8    | 21.0 %             | 55.6 %            | 15 × real  | 1.5 GB |
+| Whisper large-v3-turbo, int8  | 11.4 %             | –                 | 2 × real   | 1.7 GB |
 
-CzechSpeech has the better published accuracy (7.3 % against 8.4 % on the full test set), but not in the small form a CPU needs. At 1.3 × real time it could not keep up with more than one call. A sample this small only separates models that are far apart, as these are.
+The last three were measured on some of the clips only. Their full-size versions can be much better: the 8-bit file, not the model, ruins Parakeet v3. CzechSpeech is good too, but its licence forbids commercial use.
 
-On a real, noisy conversation with everybody on one track, Canary gets nearly everything a person speaks clearly, and stumbles over mumbling and simultaneous speech.
+**The model recognizes the language by itself and cannot be told.** One or two words in noise sometimes come out in English or, in 2 of 800 clips, in Russian letters. The model that writes the notes sees through that. Canary always writes Czech, but gets more of these clips wrong.
+
+All clips are read or prepared speech. Spontaneous talk, people speaking at once and English terms in Czech sentences were not measured.
+
+## Voice detector
+
+**Silero**, because nothing else was clearly better. Of five others, pyannote lost as little speech and let through less noise, but the transcripts got no better, and worse on continuous speech. TEN VAD let through the most noise; MarbleNet and FireRed took five to ten times the processor time.
+
+Longer segments give better transcripts: with a limit of 12 seconds instead of 25, or gaps of 300 ms instead of 600, more words were wrong.
 
 ## Threads
 
-The worker uses four threads, and they sleep while they wait (ONNX Runtime calls the opposite "spinning"). Measured on 45 seconds of a real meeting, on the same eight-core processor:
+The worker uses four threads, and they sleep while they wait (ONNX Runtime calls the opposite "spinning"). Measured with the previous model, Canary, on 45 seconds of a real meeting and the same processor:
 
 | Threads         | Speed      | Processor time |
 | --------------- | ---------- | -------------- |
@@ -29,5 +39,6 @@ The worker often runs on the computer that is in the call, so a quarter of the l
 
 ## Changing it
 
-- `settings.transcription` names the model, its repository and revision. The revision belongs to the version of `onnx-asr` pinned in `stt/pyproject.toml`: with another one, Parakeet's transcripts came out as nonsense, without any error. Update both together and read a transcript.
-- The model accepts at most 40 seconds at a time, hence `maxSegmentSeconds`.
+- `settings.transcription` names the model, its repository and its revision. It must be one that the version of `onnx-asr` pinned in `stt/pyproject.toml` knows.
+- **Measure the exact file.** Two 8-bit versions of one model can differ several times over, without any error. Try noisy clips too: that is where the bad ones fall apart.
+- Mind the longest audio a model accepts. Canary takes 40 seconds, so `maxSegmentSeconds` must stay below that.

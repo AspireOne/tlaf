@@ -18,6 +18,8 @@ from stt.segmentation import PADDING_MS, Span, split_finished
 log = logging.getLogger("stt")
 
 SAMPLE_RATE = 16_000
+# Silero 6.3. Without a revision, every new machine would get the newest one.
+VAD_REVISION = "4eb445749f1adca3812a6a971e870c7d344d733d"
 # More threads hardly help: see docs/speech-model.md.
 DEFAULT_THREADS = 4
 
@@ -121,7 +123,7 @@ def _load_model(choice: ModelChoice) -> TextResultsAsrAdapter:
 
 @lru_cache(maxsize=1)
 def _load_vad() -> VadAdapter:
-    return onnx_asr.load_vad("silero", providers=["CPUExecutionProvider"])
+    return onnx_asr.load_vad("silero", revision=VAD_REVISION, providers=["CPUExecutionProvider"])
 
 
 def _session_options() -> ort.SessionOptions:

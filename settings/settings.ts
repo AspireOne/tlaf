@@ -54,10 +54,11 @@ export const settings = {
   /** Speech to text. The model choice is explained in docs/speech-model.md. */
   transcription: {
     /** A model name known to onnx-asr, with its Hugging Face repository and pinned revision. */
-    model: "nemo-canary-1b-v2",
-    modelRepository: "istupakov/canary-1b-v2-onnx",
-    modelRevision: "onnx-asr-v0.13",
+    model: "nemo-conformer-tdt",
+    modelRepository: "rhasspy/fluid-speech-pro-onnx-int8",
+    modelRevision: "b44d4b4a84034f9e65b2a34a8333ea1b518c201e",
     quantization: "int8",
+    /** The present model ignores it and recognizes the language itself. */
     language: "cs",
     /** A worker that takes longer for one slice is stuck. Generous, because on a new machine it
      * first downloads the model. */
@@ -68,7 +69,7 @@ export const settings = {
     maxSliceSeconds: 120,
     /** Speech closer together than this belongs to one segment. */
     joinGapMs: 600,
-    /** Longer speech is cut at its quietest moment. The model's own limit is 40 seconds. */
+    /** Longer speech is cut at its quietest moment. Shorter pieces give the model less context. */
     maxSegmentSeconds: 25,
     /** Shorter sounds are clicks and coughs. */
     minSpeechMs: 250,
