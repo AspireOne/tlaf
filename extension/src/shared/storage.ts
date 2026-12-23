@@ -32,8 +32,9 @@ export async function readPlacement(): Promise<Placement> {
   return stored[PLACEMENT] ?? { corner: "bottom-left", isTucked: false };
 }
 
-export const savePlacement = (placement: Placement) =>
-  chrome.storage.local.set({ [PLACEMENT]: placement });
+export async function savePlacement(placement: Placement): Promise<void> {
+  await chrome.storage.local.set({ [PLACEMENT]: placement });
+}
 
 export async function readAwaitedMeetings(): Promise<Map<string, AwaitedMeeting>> {
   const stored = await chrome.storage.local.get<Record<string, AwaitedMeeting>>(null);

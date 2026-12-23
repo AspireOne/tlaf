@@ -59,9 +59,13 @@ const widget = createWidget({
   onReload: () => window.location.reload(),
   onClose() {
     shown = null;
-    widget.show({ view: "hidden" });
+    // Whoever ended a recording in the middle of a call can start again.
+    showCall();
   },
-  onPlace: (placement) => void savePlacement(placement),
+  onPlace: (placement) =>
+    void savePlacement(placement).catch((error: unknown) => {
+      console.error("Tl;Af could not remember where the bar is:", error);
+    }),
 });
 void readPlacement().then((placement) => widget.place(placement));
 

@@ -92,6 +92,7 @@ export function createNotesWatch({ isDelivered, onFinished }: Options) {
 
     /** Goes on after a restart of the browser, which may have dropped the alarm. */
     async resume(): Promise<void> {
+      if ((await readAwaitedMeetings()).size === 0) return;
       if ((await chrome.alarms.get(CHECK_ALARM)) == null) await watch();
     },
   };

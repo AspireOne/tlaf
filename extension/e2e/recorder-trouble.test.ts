@@ -57,6 +57,14 @@ test("a full disk does not stop uploads, and is only a problem while the server 
   expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());
 });
 
+test("after the tab is reloaded, the recording waits for a click to go on", async () => {
+  const { meet, bar } = await recordCall(await openBrowser());
+  await meet.reload();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  await bar.waitFor("Pokračovat v nahrávání");
+  expect(sent(/\/recordings$/u)).toHaveLength(1);
+});
+
 test("the same call is not recorded from two tabs", async () => {
   const context = await openBrowser();
   await recordCall(context);

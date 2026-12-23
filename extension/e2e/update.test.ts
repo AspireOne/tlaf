@@ -104,3 +104,29 @@ test("the browser stopping the background during a recording loses nothing", asy
   await eventually(() => expect(finished()).toHaveLength(1));
   expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());
 });
+
+/** The background of version 1.0, as far as its saved uploads go. */
+const FIRST_BACKGROUND = `
+  const opening = indexedDB.open("tlaf", 1);
+  opening.onupgradeneeded = () => {
+    const uploads = opening.result.createObjectStore("uploads", { autoIncrement: true });
+    uploads.add({ type: "finish", takeId: 3 });
+  };
+  opening.onsuccess = () => { opening.result.close(); globalThis.isSaved = true; };
+`;
+
+test("uploads that waited in the first version of the extension are sent after its update", async () => {
+  const extension = await copyExtension();
+  const current = await readFile(join(extension, "background.js"));
+  await writeFile(join(extension, "background.js"), FIRST_BACKGROUND);
+  const context = await openBareBrowser();
+  await installExtension(context, extension);
+  const worker = await background(context);
+  await eventually(async () =>
+    expect(await worker.evaluate(() => "isSaved" in globalThis)).toBe(true),
+  );
+
+  await writeFile(join(extension, "background.js"), current);
+  await installExtension(context, extension);
+  await eventually(() => expect(sent(/\/takes\/3\/finish$/u)).toHaveLength(1));
+});

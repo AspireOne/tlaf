@@ -12,6 +12,7 @@ type Options = Handlers & { onStop: () => void; onPlace: (placement: Placement) 
 /** The bar in the corner of Meet: says what goes on with the recording, and controls it. */
 export function createWidget({ onPlace, onStop, ...handlers }: Options) {
   const host = document.createElement("tlaf-widget");
+  host.hidden = true;
   // Meet's styles stay out, and ours stay in.
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
@@ -44,10 +45,7 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
       if (!host.hidden) leave(bar, () => (host.hidden = current.view === "hidden"));
       return;
     }
-    if (!host.isConnected) {
-      host.hidden = true;
-      document.documentElement.append(host);
-    }
+    if (!host.isConnected) document.documentElement.append(host);
     const before = host.hidden ? null : bar.getBoundingClientRect();
     const focused = root.activeElement;
 
@@ -65,20 +63,24 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
   function drawContent(state: Exclude<View, { view: "hidden" }>): void {
     const { text, tone, actions, canClose, announcement } = describe(state, handlers);
     const isRecording = state.view === "recording";
+    const question = controls.question();
     bar.dataset["tone"] = tone;
     bar.classList.toggle("recording", isRecording);
     bar.classList.toggle("tucked", isTucked);
     handle.ariaLabel = isTucked ? "Rozbalit lištu Tl;Af" : "Sbalit lištu Tl;Af";
     close.hidden = canClose !== true;
+    // While something is asked, everything else waits for the answer.
+    const shownText = question == null ? text : null;
+    const shownActions = question == null ? actions : [];
     content.replaceChildren(
-      ...(text == null ? [] : [element("span", "text", text)]),
+      ...(shownText == null ? [] : [element("span", "text", shownText)]),
       ...(state.view === "uploading" && state.problem == null ? [progress] : []),
       ...(isRecording ? controls.nodes() : []),
-      ...(actions.length === 0
+      ...(shownActions.length === 0
         ? []
-        : [element("span", "actions", ...actions.map((a) => button(a.label, a.run, a.look)))]),
+        : [element("span", "actions", ...shownActions.map((a) => button(a.label, a.run, a.look)))]),
     );
-    const news = controls.question() ?? announcement ?? text;
+    const news = question ?? announcement ?? text;
     if (announcer.textContent !== news) announcer.textContent = news;
   }
 
