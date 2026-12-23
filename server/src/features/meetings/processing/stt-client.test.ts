@@ -29,6 +29,17 @@ test("waits for a worker that is not running, but not for audio that crashes it"
   await expect(transcribe(url)).rejects.toThrow(ServiceUnavailableError);
 });
 
+test("a proxy without a worker behind it means waiting, the worker's own error does not", async () => {
+  const answer = (status: number) =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status }));
+  onTestFinished(() => void vi.restoreAllMocks());
+
+  answer(503);
+  await expect(transcribe("http://stt.test")).rejects.toThrow(ServiceUnavailableError);
+  answer(500);
+  await expect(transcribe("http://stt.test")).rejects.not.toThrow(ServiceUnavailableError);
+});
+
 test("waits for a machine that does not even refuse the connection", async () => {
   const cause = Object.assign(new Error("Timeout"), { code: "UND_ERR_CONNECT_TIMEOUT" });
   const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("", { cause }));

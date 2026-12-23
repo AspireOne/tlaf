@@ -1,4 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { WifiOffIcon } from "lucide-react";
+import { useEffect } from "react";
 
 import { $api } from "@/shared/api/client";
 
@@ -9,6 +11,12 @@ export function ConnectionBanner() {
   const { isError } = $api.useQuery("get", "/api/health", undefined, {
     refetchInterval: CHECK_MS,
   });
+  const queryClient = useQueryClient();
+  // Runs when the server is back: this effect only cleans up after an outage.
+  useEffect(() => {
+    if (!isError) return undefined;
+    return () => void queryClient.invalidateQueries();
+  }, [isError, queryClient]);
   if (!isError) return null;
   return (
     <p

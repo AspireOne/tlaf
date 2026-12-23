@@ -17,8 +17,7 @@ const directoryIn = (dataDir: string) => join(dataDir, "backups");
 const NAME = /^tlaf-(\d{4}-\d{2}-\d{2})\.sqlite$/u;
 
 /**
- * Copies the database into the data directory once a day and keeps the latest few copies. SQLite makes
- * the copy itself, so it is whole even while the app writes.
+ * Copies the database once a day and keeps the latest few copies.
  *
  * @internal Exported for its test.
  */
@@ -30,18 +29,19 @@ export async function backUpDaily(
   const directory = directoryIn(dataDir);
   await mkdir(directory, { recursive: true });
   const name = `tlaf-${now.toString().slice(0, 10)}.sqlite`;
-  const existing = (await readdir(directory)).filter((file) => NAME.test(file));
-  if (existing.includes(name)) return;
+  if (!existsSync(join(directory, name))) await copyDatabase(db, join(directory, name));
 
-  const path = join(directory, name);
+  const copies = (await readdir(directory)).filter((file) => NAME.test(file)).toSorted();
+  for (const file of copies.slice(0, -settings.backup.keep)) await rm(join(directory, file));
+}
+
+/** SQLite makes the copy itself, so it is whole even while the app writes. */
+async function copyDatabase(db: Kysely<Database>, path: string): Promise<void> {
   // Left behind when the server stopped in the middle. SQLite refuses to overwrite it.
   await rm(`${path}.part`, { force: true });
   await sql`vacuum into ${`${path}.part`}`.execute(db);
   await rename(`${path}.part`, path);
   log.info({ path }, "Database backed up");
-
-  const outdated = [...existing, name].toSorted().slice(0, -settings.backup.keep);
-  for (const file of outdated) await rm(join(directory, file));
 }
 
 /** The date of the newest copy, or null before the first one. */

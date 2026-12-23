@@ -203,6 +203,14 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
       log.warn({ email }, "Wrong email or password");
       throw new AppError("wrong_credentials", "Wrong email or password");
     }
+    // Checking takes a moment, in which the password may have been reset.
+    const current = await db
+      .selectFrom("user")
+      .select("id")
+      .where("id", "=", user.id)
+      .where("passwordHash", "=", user.passwordHash)
+      .executeTakeFirst();
+    if (current == null) throw new AppError("wrong_credentials", "The password just changed");
     failedSignIns.clear(email);
     return user.id;
   }

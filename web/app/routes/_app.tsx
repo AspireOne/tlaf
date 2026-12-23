@@ -22,7 +22,8 @@ function AppLayout() {
   }
   if (user == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
   return (
-    <div className="flex min-h-dvh flex-col">
+    // Starts over when somebody else signs in, in another tab for example.
+    <div key={user.id} className="flex min-h-dvh flex-col">
       <ConnectionBanner />
       <AppHeader
         user={user}

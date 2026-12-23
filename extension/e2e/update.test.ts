@@ -21,7 +21,7 @@ import {
   useExtension,
 } from "./harness.ts";
 
-import type { Page } from "playwright";
+import type { BrowserContext, Page } from "playwright";
 
 useExtension();
 
@@ -86,20 +86,45 @@ test("only the app's own pages learn that the extension is there", async () => {
   );
 });
 
-test("the browser stopping the background during a recording loses nothing", async () => {
-  const context = await openBrowser();
-  const { meet } = await recordCall(context);
-  await eventually(() => expect(uploads().length).toBeGreaterThanOrEqual(1));
+/** What browsers do to a background that has nothing to do, or takes too much memory. */
+async function stopBackground(context: BrowserContext, page: Page) {
   const worker = await background(context);
   // Its memory is what tells the restarted one from the first.
   await worker.evaluate(() => Object.assign(globalThis, { isFirst: true }));
-  const session = await context.newCDPSession(meet);
+  const session = await context.newCDPSession(page);
   await session.send("ServiceWorker.enable");
   await session.send("ServiceWorker.stopAllWorkers");
   await eventually(async () =>
     expect(await worker.evaluate(() => "isFirst" in globalThis)).toBe(false),
   );
+}
+
+test("the browser stopping the background during a recording loses nothing", async () => {
+  const context = await openBrowser();
+  const { meet } = await recordCall(context);
+  await eventually(() => expect(uploads().length).toBeGreaterThanOrEqual(1));
+  await stopBackground(context, meet);
   await meet.waitForTimeout(6000);
+  await meet.close();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());
+});
+
+test("nothing is lost when the background stops while the disk is full and the server down", async () => {
+  const context = await openBrowser();
+  const { meet, bar } = await recordCall(context);
+  await (
+    await background(context)
+  ).evaluate(() => {
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException("No space", "QuotaExceededError");
+    };
+  });
+  server.intercept = () => ({ status: 502 });
+  await bar.waitFor("disk je plný");
+  await stopBackground(context, meet);
+  server.intercept = () => null;
+  await eventually(() => expect(uploads().length).toBeGreaterThanOrEqual(1));
   await meet.close();
   await eventually(() => expect(finished()).toHaveLength(1));
   expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());

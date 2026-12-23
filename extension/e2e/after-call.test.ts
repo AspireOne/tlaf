@@ -6,6 +6,7 @@ import {
   finished,
   openBrowser,
   recordCall,
+  refusal,
   ring,
   sent,
   server,
@@ -80,7 +81,7 @@ test("a recording left behind by a crash is ended when the browser starts again"
   const worker = await background(context);
   await worker.evaluate(async () => {
     const left = { meetCode: "abc-defg-hij", takeId: 7, endedAt: null, stage: "transcribing" };
-    await chrome.storage.local.set({ "meeting:m1": { ...left, checksLeft: 1 } });
+    await chrome.storage.local.set({ "meeting:m1": left });
     const { onStartup } = chrome.runtime as unknown as { onStartup: { dispatch: () => void } };
     onStartup.dispatch();
   });
@@ -88,10 +89,32 @@ test("a recording left behind by a crash is ended when the browser starts again"
     expect(finished().map(({ url }) => url.pathname)).toEqual(["/api/takes/7/finish"]),
   );
 
-  // The last question the server is asked: then the meeting is not waited for any more.
+  // Its notes are waited for like any others.
+  Object.assign(server.meeting, { status: "ready", hasNotes: true });
   await ring(context, "check-notes");
-  await eventually(() => expect(questions()).toHaveLength(1));
+  await eventually(async () => expect(await readNotifications(context)).toEqual(["/meetings/m1"]));
   await eventually(async () =>
     expect(await worker.evaluate(() => chrome.storage.local.get(null))).toEqual({}),
   );
+});
+
+test("while another account is signed in, the notes are still waited for", async () => {
+  const context = await openBrowser();
+  const { meet } = await recordCall(context);
+  await meet.close();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  let refused = 0;
+  server.intercept = (path) => {
+    if (!path.includes("/meetings/")) return null;
+    refused++;
+    return refusal(404, "not_found");
+  };
+  await ring(context, "check-notes");
+  await eventually(() => expect(refused).toBeGreaterThan(0));
+
+  server.intercept = () => null;
+  Object.assign(server.meeting, { status: "ready", hasNotes: true });
+  await ring(context, "check-notes");
+
+  await eventually(async () => expect(await readNotifications(context)).toEqual(["/meetings/m1"]));
 });

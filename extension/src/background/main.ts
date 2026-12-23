@@ -20,6 +20,10 @@ const TOLD_SIGNED_OUT = "told-signed-out";
 /** A Meet tab that records, or whose recording is still being sent. */
 type Recorder = { takeId: number; meetCode: string; isRecording: boolean };
 
+/** Calls whose recording is just starting, and in which tab. */
+const starting = new Map<string, number>();
+const FOLLOW_MS = 2000;
+
 const recorders = new Map<chrome.runtime.Port, Recorder>();
 
 const queue = createUploadQueue({
@@ -99,15 +103,17 @@ async function accept(port: chrome.runtime.Port, upload: Upload): Promise<void> 
   const recorder = recorders.get(port);
   if (upload.type === "finish") {
     if (recorder != null) recorder.isRecording = false;
-    await endTake(upload.takeId);
+    await endTake(upload.takeId, upload);
   } else {
     await queue.add(upload);
   }
+  // Until then the tab keeps its copy, because this script can be stopped at any moment.
+  await queue.whenSafe(upload);
   if (recorders.has(port)) port.postMessage({ type: "accepted" } satisfies BackgroundMessage);
 }
 
-async function endTake(takeId: number): Promise<void> {
-  await queue.add({ type: "finish", takeId });
+async function endTake(takeId: number, finish: Upload = { type: "finish", takeId }): Promise<void> {
+  await queue.add(finish);
   await notes.end(takeId).catch(reportNoNotes);
 }
 
@@ -136,7 +142,11 @@ async function startRecording(
     ([port, recorder]) =>
       recorder.isRecording && recorder.meetCode === meetCode && port.sender?.tab?.id !== tabId,
   );
-  if (isRecordedElsewhere) return { ok: false, reason: "already-recording-here" };
+  const startingTab = starting.get(meetCode);
+  if (isRecordedElsewhere || (startingTab != null && startingTab !== tabId)) {
+    return { ok: false, reason: "already-recording-here" };
+  }
+  if (tabId != null) starting.set(meetCode, tabId);
   try {
     const { data } = await api.POST("/api/recordings", { body: { meetCode, title } });
     if (data == null) return { ok: false, reason: "failed" };
@@ -148,6 +158,9 @@ async function startRecording(
     if (error.code === "signed_out") return { ok: false, reason: "signed-out" };
     if (error.code === "already_recording") return { ok: false, reason: "already-recording" };
     return { ok: false, reason: "failed" };
+  } finally {
+    // By then the tab has said that it records, or it is gone.
+    setTimeout(() => starting.delete(meetCode), FOLLOW_MS);
   }
 }
 

@@ -13,8 +13,6 @@ export type AwaitedMeeting = {
   /** When recording ended, in milliseconds since 1970; null while it goes on. */
   endedAt: number | null;
   stage: NotesStage;
-  /** How many more times the server is asked. */
-  checksLeft: number;
 };
 
 export const CORNERS = ["bottom-left", "bottom-right", "top-left", "top-right"] as const;

@@ -1,4 +1,5 @@
 import { settings } from "@tlaf/settings";
+import { sql } from "kysely";
 import { expect, test, vi } from "vitest";
 
 import { readServerSettings } from "#/shared/db/server-settings.ts";
@@ -440,6 +441,43 @@ test("a call in which nobody speaks ends up ready, without a summary", async () 
   expect(await anna.ok("GET", `/meetings/${meetingId}`)).toMatchObject({
     ...{ transcript: [], summary: null, hasAudio: false },
   });
+});
+
+test("a new transcript without speech takes the old tasks with it", async () => {
+  const { app, anna, path, take } = await arrangeReadyMeeting();
+  await anna.ok("POST", `${path}/reprocess`, { from: "transcript" });
+
+  await processUntil(app, take.meetingId, "ready", {
+    stt: { transcribe: () => Promise.resolve({ segments: [], consumedMs: CHUNK_MS }) },
+    llm,
+  });
+
+  expect(await anna.ok("GET", "/action-items?done=false")).toMatchObject({ items: [] });
+});
+
+test("old audio is deleted even while the notes wait for DeepSeek", async () => {
+  const { app, read } = await arrangeReadyMeeting();
+  await app.db.updateTable("meeting").set({ status: "summarizing" }).execute();
+
+  app.advance({ hours: 31 * 24 });
+  await sweep(app.db, app.audioFiles, app.now());
+
+  expect(await read()).toMatchObject({ hasAudio: false, audioDeleted: true });
+});
+
+test("audio waiting in a browser cannot end up in a meeting made after a restored backup", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const lost = await startRecording(anna);
+  // The backup is from before the recording.
+  await app.db.deleteFrom("meeting").execute();
+  await sql`delete from sqlite_sequence where name = 'take'`.execute(app.db);
+  app.advance({ minutes: 10 });
+
+  const next = await startRecording(anna);
+
+  expect(next.takeId).not.toBe(lost.takeId);
+  expect((await anna.send("PUT", uploadPath(lost, 0), tone())).status).toBe(404);
 });
 
 test("a recording whose browser disappeared is processed, and late audio is still added", async () => {

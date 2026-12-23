@@ -55,7 +55,8 @@ export async function sweep(
     .updateTable("meeting")
     .set({ audioDeletedAt: formatInstant(now), hasPlayback: 0 })
     .where("audioDeletedAt", "is", null)
-    .where("status", "in", ["ready", "failed"])
+    // The notes need no audio, and may wait for DeepSeek for a long time.
+    .where("status", "in", ["summarizing", "ready", "failed"])
     .where("startedAt", "<", formatInstant(now.subtract({ hours: audioDays * 24 })))
     .execute();
 

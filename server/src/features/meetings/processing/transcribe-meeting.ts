@@ -168,7 +168,8 @@ async function finishTranscript(
       .set(isEmpty ? { status: "ready", overview: null, topics: null } : { status: "summarizing" })
       .where("id", "=", meetingId)
       .execute();
-    if (!isEmpty) await enqueueJob(trx, meetingId, "summarize", now);
+    if (isEmpty) await trx.deleteFrom("actionItem").where("meetingId", "=", meetingId).execute();
+    else await enqueueJob(trx, meetingId, "summarize", now);
     return true;
   });
   if (!isFinished) return;

@@ -74,6 +74,22 @@ test("the same call is not recorded from two tabs", async () => {
   expect(sent(/\/recordings$/u)).toHaveLength(1);
 });
 
+test("the same call is not started from two tabs at once", async () => {
+  const context = await openBrowser();
+  const [first, second] = [await openCall(context), await openCall(context)];
+  let release = () => {};
+  server.hold = new Promise((resolve) => (release = resolve));
+  await first.meet.bringToFront();
+  await first.bar.press("Nahrávat");
+  await first.bar.waitFor("Spouštím");
+  await second.meet.bringToFront();
+  await second.bar.press("Nahrávat");
+  await second.bar.waitFor("v jiné kartě");
+  release();
+  await first.bar.waitFor("Ukončit nahrávání");
+  expect(sent(/\/recordings$/u)).toHaveLength(1);
+});
+
 test("people who light up without a sound are pointed out", async () => {
   const { meet, bar } = await recordCall(await openBrowser());
   await meet.evaluate("silenceOthers()");

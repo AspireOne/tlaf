@@ -56,7 +56,8 @@ export function OverviewPage({ notice, firstSteps }: { notice: ReactNode; firstS
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <RecentMeetings meetings={finished} />
         <aside className="grid gap-6 sm:max-lg:grid-cols-2">
-          <OpenTasks />
+          {/* Starts over, and so reads the tasks again, when a meeting is done. */}
+          <OpenTasks key={ongoing.length} />
           <MeetingTime meetings={meetings} />
         </aside>
       </div>

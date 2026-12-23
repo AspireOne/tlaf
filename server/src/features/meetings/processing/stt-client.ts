@@ -59,7 +59,10 @@ export function createSttClient(baseUrl: string): SttClient {
       });
       if (!response.ok) {
         const reply = (await response.text()).slice(0, 500);
-        throw new Error(`The speech worker answered ${response.status}: ${reply}`);
+        const message = `The speech worker answered ${response.status}: ${reply}`;
+        // These come from a proxy in front of a worker that is not running.
+        const isUnavailable = [502, 503, 504].includes(response.status);
+        throw isUnavailable ? new ServiceUnavailableError(message) : new Error(message);
       }
       return ResultSchema.parse(await response.json());
     },

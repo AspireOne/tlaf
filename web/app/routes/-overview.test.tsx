@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { settings } from "@tlaf/settings";
-import { HttpResponse } from "msw";
+import { delay, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
-import { apiDefaults, LISTED, TASK } from "@/test/fixtures";
+import { apiDefaults, LISTED, TASK, USER } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
 const EXTENSION = "data-tlaf-extension";
@@ -107,10 +107,41 @@ test("the overview asks to update an old extension and is silent about the curre
   );
 });
 
-test("a server that stops answering is announced while the page stays", async () => {
-  apiMockServer.use(http.get("/api/health", () => HttpResponse.error()));
+test("an outage is announced while the page stays, and its end refreshes the page", async () => {
+  let isDown = true;
+  apiMockServer.use(
+    http.get("/api/health", ({ response }) =>
+      isDown ? response.untyped(HttpResponse.error()) : response(200).json({ status: "ok" }),
+    ),
+  );
   renderApp("/");
-
   expect(await screen.findByText(/Server neodpovídá/u)).toBeVisible();
   expect(await screen.findByRole("link", { name: /Porada týmu.*Domluvili/u })).toBeVisible();
+
+  isDown = false;
+  const changed = { ...LISTED, title: "Přejmenovaná porada" };
+  apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([changed])));
+  // Asks about the server at once instead of in a while.
+  fireEvent(window, new Event("visibilitychange"));
+
+  expect(await screen.findByRole("link", { name: /Přejmenovaná porada/u })).toBeVisible();
+  expect(screen.queryByText(/Server neodpovídá/u)).not.toBeInTheDocument();
+});
+
+test("after a change of account in another tab, nothing of the first one is shown", async () => {
+  renderApp("/");
+  expect(await screen.findByRole("link", { name: /Porada týmu/u })).toBeVisible();
+
+  apiMockServer.use(
+    http.get("/api/me", ({ response }) => response(200).json({ ...USER, id: 2, name: "Boris" })),
+    // Slower than the answer about who is signed in.
+    http.get("/api/meetings", async ({ response }) => {
+      await delay("infinite");
+      return response(200).json([]);
+    }),
+  );
+  fireEvent(window, new Event("visibilitychange"));
+
+  expect(await screen.findByRole("button", { name: "Účet: Boris" })).toBeVisible();
+  expect(screen.queryByText("Porada týmu")).not.toBeInTheDocument();
 });

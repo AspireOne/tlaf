@@ -48,7 +48,7 @@ export async function startRecording(
           .where("id", "=", current.id)
           .execute();
         const elapsedMs = now.since(Temporal.Instant.from(current.startedAt)).total("milliseconds");
-        return { meetingId: current.id, takeId: await insertTake(trx, current.id, elapsedMs) };
+        return { meetingId: current.id, takeId: await insertTake(trx, now, current.id, elapsedMs) };
       }
       const meetingId = randomBytes(9).toString("base64url");
       await trx
@@ -64,7 +64,7 @@ export async function startRecording(
           shareToken: createToken(),
         })
         .execute();
-      return { meetingId, takeId: await insertTake(trx, meetingId, 0) };
+      return { meetingId, takeId: await insertTake(trx, now, meetingId, 0) };
     });
   } catch (error) {
     // One recording per call at a time; the database watches over it.
@@ -75,16 +75,22 @@ export async function startRecording(
   }
 }
 
+/**
+ * Takes are numbered by the time they start. A simple count would start over after a database is
+ * restored from a backup, and audio still waiting in a browser would end up in another meeting.
+ */
 async function insertTake(
   trx: Transaction<Database>,
+  now: Temporal.Instant,
   meetingId: string,
   offsetMs: number,
 ): Promise<number> {
-  const { id } = await trx
+  const last = await trx.selectFrom("take").select("id").orderBy("id", "desc").executeTakeFirst();
+  const id = Math.max(now.epochMilliseconds, (last?.id ?? 0) + 1);
+  await trx
     .insertInto("take")
-    .values({ meetingId, offsetMs: Math.round(offsetMs) })
-    .returning("id")
-    .executeTakeFirstOrThrow();
+    .values({ id, meetingId, offsetMs: Math.round(offsetMs) })
+    .execute();
   return id;
 }
 

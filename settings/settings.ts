@@ -48,7 +48,7 @@ export const settings = {
      * person who recorded. Browsers allow no less than half a minute. */
     checkNotesEveryMinutes: 1,
     /** Then it gives up. The meeting stays in the app either way. */
-    maxNotesChecks: 180,
+    awaitNotesHours: 24,
   },
 
   /** Speech to text. The model choice is explained in docs/speech-model.md. */

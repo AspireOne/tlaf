@@ -92,12 +92,13 @@ export function createUploadQueue({ onChange, onDelivered, onDeleted }: QueueEve
   });
 
   return {
-    /** Resolves once the upload is safe. */
+    /** Resolves once saving was tried, see `whenSafe`. */
     async add(upload: Upload): Promise<void> {
       await store.add(upload);
       void sendAll();
       onChange();
     },
+    whenSafe: store.whenSafe,
     /** Goes on with what an earlier run left behind. */
     resume: () => void sendAll(),
     /** How many uploads wait, of one take or of all. */

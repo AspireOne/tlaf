@@ -13,12 +13,12 @@ const log = logger.child({ module: "migrate" });
 const MIGRATIONS_FOLDER = path.join(import.meta.dirname, "migrations");
 
 /**
- * Applies all pending migrations. Throws, and applies nothing further, when one fails.
+ * Applies all pending migrations in one transaction. Throws, and changes nothing, when one fails
+ * or the process stops in the middle.
  *
  * Foreign keys are off while migrations run. SQLite changes a constraint only by rebuilding
  * the table (create a new one, copy, drop the old, rename), and with foreign keys on, dropping
- * the old table would cascade into the rows that reference it. Kysely runs SQLite migrations
- * outside a transaction, so a migration that rebuilds a table opens its own.
+ * the old table would cascade into the rows that reference it.
  */
 export async function migrateToLatest(db: Kysely<Database>): Promise<void> {
   const migrator = new Migrator({

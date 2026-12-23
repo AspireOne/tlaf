@@ -19,6 +19,8 @@ type Stored = {
  */
 export function createUploadStore() {
   const unsaved: Upload[] = [];
+  /** Who waits for an upload to leave the memory. */
+  const waiters = new Map<Upload, () => void>();
   let isSaving = false;
   let lastSave = Promise.resolve();
 
@@ -42,14 +44,23 @@ export function createUploadStore() {
   function forget(upload: Upload): void {
     const index = unsaved.indexOf(upload);
     if (index >= 0) unsaved.splice(index, 1);
+    waiters.get(upload)?.();
+    waiters.delete(upload);
   }
 
   return {
-    /** Resolves once the upload is saved, or as safe as a full disk allows. */
+    /** Resolves once saving was tried. On a full disk the upload stays in memory. */
     async add(upload: Upload): Promise<void> {
       unsaved.push(upload);
       await save();
     },
+
+    /** Resolves once the upload does not depend on this script's memory: it is saved, or sent. */
+    whenSafe: (upload: Upload) =>
+      new Promise<void>((resolve) => {
+        if (unsaved.includes(upload)) waiters.set(upload, resolve);
+        else resolve();
+      }),
 
     /** Tries again to save what is only in memory. */
     save,

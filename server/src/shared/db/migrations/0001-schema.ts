@@ -107,7 +107,5 @@ const TABLES = [
 ];
 
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    for (const table of TABLES) await table.execute(trx);
-  });
+  for (const statement of TABLES) await statement.execute(db);
 }
