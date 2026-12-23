@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 import { ServiceUnavailableError } from "./service-unavailable.ts";
 import { createSttClient } from "./stt-client.ts";
@@ -27,4 +27,12 @@ test("waits for a worker that is not running, but not for audio that crashes it"
 
   await new Promise((resolve) => server.close(resolve));
   await expect(transcribe(url)).rejects.toThrow(ServiceUnavailableError);
+});
+
+test("waits for a machine that does not even refuse the connection", async () => {
+  const cause = Object.assign(new Error("Timeout"), { code: "UND_ERR_CONNECT_TIMEOUT" });
+  const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("", { cause }));
+  onTestFinished(() => fetch.mockRestore());
+
+  await expect(transcribe("http://stt.test")).rejects.toThrow(ServiceUnavailableError);
 });

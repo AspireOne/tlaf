@@ -66,6 +66,11 @@ export function createSttClient(baseUrl: string): SttClient {
   };
 }
 
+const NOT_CONNECTED = new Set([
+  ...["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN"],
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
 /**
  * Whether no connection was made. One that broke later is a failed attempt: audio that crashes the
  * worker must not be tried forever.
@@ -74,8 +79,7 @@ function isUnreachable(error: unknown): boolean {
   if (!(error instanceof Error) || !(error.cause instanceof Error) || !("code" in error.cause)) {
     return false;
   }
-  const { code } = error.cause;
-  return code === "ECONNREFUSED" || code === "ENOTFOUND" || code === "EAI_AGAIN";
+  return NOT_CONNECTED.has(String(error.cause.code));
 }
 
 const WARM_UP_RETRY_MS = 5000;

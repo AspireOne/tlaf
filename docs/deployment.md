@@ -17,11 +17,21 @@ Everybody installs the extension from the app itself. **After changing `PUBLIC_U
 
 The worker needs 3 GB of memory and uses up to four threads while it transcribes; `STT_THREADS` changes that. Three calls at once are fine when the processor transcribes faster than all of them talk. Otherwise nothing is lost, the notes only come later.
 
-Audio takes about 115 MB per hour of speech while a meeting is kept in full, and is deleted after `retention.audioDays`. Transcripts and notes stay.
+Audio takes about 115 MB per hour of speech while a meeting is kept in full, and is deleted after the number of days set in the app (30 at first). Transcripts and notes stay.
 
 ## Data
 
-Back up the `data` volume. A copy taken while the app runs needs SQLite's own backup (`sqlite3 tlaf.sqlite ".backup copy.sqlite"`).
+The app copies its database into `backups/` in the `data` volume once a day and keeps seven copies. They survive a mistake, but not the loss of the machine: **copy the folder elsewhere** too. The audio is not in them. Copying the live `tlaf.sqlite` itself can give a broken file.
+
+To go back to a copy:
+
+```sh
+docker compose stop app
+docker compose run --rm --no-deps app sh -c 'rm -f /data/tlaf.sqlite-wal /data/tlaf.sqlite-shm && cp /data/backups/tlaf-2026-12-24.sqlite /data/tlaf.sqlite'
+docker compose start app
+```
+
+An update migrates the database by itself. Going back to an older version of the app needs a copy from before the update.
 
 Nobody can sign in anymore?
 
@@ -32,4 +42,4 @@ docker compose exec app node scripts/accounts.ts reset-password somebody@example
 
 ## Logs
 
-JSON lines on stdout. `warn` holds refused requests and recordings whose browser disappeared, `error` failed jobs with their reason. A meeting that failed can be started again from its menu.
+JSON lines on stdout. `warn` holds refused requests and recordings whose browser disappeared, `error` failed jobs with their reason. A meeting that failed can be started again from its menu. While DeepSeek or the speech worker does not answer, meetings wait and go on by themselves; administrators see in the settings which one it is.

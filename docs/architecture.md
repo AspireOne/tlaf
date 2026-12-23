@@ -25,19 +25,28 @@ Meet tab                     server                                 browser
 
 Jobs live in SQLite and survive a restart. A meeting has at most one waiting job of each kind.
 
+**An outage is not a failure.** While DeepSeek or the speech worker cannot be reached, is overloaded or out of credit, a job waits for as long as it takes. Only an attempt that the service took on and that went wrong counts towards `maxAttempts`, because the same audio or transcript would probably break it again.
+
 **Transcription runs during the call.** Each job takes one slice of every channel and then queues itself again, so meetings recorded at the same time take turns. A slice ends at a pause; speech still going on at its end waits for the next one, so no sentence is cut in half.
 
 **Speakers are named at the end**, when all the evidence is in, by matching when each channel had speech with when Meet showed each participant as speaking. `attribute-speakers.ts` explains the matching.
 
 **The model that writes the notes refers to transcript lines by number**, and the server turns the numbers into timestamps. A number that does not exist fails the job, which asks again. The model never writes a time itself.
 
-**The transcript is what the speech model heard.** Letting a language model correct it fixed many words but also replaced some with a confident wrong guess, which nobody would notice. The notes are written with the instruction to see through such errors, and take the owner's glossary into account.
+**The transcript is what the speech model heard.** Letting a language model correct it fixed many words but also replaced some with a confident wrong guess, which nobody would notice. The notes are written with the instruction to see through such errors, and follow the owner's glossary and own instructions.
 
 ## Access
 
 A meeting belongs to whoever recorded it. Others only reach it through its share link, whose token is random and stays the same when access is switched off and on. Accounts are created by invitation, so there is no public registration to protect.
 
 The extension uses the session cookie of the web app. It can, because its manifest names the server's address, and that is why each build belongs to one server.
+
+## Where a setting lives
+
+- **Environment variables:** secrets, and what differs per machine.
+- **`settings/settings.ts`:** technical tuning. A wrong value there ruins transcripts or loses audio quietly, so a change belongs in a commit.
+- **The app:** what people decide about their own notes, and what an administrator decides for everybody. Only what is safe to change while the app runs.
+- **The browser:** the theme and the playback speed.
 
 ## Deleting audio
 
