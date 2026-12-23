@@ -4,6 +4,7 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 
 import { createLlmClient } from "./llm-client.ts";
+import { ServiceUnavailableError } from "./service-unavailable.ts";
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -27,6 +28,20 @@ test("returns the JSON the model wrote", async () => {
   answerWith("stop", '{"title":"Porada"}');
 
   expect(await ask()).toEqual({ title: "Porada" });
+});
+
+test.each([401, 402, 429, 503])("status %d means that the job should wait", async (status) => {
+  server.use(
+    http.post(`${settings.summary.baseUrl}/chat/completions`, () =>
+      HttpResponse.text("No", { status }),
+    ),
+  );
+  await expect(ask()).rejects.toThrow(ServiceUnavailableError);
+});
+
+test("no network means that the job should wait", async () => {
+  server.use(http.post(`${settings.summary.baseUrl}/chat/completions`, () => HttpResponse.error()));
+  await expect(ask()).rejects.toThrow(ServiceUnavailableError);
 });
 
 test("a reply cut short is an error, even when it happens to be valid JSON", async () => {

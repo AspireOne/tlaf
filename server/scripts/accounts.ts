@@ -2,7 +2,6 @@
 //
 //   pnpm --filter server accounts invite                  a link that creates an administrator
 //   pnpm --filter server accounts reset-password EMAIL    sets a new random password
-import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
 import {
@@ -23,8 +22,7 @@ if (command === "invite") {
   const { token } = await createInvitation(db, Temporal.Now.instant(), { makesAdmin: true });
   process.stdout.write(`${invitationUrl(config.publicUrl, token)}\n`);
 } else if (command === "reset-password" && email != null) {
-  const password = randomBytes(12).toString("base64url");
-  await resetPassword(db, email, password);
+  const password = await resetPassword(db, { email });
   process.stdout.write(`New password for ${email}: ${password}\n`);
 } else {
   process.stderr.write("Usage: accounts invite | accounts reset-password EMAIL\n");

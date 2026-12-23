@@ -39,8 +39,8 @@ export async function startJobRunner({ db, handlers, concurrency, now }: Options
     } catch (error) {
       // The next start requeues it.
       if (signal.aborted) return;
-      const { gaveUp } = await failJob(db, job, now());
-      log.error({ err: error, kind, meetingId, attempt: job.attempts + 1, gaveUp }, "Job failed");
+      const { gaveUp } = await failJob(db, job, error, now());
+      log.error({ err: error, kind, meetingId, attempts: job.attempts, gaveUp }, "Job failed");
     }
   }
 

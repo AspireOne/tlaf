@@ -35,6 +35,7 @@ export interface MigratedDatabase {
     state: string;
     attempts: Generated<number>;
     runAfter: string;
+    unavailable: Generated<number>;
   };
   meeting: {
     id: string;

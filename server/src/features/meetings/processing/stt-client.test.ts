@@ -1,0 +1,30 @@
+import { createServer } from "node:http";
+
+import { expect, onTestFinished, test } from "vitest";
+
+import { ServiceUnavailableError } from "./service-unavailable.ts";
+import { createSttClient } from "./stt-client.ts";
+
+import type { AddressInfo } from "node:net";
+
+const transcribe = (url: string) =>
+  createSttClient(url).transcribe(new Int16Array(16), {
+    isFinal: true,
+    signal: new AbortController().signal,
+  });
+
+/** A worker that accepts the audio and then crashes. Returns its address. */
+async function startCrashingWorker() {
+  const server = createServer((request) => request.socket.destroy());
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  onTestFinished(() => void server.close());
+  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+test("waits for a worker that is not running, but not for audio that crashes it", async () => {
+  const { server, url } = await startCrashingWorker();
+  await expect(transcribe(url)).rejects.not.toThrow(ServiceUnavailableError);
+
+  await new Promise((resolve) => server.close(resolve));
+  await expect(transcribe(url)).rejects.toThrow(ServiceUnavailableError);
+});

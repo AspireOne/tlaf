@@ -126,11 +126,20 @@
             ],
             "format": "date-time"
           },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "speakers": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "openActionItems": {
+            "type": "integer"
           }
         },
         "required": [
@@ -142,7 +151,9 @@
           "hasAudio",
           "audioDeleted",
           "audioExpiresAt",
-          "speakers"
+          "overview",
+          "speakers",
+          "openActionItems"
         ]
       },
       "OwnMeeting": {
@@ -357,6 +368,9 @@
           },
           "audioPending": {
             "type": "boolean"
+          },
+          "waitsForService": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -371,7 +385,8 @@
           "summary",
           "transcript",
           "transcribedMs",
-          "audioPending"
+          "audioPending",
+          "waitsForService"
         ]
       },
       "Quote": {
@@ -410,6 +425,36 @@
           "startMs",
           "speaker",
           "text"
+        ]
+      },
+      "MeetingActionItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ActionItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "meetingId": {
+                "type": "string"
+              },
+              "meetingTitle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "meetingStartedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "meetingId",
+              "meetingTitle",
+              "meetingStartedAt"
+            ]
+          }
         ]
       }
     },
@@ -522,6 +567,92 @@
         }
       }
     },
+    "/api/me/name": {
+      "put": {
+        "operationId": "renameMe",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/password": {
+      "put": {
+        "operationId": "changePassword",
+        "summary": "Changes the password and signs out every other browser.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/glossary": {
       "get": {
         "operationId": "getGlossary",
@@ -591,6 +722,85 @@
                   "items": {
                     "$ref": "#/components/schemas/User"
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{userId}": {
+      "delete": {
+        "operationId": "deleteUser",
+        "summary": "Deletes somebody else's account with all its meetings. Administrators only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{userId}/password": {
+      "post": {
+        "operationId": "resetPassword",
+        "summary": "Replaces somebody else's password with a random one. Administrators only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "password": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "password"
+                  ]
                 }
               }
             }
@@ -1365,6 +1575,99 @@
         "responses": {
           "204": {
             "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteActionItem",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "meetingId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "actionItemId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/action-items": {
+      "get": {
+        "operationId": "listActionItems",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": true,
+            "name": "done",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tasks from all your meetings, newest meetings first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MeetingActionItem"
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
           },
           "default": {
             "description": "The request failed. `code` says why.",

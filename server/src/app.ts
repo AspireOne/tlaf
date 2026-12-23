@@ -24,6 +24,17 @@ const API_PREFIX = "/api";
 const WEB_ASSETS_PATH = "/assets/*";
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
+/** Everything comes from this server. Only styles may be inline: the UI components need that. */
+const CONTENT_SECURITY_POLICY = {
+  defaultSrc: ["'self'"],
+  styleSrc: ["'self'", "'unsafe-inline'"],
+  imgSrc: ["'self'", "data:"],
+  fontSrc: ["'self'", "data:"],
+  objectSrc: ["'none'"],
+  baseUri: ["'none'"],
+  frameAncestors: ["'none'"],
+};
+
 export const OPENAPI_CONFIG = { openapi: "3.1.0", info: { title: "Tl;Af API", version: "1" } };
 
 export type AppDependencies = {
@@ -40,7 +51,7 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
   const sessions = createSessions(deps.db, deps.publicUrl, deps.now);
   const app = new OpenAPIHono();
   // Before the routes: middleware registered later does not run for them.
-  app.use(secureHeaders());
+  app.use(secureHeaders({ contentSecurityPolicy: CONTENT_SECURITY_POLICY }));
   app.use(`${API_PREFIX}/*`, logRequest);
   app
     .route(API_PREFIX, createHealthRoutes(deps.db))

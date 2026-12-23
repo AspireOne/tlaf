@@ -154,5 +154,7 @@ interface JobTable {
   kind: JobKind;
   state: "queued" | "running";
   attempts: Generated<number>;
+  /** The last attempt did not reach the service it needs. It is tried again until it does. */
+  unavailable: Generated<number>;
   runAfter: string;
 }

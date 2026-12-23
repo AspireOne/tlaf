@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import { logger } from "#/shared/logger.ts";
 
+import { ServiceUnavailableError } from "./service-unavailable.ts";
+
 const log = logger.child({ module: "stt" });
 
 const { transcription } = settings;
@@ -45,11 +47,15 @@ export function createSttClient(baseUrl: string): SttClient {
         minSpeechMs: String(transcription.minSpeechMs),
         vadThreshold: String(transcription.vadThreshold),
       }).toString();
-      const response = await fetch(url, {
+      const request = fetch(url, {
         method: "POST",
         headers: { "content-type": "application/octet-stream" },
         body: new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength).slice(),
         signal: AbortSignal.any([signal, AbortSignal.timeout(transcription.timeoutSeconds * 1000)]),
+      });
+      const response = await request.catch((error: unknown) => {
+        if (!isUnreachable(error)) throw error;
+        throw new ServiceUnavailableError("The speech worker is not running", { cause: error });
       });
       if (!response.ok) {
         const reply = (await response.text()).slice(0, 500);
@@ -58,6 +64,18 @@ export function createSttClient(baseUrl: string): SttClient {
       return ResultSchema.parse(await response.json());
     },
   };
+}
+
+/**
+ * Whether no connection was made. One that broke later is a failed attempt: audio that crashes the
+ * worker must not be tried forever.
+ */
+function isUnreachable(error: unknown): boolean {
+  if (!(error instanceof Error) || !(error.cause instanceof Error) || !("code" in error.cause)) {
+    return false;
+  }
+  const { code } = error.cause;
+  return code === "ECONNREFUSED" || code === "ENOTFOUND" || code === "EAI_AGAIN";
 }
 
 const WARM_UP_RETRY_MS = 5000;

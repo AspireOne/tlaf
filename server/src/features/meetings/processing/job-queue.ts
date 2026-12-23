@@ -2,6 +2,8 @@ import { settings } from "@tlaf/settings";
 
 import { formatInstant } from "#/shared/time.ts";
 
+import { ServiceUnavailableError } from "./service-unavailable.ts";
+
 import type { Database, JobKind } from "#/shared/db/schema.ts";
 import type { Kysely, Transaction } from "kysely";
 
@@ -68,15 +70,19 @@ export async function completeJob(db: Kysely<Database>, job: Job): Promise<void>
 
 /**
  * Schedules another attempt, or gives up and marks the meeting as failed. Returns whether it gave
- * up. Does nothing when the job is gone: its meeting was deleted.
+ * up. An unavailable service never makes it give up. Does nothing when the job is gone: its
+ * meeting was deleted.
  */
 export async function failJob(
   db: Kysely<Database>,
   job: Job,
+  error: unknown,
   now: Temporal.Instant,
 ): Promise<{ gaveUp: boolean }> {
-  const attempts = job.attempts + 1;
-  const gaveUp = attempts >= settings.jobs.maxAttempts;
+  const { maxAttempts, retryAfterSeconds, unavailableRetrySeconds } = settings.jobs;
+  const isUnavailable = error instanceof ServiceUnavailableError;
+  const attempts = isUnavailable ? job.attempts : job.attempts + 1;
+  const gaveUp = attempts >= maxAttempts;
   await db.transaction().execute(async (trx) => {
     const failed = await trx
       .deleteFrom("job")
@@ -88,11 +94,13 @@ export async function failJob(
       await failMeeting(trx, job);
       return;
     }
-    const waitSeconds = settings.jobs.retryAfterSeconds * 2 ** job.attempts;
+    const waitSeconds = isUnavailable
+      ? unavailableRetrySeconds
+      : retryAfterSeconds * 2 ** job.attempts;
     await enqueueJob(trx, job.meetingId, job.kind, now.add({ seconds: waitSeconds }));
     await trx
       .updateTable("job")
-      .set({ attempts })
+      .set({ attempts, unavailable: isUnavailable ? 1 : 0 })
       .where("meetingId", "=", job.meetingId)
       .where("kind", "=", job.kind)
       .where("state", "=", "queued")

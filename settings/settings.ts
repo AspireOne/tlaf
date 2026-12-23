@@ -109,6 +109,13 @@ export const settings = {
     maxAttempts: 5,
     /** Doubles with every attempt. */
     retryAfterSeconds: 15,
+    /** While DeepSeek or the speech worker does not answer. That uses up no attempts. */
+    unavailableRetrySeconds: 60,
+  },
+
+  /** Daily copies of the database, next to it. They do not contain the audio. */
+  backup: {
+    keep: 7,
   },
 
   retention: {

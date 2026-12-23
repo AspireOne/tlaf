@@ -13,6 +13,7 @@ import { createSummarizeHandler } from "#/features/meetings/processing/summarize
 import { createTranscribeHandler } from "#/features/meetings/processing/transcribe-meeting.ts";
 import { startSweeper } from "#/features/meetings/sweeper.ts";
 import { loadConfig } from "#/shared/config.ts";
+import { startBackups } from "#/shared/db/backup.ts";
 import { createDatabase } from "#/shared/db/database.ts";
 import { migrateToLatest } from "#/shared/db/migrate.ts";
 import { logger } from "#/shared/logger.ts";
@@ -48,6 +49,7 @@ const jobRunner = await startJobRunner({
   concurrency: { transcribe: 1, mix: 1, summarize: 3 },
 });
 const sweeper = startSweeper(db, audioFiles, now);
+const backups = startBackups(db, join(config.dataDir, "backups"), now);
 
 const { publicUrl, webDistDir } = config;
 const server = serve(
@@ -63,6 +65,7 @@ function shutdown(signal: NodeJS.Signals) {
   log.info({ signal }, "Shutting down");
   void (async () => {
     sweeper.stop();
+    backups.stop();
     await new Promise((resolve) => server.close(resolve));
     await jobRunner.stop();
     await db.destroy();

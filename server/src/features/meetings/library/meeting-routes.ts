@@ -2,7 +2,6 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { TopicsSchema } from "#/features/meetings/topics.ts";
 import { MEETING_STATUSES, SHARE_ACCESS } from "#/shared/db/schema.ts";
-import { AppError } from "#/shared/http/errors.ts";
 import {
   errorResponses,
   jsonBody,
@@ -13,6 +12,7 @@ import {
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
+import { deleteActionItem, listActionItems, setActionItem } from "./action-items.ts";
 import {
   listMeetings,
   readMeetingContent,
@@ -46,27 +46,35 @@ const MeetingSchema = z.object({
   audioExpiresAt: z.iso.datetime().nullable(),
 });
 
-const MeetingListItemSchema = MeetingSchema.extend({ speakers: z.array(z.string()) }).openapi(
-  "MeetingListItem",
-);
+const MeetingListItemSchema = MeetingSchema.extend({
+  overview: z.string().nullable(),
+  speakers: z.array(z.string()),
+  openActionItems: z.int(),
+}).openapi("MeetingListItem");
+
+const ActionItemSchema = z
+  .object({
+    id: z.int(),
+    text: z.string(),
+    assignee: z.string().nullable(),
+    atMs: Ms,
+    done: z.boolean(),
+  })
+  .openapi("ActionItem");
 
 const SummarySchema = z
   .object({
     overview: z.string(),
     topics: TopicsSchema,
-    actionItems: z.array(
-      z
-        .object({
-          id: z.int(),
-          text: z.string(),
-          assignee: z.string().nullable(),
-          atMs: Ms,
-          done: z.boolean(),
-        })
-        .openapi("ActionItem"),
-    ),
+    actionItems: z.array(ActionItemSchema),
   })
   .openapi("Summary");
+
+const MeetingActionItemSchema = ActionItemSchema.extend({
+  meetingId: z.string(),
+  meetingTitle: z.string().nullable(),
+  meetingStartedAt: z.iso.datetime(),
+}).openapi("MeetingActionItem");
 
 const MeetingContentSchema = MeetingSchema.extend({
   summary: nullable(SummarySchema),
@@ -78,6 +86,8 @@ const MeetingContentSchema = MeetingSchema.extend({
   transcribedMs: Ms,
   /** The recording people play back is still being made. */
   audioPending: z.boolean(),
+  /** Processing goes on by itself once DeepSeek or the speech worker answers again. */
+  waitsForService: z.boolean(),
 }).openapi("MeetingContent");
 
 const QuoteSchema = z
@@ -96,6 +106,9 @@ const ShareSchema = z.object({ access: z.enum(SHARE_ACCESS), url: z.string() }).
 const OwnMeetingSchema = MeetingContentSchema.extend({ share: ShareSchema }).openapi("OwnMeeting");
 
 const MeetingParams = z.object({ meetingId: z.string() });
+const ActionItemParams = MeetingParams.extend({
+  actionItemId: z.coerce.number().int().positive(),
+});
 const ShareParams = z.object({ shareToken: z.string() });
 
 const listMeetingsRoute = createRoute({
@@ -175,10 +188,32 @@ const setActionItemRoute = createRoute({
   path: "/meetings/{meetingId}/action-items/{actionItemId}",
   operationId: "setActionItem",
   request: {
-    params: MeetingParams.extend({ actionItemId: z.coerce.number().int().positive() }),
+    params: ActionItemParams,
     body: jsonBody(z.object({ done: z.boolean() })),
   },
   responses: { 204: noContent, ...errorResponses },
+});
+
+const deleteActionItemRoute = createRoute({
+  method: "delete",
+  path: "/meetings/{meetingId}/action-items/{actionItemId}",
+  operationId: "deleteActionItem",
+  request: { params: ActionItemParams },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const listActionItemsRoute = createRoute({
+  method: "get",
+  path: "/action-items",
+  operationId: "listActionItems",
+  request: { query: z.object({ done: z.enum(["true", "false"]) }) },
+  responses: {
+    200: jsonResponse(
+      z.object({ items: z.array(MeetingActionItemSchema), hasMore: z.boolean() }),
+      "Tasks from all your meetings, newest meetings first.",
+    ),
+    ...errorResponses,
+  },
 });
 
 const getSharedMeetingRoute = createRoute({
@@ -257,15 +292,18 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     .openapi(setActionItemRoute, async (c) => {
       const { meetingId, actionItemId } = c.req.valid("param");
       const { id } = await ownMeeting(c, meetingId);
-      const updated = await db
-        .updateTable("actionItem")
-        .set({ done: c.req.valid("json").done ? 1 : 0 })
-        .where("id", "=", actionItemId)
-        .where("meetingId", "=", id)
-        .returning("id")
-        .executeTakeFirst();
-      if (updated == null) throw new AppError("not_found", "No such action item");
+      await setActionItem(db, id, actionItemId, c.req.valid("json").done);
       return c.body(null, 204);
+    })
+    .openapi(deleteActionItemRoute, async (c) => {
+      const { meetingId, actionItemId } = c.req.valid("param");
+      const { id } = await ownMeeting(c, meetingId);
+      await deleteActionItem(db, id, actionItemId);
+      return c.body(null, 204);
+    })
+    .openapi(listActionItemsRoute, async (c) => {
+      const { id } = await sessions.requireUser(c);
+      return c.json(await listActionItems(db, id, c.req.valid("query").done === "true"), 200);
     })
     .openapi(getSharedMeetingRoute, async (c) => {
       const meeting = await sharedMeeting(c, c.req.valid("param").shareToken);

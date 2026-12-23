@@ -64,10 +64,21 @@ export async function listMeetings(db: Kysely<Database>, ownerId: number) {
     .groupBy(["segment.meetingId", "segment.speaker"])
     .$narrowType<{ speaker: string }>()
     .execute();
+  const openItems = await db
+    .selectFrom("actionItem")
+    .innerJoin("meeting", "meeting.id", "actionItem.meetingId")
+    .select((eb) => ["actionItem.meetingId", eb.fn.countAll<number>().as("count")])
+    .where("meeting.ownerId", "=", ownerId)
+    .where("actionItem.done", "=", 0)
+    .groupBy("actionItem.meetingId")
+    .execute();
   const speakersOf = Map.groupBy(speakers, (row) => row.meetingId);
+  const openItemsOf = new Map(openItems.map((row) => [row.meetingId, row.count]));
   return meetings.map((meeting) => ({
     ...toMeeting(meeting),
+    overview: meeting.overview,
     speakers: (speakersOf.get(meeting.id) ?? []).map((row) => row.speaker),
+    openActionItems: openItemsOf.get(meeting.id) ?? 0,
   }));
 }
 
@@ -83,7 +94,7 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
         .execute()
     : [];
   // Read together: the mix may finish at any moment.
-  const { hasPlayback, audioPending } = await db
+  const { hasPlayback, audioPending, isWaiting } = await db
     .selectFrom("meeting")
     .select((eb) => [
       "hasPlayback",
@@ -96,6 +107,15 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
             .where("job.kind", "=", "mix"),
         )
         .as("audioPending"),
+      eb
+        .exists(
+          eb
+            .selectFrom("job")
+            .select("job.id")
+            .whereRef("job.meetingId", "=", "meeting.id")
+            .where("job.unavailable", "=", 1),
+        )
+        .as("isWaiting"),
     ])
     .where("meeting.id", "=", meeting.id)
     .executeTakeFirstOrThrow();
@@ -119,6 +139,7 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
     transcribedMs: await transcribedMs(db, meeting),
     hasAudio: hasPlayback === 1,
     audioPending: Boolean(audioPending),
+    waitsForService: Boolean(isWaiting),
   };
 }
 

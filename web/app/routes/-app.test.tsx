@@ -28,6 +28,7 @@ const MEETING: Schemas["OwnMeeting"] = {
   audioExpiresAt: "2026-12-02T09:00:00Z",
   transcribedMs: 120_000,
   audioPending: false,
+  waitsForService: false,
   transcript: [
     { speaker: "Anna Nová", startMs: 0, endMs: 5000, text: "Kdy to pošleme?" },
     { speaker: "Boris Malý", startMs: 65_000, endMs: 70_000, text: "V pátek." },
@@ -40,6 +41,13 @@ const MEETING: Schemas["OwnMeeting"] = {
     topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", atMs: 65_000 }] }],
   },
   share: { access: "none", url: "https://tlaf.test/s/token" },
+};
+
+const LISTED: Schemas["MeetingListItem"] = {
+  ...MEETING,
+  overview: "Domluvili jsme se na pátku.",
+  speakers: ["Anna Nová", "Boris Malý"],
+  openActionItems: 1,
 };
 
 const error = (status: 401 | 404, code: Schemas["Error"]["code"]) => () =>
@@ -208,7 +216,7 @@ test("search finds what was said and opens the meeting at that moment", async ()
   const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
   const quote = { meetingId: "m1", title: "Porada týmu", startedAt: MEETING.startedAt };
   apiMockServer.use(
-    http.get("/api/meetings", ({ response }) => response(200).json([{ ...MEETING, speakers: [] }])),
+    http.get("/api/meetings", ({ response }) => response(200).json([LISTED])),
     http.get("/api/transcripts/search", ({ query, response }) =>
       response(200).json(
         query.get("words") === "patek"
@@ -230,8 +238,8 @@ test("search finds what was said and opens the meeting at that moment", async ()
 
 test("search finds a meeting by its title or people, without Czech accents", async () => {
   const list = [
-    { ...MEETING, id: "m1", title: "Porada týmu", speakers: ["Boris Malý"] },
-    { ...MEETING, id: "m2", title: "Školení", speakers: ["Řehoř Žák"] },
+    { ...LISTED, id: "m1", title: "Porada týmu", speakers: ["Boris Malý"] },
+    { ...LISTED, id: "m2", title: "Školení", speakers: ["Řehoř Žák"] },
   ];
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json(list)));
   renderApp("/");

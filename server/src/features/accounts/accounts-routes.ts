@@ -14,8 +14,11 @@ import { logger } from "#/shared/logger.ts";
 import {
   acceptInvitation,
   createInvitation,
+  deleteUser,
   invitationUrl,
   isInvitationValid,
+  resetPassword,
+  setPassword,
 } from "./accounts-store.ts";
 import { createFailedSignIns } from "./failed-sign-ins.ts";
 import { hashPassword, verifyPassword } from "./passwords.ts";
@@ -23,12 +26,14 @@ import { hashPassword, verifyPassword } from "./passwords.ts";
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Database } from "#/shared/db/schema.ts";
 import type { Clock } from "#/shared/time.ts";
+import type { Context } from "hono";
 import type { Kysely } from "kysely";
 
 const log = logger.child({ module: "accounts" });
 
 const Email = z.string().trim().toLowerCase().pipe(z.email());
 /** The limit keeps hashing affordable. */
+const Name = z.string().trim().min(1).max(100);
 const Password = z.string().min(settings.accounts.minPasswordLength).max(200);
 
 const UserSchema = z
@@ -37,6 +42,7 @@ const UserSchema = z
 
 const GlossarySchema = z.object({ glossary: z.string().max(5000) }).openapi("Glossary");
 
+const UserParams = z.object({ userId: z.coerce.number().int().positive() });
 const TokenParams = z.object({ token: z.string() });
 
 const signInRoute = createRoute({
@@ -59,6 +65,25 @@ const getMeRoute = createRoute({
   path: "/me",
   operationId: "getMe",
   responses: { 200: jsonResponse(UserSchema, "The signed-in person."), ...errorResponses },
+});
+
+const renameMeRoute = createRoute({
+  method: "put",
+  path: "/me/name",
+  operationId: "renameMe",
+  request: { body: jsonBody(z.object({ name: Name })) },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const changePasswordRoute = createRoute({
+  method: "put",
+  path: "/me/password",
+  operationId: "changePassword",
+  summary: "Changes the password and signs out every other browser.",
+  request: {
+    body: jsonBody(z.object({ currentPassword: z.string().max(200), newPassword: Password })),
+  },
+  responses: { 204: noContent, ...errorResponses },
 });
 
 const getGlossaryRoute = createRoute({
@@ -85,6 +110,27 @@ const listUsersRoute = createRoute({
   operationId: "listUsers",
   summary: "Every account. Administrators only.",
   responses: { 200: jsonResponse(z.array(UserSchema), "Every account."), ...errorResponses },
+});
+
+const deleteUserRoute = createRoute({
+  method: "delete",
+  path: "/users/{userId}",
+  operationId: "deleteUser",
+  summary: "Deletes somebody else's account with all its meetings. Administrators only.",
+  request: { params: UserParams },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const resetPasswordRoute = createRoute({
+  method: "post",
+  path: "/users/{userId}/password",
+  operationId: "resetPassword",
+  summary: "Replaces somebody else's password with a random one. Administrators only.",
+  request: { params: UserParams },
+  responses: {
+    200: jsonResponse(z.object({ password: z.string() }), "The new password."),
+    ...errorResponses,
+  },
 });
 
 const createInvitationRoute = createRoute({
@@ -116,9 +162,7 @@ const acceptInvitationRoute = createRoute({
   summary: "Creates the account and signs in.",
   request: {
     params: TokenParams,
-    body: jsonBody(
-      z.object({ email: Email, name: z.string().trim().min(1).max(100), password: Password }),
-    ),
+    body: jsonBody(z.object({ email: Email, name: Name, password: Password })),
   },
   responses: { 204: noContent, ...errorResponses },
 });
@@ -135,27 +179,39 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
   /** Checked for unknown emails, so that the answer takes as long as for known ones. */
   const decoyHash = hashPassword("");
 
+  /** Returns the account's ID, or throws. Counts failures, whichever form the guess came from. */
+  async function checkPassword(email: string, password: string): Promise<number> {
+    if (failedSignIns.isBlocked(email)) {
+      log.warn({ email }, "Password check blocked after too many failures");
+      throw new AppError("too_many_attempts", "Too many failed attempts; try again later");
+    }
+    const user = await db
+      .selectFrom("user")
+      .select(["id", "passwordHash"])
+      .where("email", "=", email)
+      .executeTakeFirst();
+    const matches = await verifyPassword(password, user?.passwordHash ?? (await decoyHash));
+    if (user == null || !matches) {
+      failedSignIns.record(email);
+      log.warn({ email }, "Wrong email or password");
+      throw new AppError("wrong_credentials", "Wrong email or password");
+    }
+    failedSignIns.clear(email);
+    return user.id;
+  }
+
+  /** An administrator manages others here, and their own account in their own settings. */
+  async function requireOtherUser(c: Context, userId: number): Promise<void> {
+    const { id } = await sessions.requireAdmin(c);
+    if (id === userId) throw new AppError("forbidden", "This is your own account");
+  }
+
   return createRouter()
     .openapi(signInRoute, async (c) => {
       const { email, password } = c.req.valid("json");
-      if (failedSignIns.isBlocked(email)) {
-        log.warn({ email }, "Sign-in blocked after too many failures");
-        throw new AppError("too_many_attempts", "Too many failed attempts; try again later");
-      }
-      const user = await db
-        .selectFrom("user")
-        .select(["id", "passwordHash"])
-        .where("email", "=", email)
-        .executeTakeFirst();
-      const matches = await verifyPassword(password, user?.passwordHash ?? (await decoyHash));
-      if (user == null || !matches) {
-        failedSignIns.record(email);
-        log.warn({ email }, "Sign-in failed");
-        throw new AppError("wrong_credentials", "Wrong email or password");
-      }
-      failedSignIns.clear(email);
-      await sessions.start(c, user.id);
-      log.info({ userId: user.id }, "Signed in");
+      const userId = await checkPassword(email, password);
+      await sessions.start(c, userId);
+      log.info({ userId }, "Signed in");
       return c.body(null, 204);
     })
     .openapi(signOutRoute, async (c) => {
@@ -163,6 +219,20 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
       return c.body(null, 204);
     })
     .openapi(getMeRoute, async (c) => c.json(await sessions.requireUser(c), 200))
+    .openapi(renameMeRoute, async (c) => {
+      const { id } = await sessions.requireUser(c);
+      await db.updateTable("user").set(c.req.valid("json")).where("id", "=", id).execute();
+      return c.body(null, 204);
+    })
+    .openapi(changePasswordRoute, async (c) => {
+      const { id, email } = await sessions.requireUser(c);
+      const { currentPassword, newPassword } = c.req.valid("json");
+      await checkPassword(email, currentPassword);
+      await setPassword(db, id, newPassword);
+      await sessions.start(c, id);
+      log.info({ userId: id }, "Password changed");
+      return c.body(null, 204);
+    })
     .openapi(getGlossaryRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       const row = await db
@@ -188,6 +258,20 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
         users.map((user) => ({ ...user, isAdmin: user.isAdmin === 1 })),
         200,
       );
+    })
+    .openapi(deleteUserRoute, async (c) => {
+      const { userId } = c.req.valid("param");
+      await requireOtherUser(c, userId);
+      await deleteUser(db, userId);
+      log.info({ userId }, "Account deleted");
+      return c.body(null, 204);
+    })
+    .openapi(resetPasswordRoute, async (c) => {
+      const { userId } = c.req.valid("param");
+      await requireOtherUser(c, userId);
+      const password = await resetPassword(db, { id: userId });
+      log.info({ userId }, "Password reset");
+      return c.json({ password }, 200);
     })
     .openapi(createInvitationRoute, async (c) => {
       const { id } = await sessions.requireAdmin(c);

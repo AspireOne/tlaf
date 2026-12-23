@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { logger } from "#/shared/logger.ts";
 
+import { ServiceUnavailableError } from "./service-unavailable.ts";
+
 const log = logger.child({ module: "llm" });
 
 const ReplySchema = z.object({
@@ -22,7 +24,7 @@ export function createLlmClient(apiKey: string): LlmClient {
   const { baseUrl, model, effort, timeoutSeconds } = settings.summary;
   return {
     async completeJson(instructions, input, signal) {
-      const response = await fetch(`${baseUrl}/chat/completions`, {
+      const request = fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
@@ -36,9 +38,18 @@ export function createLlmClient(apiKey: string): LlmClient {
         }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutSeconds * 1000)]),
       });
+      const response = await request.catch((error: unknown) => {
+        // `fetch` throws a TypeError when the network fails, and another error on a timeout.
+        if (!(error instanceof TypeError)) throw error;
+        throw new ServiceUnavailableError("The language model was not reached", { cause: error });
+      });
       if (!response.ok) {
         const reply = (await response.text()).slice(0, 500);
-        throw new Error(`The language model answered ${response.status}: ${reply}`);
+        const message = `The language model answered ${response.status}: ${reply}`;
+        // Overloaded, out of order, out of credit or with a wrong key: nothing about this meeting.
+        const isUnavailable =
+          response.status >= 500 || [401, 402, 403, 429].includes(response.status);
+        throw isUnavailable ? new ServiceUnavailableError(message) : new Error(message);
       }
       const { choices, usage } = ReplySchema.parse(await response.json());
       const [choice] = choices;

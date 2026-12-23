@@ -248,6 +248,25 @@ test("a meeting is private to its owner until they share it", async () => {
   expect(await status(stranger, sharedPath)).toBe(404);
 });
 
+test("tasks from all meetings are listed, checked off and removed by their owner only", async () => {
+  type Items = { items: { id: number; meetingTitle: string }[]; hasMore: boolean };
+  const { app, anna, path } = await arrangeReadyMeeting();
+  const list = (client: TestClient, done: boolean) =>
+    client.ok<Items>("GET", `/action-items?done=${String(done)}`);
+  const [item] = (await list(anna, false)).items;
+  if (item == null) throw new Error("The summary has a task");
+  expect(item).toMatchObject({ text: "Poslat to v pátek", meetingTitle: "Páteční zásilka" });
+  expect((await list(await app.signUp("Boris"), false)).items).toEqual([]);
+
+  await anna.ok("PUT", `${path}/action-items/${item.id}`, { done: true });
+  expect((await list(anna, false)).items).toEqual([]);
+  expect((await list(anna, true)).items).toHaveLength(1);
+  expect(await anna.ok("GET", "/meetings")).toMatchObject([{ openActionItems: 0 }]);
+
+  await anna.ok("DELETE", `${path}/action-items/${item.id}`);
+  expect((await list(anna, true)).items).toEqual([]);
+});
+
 test("a visitor of a shared link cannot change anything or learn who may open it", async () => {
   const { app, anna, path, sharedPath, read } = await arrangeReadyMeeting();
   await anna.ok("PUT", `${path}/share`, { access: "anyone" });
@@ -259,6 +278,7 @@ test("a visitor of a shared link cannot change anything or learn who may open it
     colleague.send("PUT", `${path}/title`, { title: "Jiný název" }),
     colleague.send("PUT", `${path}/share`, { access: "none" }),
     colleague.send("PUT", `${path}/action-items/${itemId}`, { done: true }),
+    colleague.send("DELETE", `${path}/action-items/${itemId}`),
     colleague.send("POST", `${path}/reprocess`, { from: "summary" }),
     colleague.send("DELETE", path),
   ];

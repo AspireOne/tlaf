@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { createTestApp } from "#/test/test-app.ts";
 
 import { claimJob, completeJob, enqueueJob, failJob, requeueInterruptedJobs } from "./job-queue.ts";
+import { ServiceUnavailableError } from "./service-unavailable.ts";
 
 /** A database with two meetings to queue jobs for. */
 async function arrange() {
@@ -51,7 +52,7 @@ test("a failing job waits longer each time and is given up in the end", async ()
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const job = await claimJob(db, "summarize", now());
     if (job == null) throw new Error(`No job on attempt ${attempt}`);
-    outcomes.push((await failJob(db, job, now())).gaveUp);
+    outcomes.push((await failJob(db, job, new Error("Wrong reply"), now())).gaveUp);
     expect(await claimJob(db, "summarize", now())).toBeNull();
     advance({ seconds: retryAfterSeconds * 2 ** attempt });
   }
@@ -62,6 +63,22 @@ test("a failing job waits longer each time and is given up in the end", async ()
   expect(await statusOf.executeTakeFirst()).toEqual({ status: "failed" });
 });
 
+test("a job waits for an unavailable service without using up its attempts", async () => {
+  const { db, now, advance, first } = await arrange();
+  await db.updateTable("meeting").set({ status: "summarizing" }).execute();
+  await enqueueJob(db, first, "summarize", now());
+
+  for (let hour = 0; hour < 3 * settings.jobs.maxAttempts; hour++) {
+    const job = await claimJob(db, "summarize", now());
+    if (job == null) throw new Error("The job is gone");
+    await failJob(db, job, new ServiceUnavailableError("Out of credit"), now());
+    expect(await claimJob(db, "summarize", now())).toBeNull();
+    advance({ hours: 1 });
+  }
+
+  expect(await claimJob(db, "summarize", now())).toMatchObject({ meetingId: first, attempts: 0 });
+});
+
 test("giving up does not fail a meeting whose work waits to be done again", async () => {
   const { db, now, first } = await arrange();
   await db.updateTable("meeting").set({ status: "summarizing" }).execute();
@@ -70,7 +87,12 @@ test("giving up does not fail a meeting whose work waits to be done again", asyn
   if (job == null) throw new Error("The job is there");
   await enqueueJob(db, first, "summarize", now());
 
-  await failJob(db, { ...job, attempts: settings.jobs.maxAttempts - 1 }, now());
+  await failJob(
+    db,
+    { ...job, attempts: settings.jobs.maxAttempts - 1 },
+    new Error("Wrong reply"),
+    now(),
+  );
 
   const statusOf = db.selectFrom("meeting").select("status").where("id", "=", first);
   expect(await statusOf.executeTakeFirst()).toEqual({ status: "summarizing" });

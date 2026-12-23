@@ -83,3 +83,48 @@ test("password guessing is stopped, and forgiven after a while", async () => {
   advance({ minutes: accounts.failedSignInWindowMinutes });
   expect((await signIn(PASSWORD)).status).toBe(204);
 });
+
+test("changing the password needs the current one and signs other browsers out", async () => {
+  const { signUp, createClient } = await createTestApp();
+  const anna = await signUp("Anna");
+  const elsewhere = createClient();
+  const email = "anna@example.com";
+  await elsewhere.ok("POST", "/session", { email, password: PASSWORD });
+  const newPassword = "another password";
+
+  const refused = await anna.send("PUT", "/me/password", {
+    ...{ currentPassword: "wrong", newPassword },
+  });
+  expect(await refused.json()).toMatchObject({ code: "wrong_credentials" });
+  await anna.ok("PUT", "/me/password", { currentPassword: PASSWORD, newPassword });
+
+  expect((await anna.send("GET", "/me")).status).toBe(200);
+  expect((await elsewhere.send("GET", "/me")).status).toBe(401);
+  await createClient().ok("POST", "/session", { email, password: newPassword });
+});
+
+test("an administrator resets passwords and deletes accounts, but not their own", async () => {
+  const { signUp, createClient } = await createTestApp();
+  const admin = await signUp("Anna", { isAdmin: true });
+  const member = await signUp("Boris");
+  const idOf = async (client: typeof admin) => (await client.ok<{ id: number }>("GET", "/me")).id;
+  const [adminId, memberId] = [await idOf(admin), await idOf(member)];
+
+  for (const [client, id] of [
+    [member, adminId],
+    [admin, adminId],
+  ] as const) {
+    expect((await client.send("POST", `/users/${id}/password`)).status).toBe(403);
+    expect((await client.send("DELETE", `/users/${id}`)).status).toBe(403);
+  }
+
+  const { password } = await admin.ok<{ password: string }>("POST", `/users/${memberId}/password`);
+  expect((await member.send("GET", "/me")).status).toBe(401);
+  await member.ok("POST", "/session", { email: "boris@example.com", password });
+  await admin.ok("DELETE", `/users/${memberId}`);
+  expect((await member.send("GET", "/me")).status).toBe(401);
+  expect(
+    (await createClient().send("POST", "/session", { email: "boris@example.com", password }))
+      .status,
+  ).toBe(401);
+});

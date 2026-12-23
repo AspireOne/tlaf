@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { settings } from "@tlaf/settings";
 
 import { createToken, hashToken } from "#/shared/auth/tokens.ts";
@@ -92,20 +94,37 @@ export async function acceptInvitation(
 }
 
 /** Sets a new password and signs the person out everywhere. */
-export async function resetPassword(
+export async function setPassword(
   db: Kysely<Database>,
-  email: string,
+  userId: number,
   password: string,
 ): Promise<void> {
   const passwordHash = await hashPassword(password);
   await db.transaction().execute(async (trx) => {
-    const user = await trx
-      .updateTable("user")
-      .set({ passwordHash })
-      .where("email", "=", email.toLowerCase())
-      .returning("id")
-      .executeTakeFirst();
-    if (user == null) throw new AppError("not_found", `No account uses ${email}`);
-    await trx.deleteFrom("session").where("userId", "=", user.id).execute();
+    await trx.updateTable("user").set({ passwordHash }).where("id", "=", userId).execute();
+    await trx.deleteFrom("session").where("userId", "=", userId).execute();
   });
+}
+
+/** Replaces a forgotten password with a random one and returns it. */
+export async function resetPassword(
+  db: Kysely<Database>,
+  who: { id: number } | { email: string },
+): Promise<string> {
+  const user = await db
+    .selectFrom("user")
+    .select("id")
+    .where((eb) =>
+      "id" in who ? eb("id", "=", who.id) : eb("email", "=", who.email.toLowerCase()),
+    )
+    .executeTakeFirst();
+  if (user == null) throw new AppError("not_found", "No such account");
+  const password = randomBytes(12).toString("base64url");
+  await setPassword(db, user.id, password);
+  return password;
+}
+
+/** Deletes an account with all its meetings. The sweeper deletes their audio. */
+export async function deleteUser(db: Kysely<Database>, userId: number): Promise<void> {
+  await db.deleteFrom("user").where("id", "=", userId).execute();
 }
