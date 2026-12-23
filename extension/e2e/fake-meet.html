@@ -52,6 +52,14 @@
   const output = new GainNode(context, { gain: 0.2 });
   voice.connect(output).connect(context.destination);
   voice.start();
+  /** Meet starts playing somebody through an output of their own. */
+  window.sayBriefly = async (ms) => {
+    const other = new OscillatorNode(context, { frequency: 330 });
+    other.connect(new GainNode(context, { gain: 0.2 })).connect(context.destination);
+    other.start();
+    other.stop(context.currentTime + ms / 1000);
+    await new Promise((resolve) => (other.onended = resolve));
+  };
   /** The others are no longer heard, although they still light up. */
   window.silenceOthers = () => (output.gain.value = 0);
 

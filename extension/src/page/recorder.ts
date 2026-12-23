@@ -11,8 +11,8 @@ import type { PageEvent } from "#/shared/messages.ts";
 
 const { sampleRate, uploadEverySeconds, silencePeak, startTimeoutSeconds } = settings.recording;
 
-/** How often new outputs and a changed microphone are looked for. */
-const RESCAN_MS = 1000;
+/** How often new outputs and a changed microphone are looked for. What they play before is lost. */
+const RESCAN_MS = 100;
 /** Often enough for the level in the bar to follow a voice. */
 const PULSE_MS = 100;
 const MIC_CHANNEL = "mic";

@@ -67,6 +67,16 @@ test("closing the tab loses nothing, not even of a recording shorter than one up
   expect(only.body.length / 32).toBeGreaterThan(2500);
 });
 
+test("the first moment of a new output is not lost", async () => {
+  const { meet } = await recordCall(await openBrowser());
+  // Each is over before a slow search would find it.
+  for (let i = 0; i < 4; i++) await meet.evaluate("sayBriefly(400)");
+  await meet.close();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  const channels = new Set(uploads().map((upload) => channelOf(upload)));
+  expect(channels).toEqual(new Set([0, 1, 2, 3, 4].map((index) => `remote-${index}`)));
+});
+
 test("a microphone switched or unplugged during the call is followed", async () => {
   const { meet } = await recordCall(await openBrowser());
   await meet.evaluate("switchMicrophone(500)");
