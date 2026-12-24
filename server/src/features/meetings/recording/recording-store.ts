@@ -79,7 +79,7 @@ export async function startRecording(
 }
 
 /**
- * A take's number is random, so it is never used twice. A count would start over after a database
+ * A take's number is random, so it is never used twice, and says nothing about order. A count would start over after a database
  * is restored from a backup, and audio still waiting in a browser would end up in another meeting.
  */
 async function insertTake(
@@ -231,13 +231,13 @@ export async function finishRecording(
   ownerId: number,
   takeId: number,
 ): Promise<void> {
-  const { meetingId } = await requireTake(db, ownerId, takeId);
+  const { meetingId, offsetMs } = await requireTake(db, ownerId, takeId);
   await db.transaction().execute(async (trx) => {
     const newer = await trx
       .selectFrom("take")
       .select("id")
       .where("meetingId", "=", meetingId)
-      .where("id", ">", takeId)
+      .where("offsetMs", ">", offsetMs)
       .executeTakeFirst();
     if (newer == null) await finishMeeting(trx, now, meetingId);
   });

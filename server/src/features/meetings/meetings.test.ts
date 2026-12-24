@@ -402,9 +402,14 @@ test("the end of an old take does not end a newer one", async () => {
   const app = await createTestApp();
   const [anna, boris] = [await app.signUp("Anna"), await app.signUp("Boris")];
   const before = await startRecording(anna);
-  await startRecording(anna);
+  // Many of them: their numbers are random, so a mistake about their order shows only sometimes.
+  const takes = [before];
+  for (let i = 0; i < 8; i++) {
+    app.advance({ seconds: 10 });
+    takes.push(await startRecording(anna));
+  }
 
-  await anna.ok("POST", `/takes/${before.takeId}/finish`);
+  for (const { takeId } of takes.slice(0, -1)) await anna.ok("POST", `/takes/${takeId}/finish`);
 
   expect(await anna.ok("GET", `/meetings/${before.meetingId}`)).toMatchObject({
     status: "recording",
