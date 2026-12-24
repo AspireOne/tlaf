@@ -16,7 +16,7 @@ The last three were measured on some of the clips only. Their full-size versions
 
 **The model recognizes the language by itself and cannot be told.** One or two words in noise sometimes come out in English or, in 2 of 800 clips, in Russian letters. The model that writes the notes sees through that. Canary always writes Czech, but gets more of these clips wrong.
 
-All clips are read or prepared speech. Spontaneous talk, people speaking at once and English terms in Czech sentences were not measured.
+All clips are read or prepared speech. For spontaneous talk, one person listened to parts of a real 65-minute meeting next to the transcripts of the first three models, without knowing which was which. Canary was the least consistent. Parakeet Ultra seemed a little better than Fluid, but the recording was poor, with a second, delayed copy of the voices in it, so it did not outweigh the measurements. None of the three wrote a foreign letter. If transcripts disappoint, compare those two again on a call recorded with Tl;Af itself.
 
 ## Voice detector
 
