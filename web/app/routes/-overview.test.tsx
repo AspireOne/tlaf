@@ -135,7 +135,9 @@ test("an outage is announced while the page stays, and its end refreshes the pag
   let isDown = true;
   apiMockServer.use(
     http.get("/api/health", ({ response }) =>
-      isDown ? response.untyped(HttpResponse.error()) : response(200).json({ status: "ok" }),
+      isDown
+        ? response.untyped(HttpResponse.error())
+        : response(200).json({ status: "ok", app: "tlaf" }),
     ),
   );
   renderApp("/");

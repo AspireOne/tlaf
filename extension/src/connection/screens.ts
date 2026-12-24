@@ -35,6 +35,7 @@ const FAILURES: Record<ConnectFailure, string> = {
   offline:
     "Server neodpovídá. Zkontrolujte, že běží a že jeho adresa začíná správně: https://, nebo http://.",
   "not-tlaf": "Na této adrese běží něco jiného než Tl;Af. Zkontrolujte ji.",
+  failed: "Rozšíření se nepodařilo připojit. Zkuste to znovu.",
 };
 
 const STATUSES: Record<ServerStatus, string> = {

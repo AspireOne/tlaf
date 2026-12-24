@@ -1,10 +1,12 @@
+import { DOWNLOAD_URL } from "./use-extension";
+
 /** How to get or update the extension that records. Chromium browsers only take it by hand. */
 export function InstallGuide({ isUpdate = false }: { isUpdate?: boolean }) {
   return (
     <ol className="flex list-decimal flex-col gap-2 pl-5 marker:text-muted-foreground">
       <li>
         <a
-          href="/tlaf-extension.zip"
+          href={DOWNLOAD_URL}
           download
           className="font-medium text-link underline-offset-4 hover:underline"
         >

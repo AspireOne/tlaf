@@ -41,10 +41,7 @@ const recorders = new Map<chrome.runtime.Port, Recorder>();
 const queue = createUploadQueue({
   onChange: () => void showState(),
   onDelivered: ({ takeId }) => tell(takeId, { type: "delivered" }),
-  onDeleted({ takeId }) {
-    tell(takeId, { type: "deleted" });
-    void notes.forgetWhere((take) => take.takeId === takeId);
-  },
+  onDeleted: (take) => void forgetTake(take),
 });
 const notes = createNotesWatch({
   isDelivered: async ({ takeId }) => (await queue.count(takeId)) === 0,
@@ -55,6 +52,14 @@ const notes = createNotesWatch({
 void queue.resume();
 void notes.resume();
 void showState();
+
+/** Its meeting is gone, so nothing is sent or asked for it anymore. */
+async function forgetTake({ server, takeId }: Take): Promise<void> {
+  tell(takeId, { type: "deleted" });
+  await notes.forgetWhere((take) => take.takeId === takeId);
+  // Called for every upload that is dropped. Only after the last one is the server unused.
+  await releaseIfUnused(server);
+}
 
 /** Tells the tab, if it is still there. */
 function tell(takeId: number, message: BackgroundMessage): void {
@@ -144,7 +149,7 @@ chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab, origin 
     case "discard":
       // Meet's tabs also run a part of the extension. Nothing there may redirect recordings.
       if (origin !== location.origin) return false;
-      void manageConnection(request).then(reply);
+      void queueRequest(request).then(reply);
   }
   // Keeps the channel open for the reply.
   return true;
@@ -167,10 +172,21 @@ async function openApp(path: string, server?: string): Promise<void> {
   else await chrome.tabs.create({ url: new URL(path, base).href });
 }
 
-async function manageConnection(
-  request: ConnectionRequest,
-): Promise<ConnectionState | ConnectReply | undefined> {
+/** The last change of the connection. They come one after another, from however many tabs. */
+let lastChange: Promise<unknown> = Promise.resolve();
+
+function queueRequest(request: ConnectionRequest) {
   if (request.type === "read-connection") return readConnection();
+  const change = lastChange.then(() => manageConnection(request));
+  lastChange = change.catch((error: unknown) => {
+    console.error("Could not change the connection", request.type, error);
+  });
+  return change;
+}
+
+async function manageConnection(
+  request: Exclude<ConnectionRequest, { type: "read-connection" }>,
+): Promise<ConnectReply | undefined> {
   const before = await readServer();
   let reply: ConnectReply | undefined;
   switch (request.type) {
@@ -183,8 +199,13 @@ async function manageConnection(
       await disconnect();
       break;
     case "discard":
+      // People may have gone back to it since they were asked.
+      if (request.server === before || isRecordingTo(request.server)) break;
       await queue.discard(request.server);
       await notes.forgetWhere(({ server }) => server === request.server);
+      for (const recorder of recorders.values()) {
+        if (recorder.server === request.server) tell(recorder.takeId, { type: "deleted" });
+      }
       await releaseIfUnused(request.server);
   }
   if (before != null) await releaseIfUnused(before);
@@ -201,10 +222,13 @@ async function readConnection(): Promise<ConnectionState> {
     backlogs: others.map((other) => ({
       server: other,
       problem: troubles.find((trouble) => trouble.server === other)?.problem ?? null,
-      isRecording: [...recorders.values()].some((r) => r.isRecording && r.server === other),
+      isRecording: isRecordingTo(other),
     })),
   };
 }
+
+const isRecordingTo = (server: string) =>
+  [...recorders.values()].some((recorder) => recorder.isRecording && recorder.server === server);
 
 const releaseIfUnused = async (server: string) =>
   releaseAccess(server, [

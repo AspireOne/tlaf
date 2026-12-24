@@ -49,7 +49,7 @@ The extension uses the session cookie of the web app. Browsers attach it to the 
 
 **The web app finds the extension by its id**, which is the same in every browser because the build contains a fixed key. That lets the app tell "not installed" from "not connected", and link to the extension's own page, so nobody has to type an address. The price: any website can find out that somebody has the extension, although not which server it uses.
 
-**Only the extension's own page changes the server**, after a click there. A website can propose itself by a link, but the page shows the full address first, cannot be put into a frame, and checks that Tl;Af answers. Plain http to another computer needs an extra yes, because others on the network could listen in.
+**Only the extension's own page changes the server**, after a click there. A website can propose itself by a link, but the page shows the full address first, cannot be put into a frame, and checks that Tl;Af answers. Uploads never follow a redirect, because it could lead to an address nobody confirmed. Plain http to another computer needs an extra yes, because others on the network could listen in.
 
 ## Where a setting lives
 

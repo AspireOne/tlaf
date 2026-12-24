@@ -14,10 +14,17 @@
             "enum": [
               "ok"
             ]
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "tlaf"
+            ]
           }
         },
         "required": [
-          "status"
+          "status",
+          "app"
         ]
       },
       "Error": {

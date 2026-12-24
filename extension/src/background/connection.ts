@@ -11,13 +11,14 @@ import type { ConnectReply, ServerStatus } from "#/shared/messages.ts";
 export async function checkServer(server: string): Promise<ServerStatus> {
   try {
     const api = createApi(server, settings.extension.checkServerSeconds);
-    const { data }: { data?: unknown } = await api.GET("/api/me");
+    const { data }: { data?: unknown } = await api.GET("/api/health");
     // Another program may answer any question with some JSON.
-    const isUser = typeof data === "object" && data != null && "email" in data;
-    return isUser ? "ready" : "not-tlaf";
+    const isTlaf = typeof data === "object" && data != null && "app" in data && data.app === "tlaf";
+    if (!isTlaf) return "not-tlaf";
+    await api.GET("/api/me");
+    return "ready";
   } catch (error) {
     if (error instanceof NoAccessError) return "no-access";
-    // Our own code: no other program answers with it.
     if (error instanceof ApiError && error.code === "signed_out") return "signed-out";
     // A proxy says so when the server behind it is down.
     if (!(error instanceof ApiError) || error.status >= 500) return "offline";
@@ -27,13 +28,22 @@ export async function checkServer(server: string): Promise<ServerStatus> {
 
 /** New recordings go to this server from now on, if it proves to be one. */
 export async function connect(server: string): Promise<ConnectReply> {
+  try {
+    return await tryToConnect(server);
+  } catch (error) {
+    console.error("Could not connect to", server, error);
+    return { ok: false, reason: "failed" };
+  }
+}
+
+async function tryToConnect(server: string): Promise<ConnectReply> {
   const status = await checkServer(server);
   if (status !== "ready" && status !== "signed-out") {
     console.warn("Did not connect to", server, status);
     return { ok: false, reason: status };
   }
-  await saveServer(server);
   await registerAppScript(server);
+  await saveServer(server);
   await runAppScript(server);
   console.info("Connected to", server);
   return { ok: true };

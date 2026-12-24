@@ -9,6 +9,8 @@ import type { Database } from "#/shared/db/schema.ts";
 const HealthSchema = z
   .object({
     status: z.literal("ok"),
+    /** Tells the extension that an address leads to Tl;Af, and not to any other program. */
+    app: z.literal("tlaf"),
   })
   .openapi("Health");
 
@@ -26,6 +28,6 @@ export function createHealthRoutes(db: Kysely<Database>) {
   return createRouter().openapi(getHealthRoute, async (c) => {
     // Throws when the database cannot answer, which the app turns into a 500.
     await sql`select 1`.execute(db);
-    return c.json({ status: "ok" as const }, 200);
+    return c.json({ status: "ok" as const, app: "tlaf" as const }, 200);
   });
 }

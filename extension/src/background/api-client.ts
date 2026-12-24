@@ -56,7 +56,11 @@ export function createApi(
     credentials: "include",
     async fetch(request) {
       if (!(await hasAccess(server))) throw new NoAccessError(`No access to ${server}`);
-      return fetch(request, { signal: AbortSignal.timeout(timeoutSeconds * 1000) });
+      return fetch(request, {
+        // A recording must not follow the server to an address that nobody has confirmed.
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutSeconds * 1000),
+      });
     },
   });
   api.use(throwErrors);

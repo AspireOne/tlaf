@@ -57,7 +57,7 @@ export const TASK: Schemas["MeetingActionItem"] = {
 
 /** Anna is signed in and has one finished meeting. */
 export const apiDefaults = () => [
-  http.get("/api/health", ({ response }) => response(200).json({ status: "ok" })),
+  http.get("/api/health", ({ response }) => response(200).json({ status: "ok", app: "tlaf" })),
   http.get("/api/me", ({ response }) => response(200).json(USER)),
   http.get("/api/meetings", ({ response }) => response(200).json([LISTED])),
   http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(MEETING)),

@@ -4,13 +4,12 @@
 export function parseServer(text: string): string | null {
   const address = text.trim();
   const hasScheme = /^[a-z][a-z\d+.-]*:\/\//iu.test(address);
-  const href = hasScheme ? address : `https://${address}`;
+  const href = hasScheme ? address : `http://${address}`;
   if (!URL.canParse(href)) return null;
   const url = new URL(href);
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  // Nobody has a certificate for their own computer.
-  if (!hasScheme && isThisComputer(url)) url.protocol = "http:";
-  return url.origin;
+  // Only on their own computer do people have no certificate as a rule.
+  return hasScheme || isThisComputer(url) ? url.origin : new URL(`https://${address}`).origin;
 }
 
 /** Whether others on the way to the server could listen in on what is sent there. */

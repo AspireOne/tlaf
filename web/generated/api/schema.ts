@@ -471,6 +471,8 @@ export interface components {
         Health: {
             /** @enum {string} */
             status: "ok";
+            /** @enum {string} */
+            app: "tlaf";
         };
         Error: {
             /** @enum {string} */

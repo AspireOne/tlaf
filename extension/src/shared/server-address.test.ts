@@ -7,6 +7,7 @@ test("an address is understood however people write it", () => {
   expect(parseServer("https://tlaf.example.com/meetings/m1?t=5")).toBe("https://tlaf.example.com");
   // Without care, `localhost:` passes for a scheme.
   expect(parseServer("localhost:5300")).toBe("http://localhost:5300");
+  expect(parseServer("localhost:443")).toBe("http://localhost:443");
   expect(parseServer("192.168.1.5:3300")).toBe("https://192.168.1.5:3300");
   expect(parseServer("http://192.168.1.5:3300")).toBe("http://192.168.1.5:3300");
   // What looks like the server is only a user name here.

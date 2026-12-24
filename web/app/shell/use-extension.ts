@@ -8,6 +8,9 @@ const EXTENSION_URL = `chrome-extension://${id}`;
 /** The extension's own page, which asks people whether to connect it to this server. */
 export const CONNECT_URL = `${EXTENSION_URL}/${connectionPage}?server=${encodeURIComponent(window.location.origin)}`;
 
+/** The build puts it into the web app, the same file for every server. */
+export const DOWNLOAD_URL = "/tlaf-extension.zip";
+
 /** The extension writes its version here on the pages of the server it is connected to. */
 const ATTRIBUTE = "data-tlaf-extension";
 

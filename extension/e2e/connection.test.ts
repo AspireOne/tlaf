@@ -17,6 +17,7 @@ import {
   openCall,
   recordCall,
   refusal,
+  ring,
   sent,
   server,
   SERVER_PATTERN,
@@ -123,9 +124,11 @@ test("an address without Tl;Af is refused, and the access to it is given back", 
     [{ status: 200, html: "<h1>Router</h1>" }, "něco jiného než Tl;Af"],
     [{ status: 200, json: { status: "ok" } }, "něco jiného než Tl;Af"],
     [{ status: 502 }, "Server neodpovídá"],
+    // Leads to a real one, but not to the one people have confirmed.
+    [{ status: 307, location: server.otherUrl }, "Server neodpovídá"],
   ] as const;
   for (const [answer, words] of answers) {
-    server.intercept = () => answer;
+    server.intercept = (_path, origin) => (origin === server.url ? answer : null);
     await allowLocalServers(context);
     await installExtension(context);
     const page = await context.newPage();
@@ -195,6 +198,18 @@ test("a recording stays with its server when the extension moves to another one"
   expect(paths).toEqual(unbroken().slice(0, paths.length));
   expect(paths.length).toBeGreaterThanOrEqual(2);
   await page.getByText("Nahrávky pro jiný server").waitFor({ state: "detached" });
+
+  // Each server is asked for the notes of its own meeting, and then no longer needed.
+  Object.assign(server.meeting, { status: "ready", hasNotes: true });
+  await ring(context, "check-notes");
+  const worker = await background(context);
+  await eventually(async () =>
+    expect(Object.keys(await worker.evaluate(() => chrome.notifications.getAll())).sort()).toEqual([
+      `${server.otherUrl}/meetings/m2`,
+      `${server.url}/meetings/m1`,
+    ]),
+  );
+  await eventually(async () => expect(await isAllowed(context, SERVER_PATTERN)).toBe(false));
 });
 
 test("what waits for a server that is gone can be given up", async () => {

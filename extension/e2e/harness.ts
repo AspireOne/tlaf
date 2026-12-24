@@ -18,7 +18,7 @@ export const SERVER_PATTERN = "http://localhost/*";
 export const COOKIE = "tlaf_session=secret";
 
 type Request = { method: string; url: URL; cookie: string | undefined; body: Buffer };
-type Answer = { status: number; json?: unknown; html?: string };
+type Answer = { status: number; json?: unknown; html?: string; location?: string };
 
 /** Our server refusing a request. */
 export const refusal = (status: number, code: string): Answer => ({
@@ -52,6 +52,7 @@ function respond({ method, url }: Request): Answer {
     const count = sent(/\/recordings$/u).length;
     return { status: 201, json: { meetingId: `m${count}`, takeId: 6 + count } };
   }
+  if (url.pathname === "/api/health") return { status: 200, json: { status: "ok", app: "tlaf" } };
   if (url.pathname === "/api/me") return { status: 200, json: USER };
   if (method === "GET") return { status: 200, json: server.meeting };
   return { status: 204 };
@@ -88,8 +89,9 @@ const httpServer = createServer((incoming, response) => {
     const request = { method, url, cookie: headers.cookie, body: Buffer.concat(parts) };
     const intercepted = server.intercept(url.pathname, url.origin);
     if (intercepted == null) server.requests.push(request);
-    const { status, json, html } = intercepted ?? respond(request);
+    const { status, json, html, location } = intercepted ?? respond(request);
     if (json != null) response.setHeader("content-type", "application/json");
+    if (location != null) response.setHeader("location", location + url.pathname);
     if (html != null) response.setHeader("content-type", "text/html");
     response.writeHead(status).end(json == null ? html : JSON.stringify(json));
   }

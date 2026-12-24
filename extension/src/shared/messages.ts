@@ -119,7 +119,7 @@ export type ConnectionRequest =
   /** Answered with a `ConnectReply`. */
   | { type: "connect"; server: string }
   | { type: "disconnect" }
-  /** Gives up what still waits for a server that will not come back. */
+  /** Gives up what still waits for a server that will not come back. Not for the connected one. */
   | { type: "discard"; server: string };
 
 export type BackgroundRequest =
@@ -139,7 +139,7 @@ export type ServerStatus =
 
 export type ConnectReply =
   | { ok: true }
-  | { ok: false; reason: Exclude<ServerStatus, "ready" | "signed-out"> };
+  | { ok: false; reason: Exclude<ServerStatus, "ready" | "signed-out"> | "failed" };
 
 /** A server that recordings still wait for, although the extension is not connected to it. */
 export type Backlog = { server: string; problem: UploadProblem | null; isRecording: boolean };
