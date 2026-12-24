@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
-import { finished, MEET_URL, openBrowser, openCall, recordCall, useExtension } from "./harness.ts";
+import { finished, MEET_URL, openBrowser, openCall, recordCall, useServer } from "./harness.ts";
 
-useExtension();
+useServer();
 
 test("one accidental click, or a double click, does not end a recording", async () => {
   const { meet, bar } = await recordCall(await openBrowser());

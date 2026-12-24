@@ -1,15 +1,20 @@
-import { execFile } from "node:child_process";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 
+import { settings } from "@tlaf/settings";
 import { chromium, type BrowserContext, type Page, type Worker } from "playwright";
-import { afterAll, beforeAll, beforeEach, onTestFinished, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, inject, onTestFinished, vi } from "vitest";
 
-const PROJECT = join(import.meta.dirname, "..");
+const { id, key, connectionPage } = settings.extension;
+const extensionDir = inject("extensionDir");
+/** Where the web app of a server leads people to connect the extension to it. */
+export const connectionUrl = (address: string) =>
+  `chrome-extension://${id}/${connectionPage}?server=${encodeURIComponent(address)}`;
 export const MEET_URL = "https://meet.google.com/abc-defg-hij";
+export const MEET_PATTERN = "https://meet.google.com/*";
+export const SERVER_PATTERN = "http://localhost/*";
 export const COOKIE = "tlaf_session=secret";
 
 type Request = { method: string; url: URL; cookie: string | undefined; body: Buffer };
@@ -21,13 +26,17 @@ export const refusal = (status: number, code: string): Answer => ({
   json: { code, message: "" },
 });
 
+const USER = { id: 1, name: "Anna Nová", email: "anna@example.com", isAdmin: false };
+
 /** Stands in for the server, and for what is between it and the browser. */
 export const server = {
   url: "",
+  /** The same server under a second address, which passes for another server. */
+  otherUrl: "",
   /** Every request that got a proper answer. */
   requests: [] as Request[],
   /** Answers instead of the server, when it returns something. */
-  intercept: (_path: string): Answer | null => null,
+  intercept: (_path: string, _origin: string): Answer | null => null,
   /** Until this resolves, nothing is answered. */
   hold: Promise.resolve(),
   /** What the server says about the recorded meeting. */
@@ -43,6 +52,7 @@ function respond({ method, url }: Request): Answer {
     const count = sent(/\/recordings$/u).length;
     return { status: 201, json: { meetingId: `m${count}`, takeId: 6 + count } };
   }
+  if (url.pathname === "/api/me") return { status: 200, json: USER };
   if (method === "GET") return { status: 200, json: server.meeting };
   return { status: 204 };
 }
@@ -65,16 +75,18 @@ const httpServer = createServer((incoming, response) => {
   async function answer(): Promise<void> {
     await server.hold;
     const { method = "", headers } = incoming;
-    const url = new URL(incoming.url ?? "/", "http://localhost");
+    const url = new URL(incoming.url ?? "/", `http://${headers.host ?? "localhost"}`);
     if (!url.pathname.startsWith("/api/")) {
       // The same cookie the real server sets when somebody signs in.
       response.setHeader("set-cookie", `${COOKIE}; HttpOnly; SameSite=Lax; Path=/`);
-      response.setHeader("content-type", "text/html");
-      response.end("<title>Tl;Af</title>");
+      response.setHeader("content-type", "text/html; charset=utf-8");
+      response.end(
+        `<title>Tl;Af</title><a href="${connectionUrl(url.origin)}">Připojit rozšíření</a>`,
+      );
       return;
     }
     const request = { method, url, cookie: headers.cookie, body: Buffer.concat(parts) };
-    const intercepted = server.intercept(url.pathname);
+    const intercepted = server.intercept(url.pathname, url.origin);
     if (intercepted == null) server.requests.push(request);
     const { status, json, html } = intercepted ?? respond(request);
     if (json != null) response.setHeader("content-type", "application/json");
@@ -83,20 +95,14 @@ const httpServer = createServer((incoming, response) => {
   }
 });
 
-let extensionDir = "";
-
-/** Builds the extension once for the tests of a file, for a server of their own. */
-export function useExtension(): void {
+/** Runs the server for the tests of a file. */
+export function useServer(): void {
   beforeAll(async () => {
     await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
     const address = httpServer.address();
     if (address == null || typeof address === "string") throw new Error("The server has no port");
     server.url = `http://localhost:${address.port}`;
-    extensionDir = await mkdtemp(join(tmpdir(), "tlaf-extension-"));
-    await promisify(execFile)("node", ["scripts/build.ts", extensionDir], {
-      cwd: PROJECT,
-      env: { ...process.env, PUBLIC_URL: server.url },
-    });
+    server.otherUrl = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
     server.requests = [];
@@ -104,10 +110,7 @@ export function useExtension(): void {
     server.hold = Promise.resolve();
     server.meeting = { status: "transcribing", title: "Porada týmu", hasNotes: false };
   });
-  afterAll(async () => {
-    httpServer.close();
-    await rm(extensionDir, { recursive: true, force: true });
-  });
+  afterAll(() => void httpServer.close());
 }
 
 /** A copy of the built extension, for tests that change its files. */
@@ -124,6 +127,54 @@ export async function installExtension(context: BrowserContext, path = extension
   const started = context.waitForEvent("serviceworker");
   await session?.send("Extensions.loadUnpacked", { path });
   await started;
+}
+
+/**
+ * Lets the extension talk to servers on this computer, as if people had allowed it when the
+ * browser asked. Nothing can click that question here, but the browser remembers what an earlier
+ * version of the extension was allowed: this one, which is nothing but its permissions.
+ */
+export async function allowLocalServers(context: BrowserContext): Promise<void> {
+  const path = await mkdtemp(join(tmpdir(), "tlaf-permissions-"));
+  onTestFinished(() => rm(path, { recursive: true, force: true }));
+  const permissions = { host_permissions: [SERVER_PATTERN, "http://127.0.0.1/*"] };
+  const manifest = { manifest_version: 3, name: "Tl;Af", version: "0.0.1", key, ...permissions };
+  await writeFile(join(path, "manifest.json"), JSON.stringify(manifest));
+  const session = await context.browser()?.newBrowserCDPSession();
+  await session?.send("Extensions.loadUnpacked", { path });
+}
+
+type BrowserSettings = {
+  updateExtensionConfiguration: (change: {
+    extensionId: string;
+    hostAccess: string;
+  }) => Promise<void>;
+  addHostPermission: (extensionId: string, pattern: string) => Promise<void>;
+};
+
+/** Takes the access to all sites back in the browser's settings, and allows only the given ones. */
+export async function allowOnly(context: BrowserContext, ...patterns: string[]): Promise<void> {
+  const page = await context.newPage();
+  await page.goto("chrome://extensions");
+  await page.evaluate(
+    async ([extensionId, allowed]) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Not in the public types.
+      const browser = (chrome as unknown as { developerPrivate: BrowserSettings }).developerPrivate;
+      await browser.updateExtensionConfiguration({ extensionId, hostAccess: "ON_CLICK" });
+      for (const pattern of allowed) await browser.addHostPermission(extensionId, pattern);
+    },
+    [id, patterns] as const,
+  );
+  await page.close();
+}
+
+/** Connects the extension the way people do who come from the web app. */
+export async function connect(context: BrowserContext, address = server.url): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(connectionUrl(address));
+  await page.getByRole("button", { name: "Připojit", exact: true }).click();
+  await page.getByText("Rozšíření je připojené").waitFor();
+  return page;
 }
 
 type BrowserOptions = { reducedMotion?: "reduce" | "no-preference" };
@@ -147,10 +198,14 @@ export async function openBareBrowser({ reducedMotion = "reduce" }: BrowserOptio
   return context;
 }
 
-/** A browser with the extension, signed in. */
+/** A browser with the extension, connected and signed in. */
 export async function openBrowser(options: BrowserOptions = {}): Promise<BrowserContext> {
   const context = await openBareBrowser(options);
+  await allowLocalServers(context);
   await installExtension(context);
+  const page = await connect(context);
+  await page.close();
+  server.requests = [];
   return context;
 }
 
@@ -175,7 +230,8 @@ export async function background(context: BrowserContext): Promise<Worker> {
 /** Lets an alarm of the background go off now. */
 export async function ring(context: BrowserContext, alarm: "retry-uploads" | "check-notes") {
   const worker = await background(context);
-  await worker.evaluate((name) => chrome.alarms.create(name, { when: Date.now() }), alarm);
+  const name = alarm === "retry-uploads" ? `${alarm}:${server.url}` : alarm;
+  await worker.evaluate((alarmName) => chrome.alarms.create(alarmName, { when: Date.now() }), name);
 }
 
 export type Bar = Awaited<ReturnType<typeof findBar>>;

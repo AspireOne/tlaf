@@ -1,7 +1,8 @@
 /**
- * What the extension's three parts tell each other:
+ * What the extension's parts tell each other:
  *
  *   page (inside Meet, hears the audio) <-> content (the bar) <-> background (uploads)
+ *                      connection (the extension's own page) <-> background
  */
 
 /** One stretch of a channel's sound. Samples are 16-bit at `settings.recording.sampleRate`. */
@@ -40,30 +41,37 @@ export type PageEvent =
   /** The last event of a recording: everything before it has been sent. */
   | { type: "stopped" };
 
-/** Something to send to the server. Kept in IndexedDB until the server has it. */
-export type Upload =
+/** One recording, and the server it was started on. It goes to no other one, whatever the
+ * extension is connected to by the time it is sent. */
+export type Take = { server: string; takeId: number };
+
+/** Something to send to the take's server. Kept in IndexedDB until the server has it. */
+export type Upload = Take & UploadContent;
+
+type UploadContent =
   | {
       type: "audio";
-      takeId: number;
       seq: number;
       channel: string;
       startMs: number;
       /** Extension messages are JSON, so the samples travel as base64. */
       samples: string;
     }
-  | { type: "activity"; takeId: number; activity: Activity }
-  | { type: "finish"; takeId: number };
+  | { type: "activity"; activity: Activity }
+  | { type: "finish" };
 
 /** Sent over the port that a tab keeps open until the server has its whole recording. */
 export type RecorderMessage =
   /** Always the first one. While `isRecording`, the background ends the take if the port closes. */
-  | { type: "follow"; takeId: number; meetCode: string; isRecording: boolean }
+  | ({ type: "follow"; meetCode: string; isRecording: boolean } & Take)
   | { type: "upload"; upload: Upload };
 
 /** What stands in the way of uploading. */
 export type UploadProblem =
   | "offline"
   | "signed-out"
+  /** The browser no longer lets the extension talk to the server. */
+  | "no-access"
   /** Another account is signed in than the one that recorded. */
   | "other-account"
   /** The server cannot be reached and the disk is full, so there is nowhere to keep the audio. */
@@ -81,6 +89,8 @@ export type BackgroundMessage =
 export type StartRequest = { type: "start-recording"; meetCode: string; title: string | null };
 
 type StartFailure =
+  | "not-connected"
+  | "no-access"
   | "signed-out"
   | "already-recording"
   | "already-recording-here"
@@ -96,12 +106,51 @@ export type RecordingFailure =
   | "meeting-deleted";
 
 export type StartReply =
-  | { ok: true; meetingId: string; takeId: number }
+  | ({ ok: true; meetingId: string } & Take)
   | { ok: false; reason: StartFailure };
 
-type OpenAppRequest = { type: "open-app"; path: string };
+/** Without a `server`, the connected one. */
+type OpenAppRequest = { type: "open-app"; path: string; server?: string | undefined };
 
-export type BackgroundRequest = StartRequest | OpenAppRequest;
+/** Only the extension's own page may ask for these. */
+export type ConnectionRequest =
+  /** Answered with a `ConnectionState`. */
+  | { type: "read-connection" }
+  /** Answered with a `ConnectReply`. */
+  | { type: "connect"; server: string }
+  | { type: "disconnect" }
+  /** Gives up what still waits for a server that will not come back. */
+  | { type: "discard"; server: string };
+
+export type BackgroundRequest =
+  | StartRequest
+  | OpenAppRequest
+  | { type: "open-connection" }
+  | ConnectionRequest;
+
+/** What an address answers with. */
+export type ServerStatus =
+  | "ready"
+  | "signed-out"
+  | "no-access"
+  | "offline"
+  /** Something answers there, but it is not Tl;Af. */
+  | "not-tlaf";
+
+export type ConnectReply =
+  | { ok: true }
+  | { ok: false; reason: Exclude<ServerStatus, "ready" | "signed-out"> };
+
+/** A server that recordings still wait for, although the extension is not connected to it. */
+export type Backlog = { server: string; problem: UploadProblem | null; isRecording: boolean };
+
+export type ConnectionState = {
+  connected: { server: string; status: ServerStatus } | null;
+  backlogs: Backlog[];
+};
+
+export const sendToBackground = async <Reply = void>(request: BackgroundRequest): Promise<Reply> =>
+  await chrome.runtime.sendMessage<BackgroundRequest, Reply>(request);
 
 export const RECORDER_PORT = "recorder";
 

@@ -1,10 +1,9 @@
 import { settings } from "@tlaf/settings";
 import createClient, { type Middleware } from "openapi-fetch";
 
-import type { components, paths } from "#generated/api-schema.ts";
+import { hasAccess } from "#/shared/server-address.ts";
 
-/** The address of the app this build of the extension belongs to; `scripts/build.ts` fills it in. */
-declare const APP_URL: string;
+import type { components, paths } from "#generated/api-schema.ts";
 
 export type ErrorCode = components["schemas"]["Error"]["code"];
 
@@ -24,6 +23,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The browser does not let the extension talk to this server. Without this check, that would
+ * look as if the server were down. */
+export class NoAccessError extends Error {
+  override name = "NoAccessError";
+}
+
 /** Our server answers with JSON or with nothing. */
 const isOurs = ({ status, headers }: Response) =>
   status === 204 || headers.get("content-type")?.startsWith("application/json") === true;
@@ -41,15 +46,19 @@ const throwErrors: Middleware = {
   },
 };
 
-/** Signed in through the web app: the browser sends its cookie along. */
-export const api = createClient<paths>({
-  baseUrl: APP_URL,
-  credentials: "include",
-  fetch: (request) =>
-    fetch(request, {
-      signal: AbortSignal.timeout(settings.recording.uploadTimeoutSeconds * 1000),
-    }),
-});
-api.use(throwErrors);
-
-export const appUrl = (path: string) => new URL(path, APP_URL).href;
+/** Signed in through the server's web app: the browser sends its cookie along. */
+export function createApi(
+  server: string,
+  timeoutSeconds: number = settings.recording.uploadTimeoutSeconds,
+) {
+  const api = createClient<paths>({
+    baseUrl: server,
+    credentials: "include",
+    async fetch(request) {
+      if (!(await hasAccess(server))) throw new NoAccessError(`No access to ${server}`);
+      return fetch(request, { signal: AbortSignal.timeout(timeoutSeconds * 1000) });
+    },
+  });
+  api.use(throwErrors);
+  return api;
+}

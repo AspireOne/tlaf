@@ -5,24 +5,35 @@ import { samplesToBase64 } from "#/shared/base64.ts";
 import {
   listenAcross,
   sendAcross,
+  sendToBackground,
   type BackgroundMessage,
   type BackgroundRequest,
   type PageEvent,
   type SoundTrouble,
   type StartReply,
+  type Take,
   type UploadProblem,
 } from "#/shared/messages.ts";
-import { readAwaitedMeetings, readPlacement, savePlacement, watchStage } from "#/shared/storage.ts";
+import {
+  readAwaitedMeetings,
+  readPlacement,
+  readServer,
+  savePlacement,
+  watchServer,
+  watchStage,
+} from "#/shared/storage.ts";
 
 import { openBackgroundLink, type BackgroundLink } from "./background-link.ts";
 import { readMeetingTitle } from "./meeting-title.ts";
 import { createWidget } from "./widget.ts";
 
+import type { View } from "./views.ts";
+
 const SLOW_START_MS = 4000;
 
 type Recording = {
   meetingId: string;
-  takeId: number;
+  take: Take;
   link: BackgroundLink;
   nextSeq: number;
   uploadProblem: UploadProblem | null;
@@ -38,14 +49,15 @@ let running: Recording | null = null;
 /** The finished recording whose fate the bar shows. */
 let shown: Recording | null = null;
 
-const request = async <Reply>(message: BackgroundRequest): Promise<Reply> =>
-  await chrome.runtime.sendMessage<BackgroundRequest, Reply>(message);
-
-const openApp = (path: string) =>
-  void request({ type: "open-app", path }).catch((error: unknown) => {
-    console.error("Tl;Af could not open the app:", error);
+const open = (request: BackgroundRequest) =>
+  void sendToBackground(request).catch((error: unknown) => {
+    console.error("Tl;Af could not open a page:", error);
     widget.show({ view: "failed", reason: "interrupted" });
   });
+
+/** On the server of the recording that the bar shows, if any. */
+const openApp = (path: string) =>
+  open({ type: "open-app", path, server: (running ?? shown)?.take.server });
 
 const widget = createWidget({
   onStart: () => void start(),
@@ -56,6 +68,7 @@ const widget = createWidget({
   },
   onOpenMeeting: (meetingId) => openApp(`/meetings/${meetingId}`),
   onSignIn: () => openApp("/"),
+  onConnect: () => open({ type: "open-connection" }),
   onReload: () => window.location.reload(),
   onClose() {
     shown = null;
@@ -94,7 +107,7 @@ async function start(): Promise<void> {
   widget.show({ view: "starting", isSlow: false });
   const slow = setTimeout(() => widget.show({ view: "starting", isSlow: true }), SLOW_START_MS);
   const title = readMeetingTitle(document.title, code);
-  const reply = await request<StartReply>({
+  const reply = await sendToBackground<StartReply>({
     ...{ type: "start-recording", meetCode: code, title },
   }).catch((error: unknown) => {
     console.error("Tl;Af could not ask its background:", error);
@@ -108,7 +121,7 @@ async function start(): Promise<void> {
     else showCall();
     return;
   }
-  running = open(code, reply);
+  running = follow(code, reply);
   // The call can end while the server is answering, or another one begin.
   if (meetCode === code) sendAcross("to-page", { type: "start" });
   else {
@@ -117,13 +130,14 @@ async function start(): Promise<void> {
   }
 }
 
-function open(code: string, { meetingId, takeId }: { meetingId: string; takeId: number }) {
+function follow(code: string, { meetingId, server, takeId }: { meetingId: string } & Take) {
+  const take = { server, takeId };
   const link = openBackgroundLink(
-    { takeId, meetCode: code },
+    { ...take, meetCode: code },
     { onMessage: (message) => onNews(recording, message), onLost: () => onLost(recording) },
   );
   const recording: Recording = {
-    ...{ meetingId, takeId, link, nextSeq: 0, uploadsAtEnd: 0 },
+    ...{ meetingId, take, link, nextSeq: 0, uploadsAtEnd: 0 },
     ...{ uploadProblem: null, soundTrouble: null },
   };
   return recording;
@@ -195,25 +209,37 @@ function showCall(): void {
     return;
   }
   shown = null;
-  void wasRecordedJustNow(code).then((isContinuing) => {
-    if (code !== meetCode || running != null || isStarting) return;
-    widget.show({ view: "ready", isContinuing });
-  });
+  void describeCall(code)
+    // Starting will say what is wrong.
+    .catch((): View => ({ view: "ready", isContinuing: false }))
+    .then((view) => {
+      if (code === meetCode && running == null && !isStarting) widget.show(view);
+    });
+}
+
+async function describeCall(code: string): Promise<View> {
+  const server = await readServer();
+  if (server == null) return { view: "not-connected" };
+  return { view: "ready", isContinuing: await wasRecordedJustNow(code, server) };
 }
 
 /** Whether recording it again continues the same meeting. */
-async function wasRecordedJustNow(code: string): Promise<boolean> {
+async function wasRecordedJustNow(code: string, server: string): Promise<boolean> {
   const latestEnd = Date.now() - settings.recording.resumeWithinMinutes * 60_000;
-  const meetings = await readAwaitedMeetings().catch(() => new Map<string, never>());
-  return [...meetings.values()].some(
-    ({ meetCode: recorded, endedAt }) =>
-      recorded === code && endedAt != null && endedAt > latestEnd,
+  return [...(await readAwaitedMeetings()).values()].some(
+    ({ meetCode: recorded, take, endedAt }) =>
+      recorded === code && take.server === server && endedAt != null && endedAt > latestEnd,
   );
 }
 
+watchServer(() => {
+  // Neither a recording nor what the bar says after one depends on it.
+  if (meetCode != null && running == null && shown == null && !isStarting) showCall();
+});
+
 function endRecording(): void {
   if (running == null) return;
-  running.link.upload({ type: "finish", takeId: running.takeId });
+  running.link.upload({ type: "finish", ...running.take });
   shown = running;
   shown.uploadsAtEnd = 0;
   running = null;
@@ -251,17 +277,17 @@ function onPageEvent(event: PageEvent): void {
     case "audio": {
       if (running == null) return;
       const { channel, startMs, samples } = event.piece;
-      const { takeId } = running;
+      const { take } = running;
       const seq = running.nextSeq++;
       running.link.upload({
-        ...{ type: "audio", takeId, seq, channel, startMs },
+        ...{ type: "audio", ...take, seq, channel, startMs },
         samples: samplesToBase64(samples),
       });
       return;
     }
     case "activity":
       running?.link.upload({
-        ...{ type: "activity", takeId: running.takeId, activity: event.activity },
+        ...{ type: "activity", ...running.take, activity: event.activity },
       });
       return;
     case "pulse":
@@ -282,9 +308,9 @@ if (!isPageCurrent()) {
   widget.show({ view: "failed", reason: "outdated-page" });
 }
 
-// People sign in in another tab. When they are back, the button should simply work.
+// People sign in or allow access in another tab. When they are back, the button should simply work.
 document.addEventListener("visibilitychange", () => {
   const current = widget.current();
-  const isSignedOut = current.view === "failed" && current.reason === "signed-out";
-  if (!document.hidden && isSignedOut) showCall();
+  if (document.hidden || current.view !== "failed") return;
+  if (current.reason === "signed-out" || current.reason === "no-access") showCall();
 });

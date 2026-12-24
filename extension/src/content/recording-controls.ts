@@ -1,4 +1,5 @@
-import { button, element } from "./elements.ts";
+import { button, element } from "#/shared/elements.ts";
+
 import { createLevelMeter } from "./level-meter.ts";
 
 /** An unanswered question whether to end the recording takes itself back. */

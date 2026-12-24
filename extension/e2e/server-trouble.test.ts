@@ -13,12 +13,12 @@ import {
   server,
   unbroken,
   uploads,
-  useExtension,
+  useServer,
 } from "./harness.ts";
 
 import type { BrowserContext } from "playwright";
 
-useExtension();
+useServer();
 
 const paths = () => uploads().map(({ url }) => url.pathname);
 const isUpload = (path: string) => path.includes("/takes/");
@@ -79,9 +79,9 @@ test("signed out with the tab closed, a notification says once that the recordin
   await meet.close();
   const worker = await background(context);
   const shown = () => worker.evaluate(() => chrome.notifications.getAll());
-  await eventually(async () => expect(Object.keys(await shown())).toEqual(["/"]));
+  await eventually(async () => expect(Object.keys(await shown())).toEqual([`${server.url}/`]));
 
-  await worker.evaluate(() => chrome.notifications.clear("/"));
+  await worker.evaluate((url) => chrome.notifications.clear(`${url}/`), server.url);
   let attempts = 0;
   server.intercept = () => {
     attempts++;

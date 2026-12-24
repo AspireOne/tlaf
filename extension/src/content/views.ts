@@ -7,6 +7,8 @@ import type { NotesStage } from "#/shared/storage.ts";
 
 export type View =
   | { view: "hidden" }
+  /** The extension does not know yet which server to record to. */
+  | { view: "not-connected" }
   /** `isContinuing`: this call was being recorded a moment ago, before a reload for example. */
   | { view: "ready"; isContinuing: boolean }
   | { view: "starting"; isSlow: boolean }
@@ -19,6 +21,8 @@ export type Handlers = {
   onStart: () => void;
   onOpenMeeting: (meetingId: string) => void;
   onSignIn: () => void;
+  /** To the extension's own page, about its server and the access to it. */
+  onConnect: () => void;
   onReload: () => void;
   onClose: () => void;
 };
@@ -44,6 +48,7 @@ const TROUBLE: Record<UploadProblem | SoundTrouble, string> = {
   ...UPLOAD_PROBLEMS,
   offline: "Server neodpovídá. Nahrávám dál, zvuk zatím čeká v prohlížeči.",
   "signed-out": "Odhlásili jste se z Tl;Af. Nahrávám dál, ale zvuk čeká, až se přihlásíte.",
+  "no-access": "Rozšíření ztratilo přístup k serveru. Nahrávám dál, zvuk čeká, až ho povolíte.",
   "unheard-speech":
     "Někdo mluví, ale v nahrávce to není slyšet. Obnovte stránku a připojte se znovu.",
   silence: `Už ${settings.recording.silenceMinutes} minut nic neslyším. Slyšíte ostatní vy?`,
@@ -55,7 +60,11 @@ const WAITING_AFTER_CALL: Record<UploadProblem, string> = {
     "Server neodpovídá. Nahrávka čeká v prohlížeči a odešle se sama, i když tuto kartu zavřete.",
 };
 
+const NOT_CONNECTED = "Rozšíření Tl;Af ještě není připojené k serveru.";
+
 const FAILURES: Record<RecordingFailure, string> = {
+  "not-connected": NOT_CONNECTED,
+  "no-access": "Rozšíření nemá v prohlížeči povolený přístup k serveru Tl;Af.",
   "signed-out": "Nejdřív se přihlaste do Tl;Af.",
   "already-recording": "Hovor už nahrává někdo jiný. Požádejte ho o odkaz na zápis.",
   "already-recording-here": "Tento hovor už nahráváte v jiné kartě.",
@@ -78,9 +87,23 @@ const NOTES: Record<NotesStage, string> = {
 export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Handlers): Face {
   const signIn = { label: "Přihlásit", run: handlers.onSignIn, look: "primary" } as const;
   const retry = { label: "Zkusit znovu", run: handlers.onStart, look: "plain" } as const;
+  const connect = { label: "Připojit", run: handlers.onConnect, look: "primary" } as const;
+  const allow = { ...connect, label: "Povolit" } as const;
   const reload = { label: "Obnovit stránku", run: handlers.onReload, look: "primary" } as const;
 
+  const solutions: Record<UploadProblem | SoundTrouble, Action[]> = {
+    "signed-out": [signIn],
+    "other-account": [signIn],
+    "no-access": [allow],
+    "unheard-speech": [reload],
+    offline: [],
+    storage: [],
+    silence: [],
+  };
+
   switch (state.view) {
+    case "not-connected":
+      return { text: NOT_CONNECTED, tone: "calm", actions: [connect] };
     case "ready": {
       const label = state.isContinuing ? "Pokračovat v nahrávání" : "Nahrávat";
       return {
@@ -97,17 +120,14 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
       if (trouble == null) {
         return { text: null, tone: "calm", actions: [], announcement: "Hovor se nahrává." };
       }
-      const text = TROUBLE[trouble];
-      const actions =
-        trouble === "unheard-speech" ? [reload] : needsSignIn(trouble) ? [signIn] : [];
-      return { text, tone: "trouble", actions };
+      return { text: TROUBLE[trouble], tone: "trouble", actions: solutions[trouble] };
     }
     case "uploading": {
       const { problem } = state;
       if (problem == null) return { text: "Odesílám nahrávku…", tone: "busy", actions: [] };
       return {
         ...{ text: WAITING_AFTER_CALL[problem], tone: "trouble", canClose: true },
-        actions: needsSignIn(problem) ? [signIn] : [],
+        actions: solutions[problem],
       };
     }
     case "notes": {
@@ -124,6 +144,8 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
     case "failed": {
       const { reason } = state;
       const actions: Action[] = {
+        "not-connected": [connect],
+        "no-access": [allow, retry],
         "signed-out": [signIn, retry],
         "already-recording": [retry],
         "already-recording-here": [retry],
@@ -140,6 +162,3 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
     }
   }
 }
-
-const needsSignIn = (trouble: UploadProblem | SoundTrouble) =>
-  trouble === "signed-out" || trouble === "other-account";

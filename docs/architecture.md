@@ -39,7 +39,17 @@ Jobs live in SQLite and survive a restart. A meeting has at most one waiting job
 
 A meeting belongs to whoever recorded it. Others only reach it through its share link, whose token is random and stays the same when access is switched off and on. Accounts are created by invitation, so there is no public registration to protect.
 
-The extension uses the session cookie of the web app. It can, because its manifest names the server's address, and that is why each build belongs to one server.
+The extension uses the session cookie of the web app. Browsers attach it to the requests of an extension that people allowed to talk to the server.
+
+## Connecting the extension
+
+**One build works with every server.** People choose theirs once, and the browser asks them for access to that address only. The extension is connected to one server at a time.
+
+**Every recording keeps the address of the server it was started on.** Its uploads carry it in the browser's storage, and nothing looks at the connected server when sending them. After a change of server, the rest of an older recording still goes where it began, and access to that server is given back once nothing waits for it. Each server has its own upload queue, so one that is down does not hold up another.
+
+**The web app finds the extension by its id**, which is the same in every browser because the build contains a fixed key. That lets the app tell "not installed" from "not connected", and link to the extension's own page, so nobody has to type an address. The price: any website can find out that somebody has the extension, although not which server it uses.
+
+**Only the extension's own page changes the server**, after a click there. A website can propose itself by a link, but the page shows the full address first, cannot be put into a frame, and checks that Tl;Af answers. Plain http to another computer needs an extra yes, because others on the network could listen in.
 
 ## Where a setting lives
 

@@ -2,16 +2,16 @@
 
 `docker-compose.yaml` runs the whole app on one machine:
 
-- **`app`**: the server, with the web app and the extension it was built for. The database and the audio are in the `data` volume.
+- **`app`**: the server, with the web app and the extension to download. The database and the audio are in the `data` volume.
 - **`stt`**: the speech worker. It keeps nothing but the downloaded model, in the `models` volume. It must not be reachable from outside; only `app` calls it.
 
 ## On a server
 
-1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, and `DEEPSEEK_API_KEY`. `PUBLIC_URL` is also needed while the image is built, because the extension only talks to that address. In Coolify, keep it available at build time, and make the key runtime-only.
+1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, and `DEEPSEEK_API_KEY`. Both are only needed at run time, so in Coolify make them runtime-only.
 2. Point a reverse proxy with HTTPS at port 3300 of `app`. Over HTTPS the session cookie is marked secure.
 3. Start it, and open the link to the first account from `docker compose logs app`. Invite the others in the settings.
 
-Everybody installs the extension from the app itself. **After changing `PUBLIC_URL`, they need to download it again.** After an update of the extension, they replace the files in its folder and reload it in `chrome://extensions`; recordings made with the older one still work as long as the API does.
+Everybody installs the extension from the app itself and connects it there. It is the same for every server, so after changing `PUBLIC_URL` nobody downloads it again: they open the app at its new address and click "Připojit rozšíření". Keep the old address working until everybody's last recordings have arrived, because they still go there. After an update of the extension, they replace the files in its folder and reload it in `chrome://extensions`; recordings made with the older one still work as long as the API does.
 
 ## Size
 

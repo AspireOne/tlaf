@@ -1,4 +1,4 @@
-import { element } from "./elements.ts";
+import { element } from "#/shared/elements.ts";
 
 const BARS = 5;
 /** Quieter sounds than this do not move the meter. */

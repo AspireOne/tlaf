@@ -10,15 +10,16 @@ import {
   ring,
   sent,
   server,
-  useExtension,
+  useServer,
 } from "./harness.ts";
 
 import type { BrowserContext } from "playwright";
 
-useExtension();
+useServer();
 
 const questions = () => sent(/\/api\/meetings\//u);
 
+const meetingUrl = () => `${server.url}/meetings/m1`;
 const readNotifications = async (context: BrowserContext) =>
   Object.keys(await (await background(context)).evaluate(() => chrome.notifications.getAll()));
 
@@ -38,19 +39,19 @@ test("after the call the bar follows the notes, and a notification opens them", 
   Object.assign(server.meeting, { status: "ready", hasNotes: true });
   await ring(context, "check-notes");
   await bar.waitFor("Zápis je hotový");
-  await eventually(async () => expect(await readNotifications(context)).toEqual(["/meetings/m1"]));
+  await eventually(async () => expect(await readNotifications(context)).toEqual([meetingUrl()]));
 
   const opened = context.waitForEvent("page");
   await (
     await background(context)
-  ).evaluate(() => {
+  ).evaluate((url) => {
     // Only the browser can click a notification; this is what it does then.
     const { onClicked } = chrome.notifications as unknown as {
       onClicked: { dispatch: (id: string) => void };
     };
-    onClicked.dispatch("/meetings/m1");
-  });
-  expect((await opened).url()).toBe(`${server.url}/meetings/m1`);
+    onClicked.dispatch(url);
+  }, meetingUrl());
+  expect((await opened).url()).toBe(meetingUrl());
 });
 
 test("with the tab closed, the notes are only asked for once all audio has arrived", async () => {
@@ -67,7 +68,7 @@ test("with the tab closed, the notes are only asked for once all audio has arriv
   server.intercept = () => null;
   await eventually(() => expect(finished()).toHaveLength(1));
   await ring(context, "check-notes");
-  await eventually(async () => expect(await readNotifications(context)).toEqual(["/meetings/m1"]));
+  await eventually(async () => expect(await readNotifications(context)).toEqual([meetingUrl()]));
 
   // Nothing is left to ask about.
   const asked = questions().length;
@@ -79,12 +80,13 @@ test("with the tab closed, the notes are only asked for once all audio has arriv
 test("a recording left behind by a crash is ended when the browser starts again", async () => {
   const context = await openBrowser();
   const worker = await background(context);
-  await worker.evaluate(async () => {
-    const left = { meetCode: "abc-defg-hij", takeId: 7, endedAt: null, stage: "transcribing" };
+  await worker.evaluate(async (url) => {
+    const take = { server: url, takeId: 7 };
+    const left = { take, meetCode: "abc-defg-hij", endedAt: null, stage: "transcribing" };
     await chrome.storage.local.set({ "meeting:m1": left });
     const { onStartup } = chrome.runtime as unknown as { onStartup: { dispatch: () => void } };
     onStartup.dispatch();
-  });
+  }, server.url);
   await eventually(() =>
     expect(finished().map(({ url }) => url.pathname)).toEqual(["/api/takes/7/finish"]),
   );
@@ -92,9 +94,11 @@ test("a recording left behind by a crash is ended when the browser starts again"
   // Its notes are waited for like any others.
   Object.assign(server.meeting, { status: "ready", hasNotes: true });
   await ring(context, "check-notes");
-  await eventually(async () => expect(await readNotifications(context)).toEqual(["/meetings/m1"]));
+  await eventually(async () => expect(await readNotifications(context)).toEqual([meetingUrl()]));
   await eventually(async () =>
-    expect(await worker.evaluate(() => chrome.storage.local.get(null))).toEqual({}),
+    expect(await worker.evaluate(() => chrome.storage.local.get(null))).toEqual({
+      server: server.url,
+    }),
   );
 });
 
@@ -116,5 +120,5 @@ test("while another account is signed in, the notes are still waited for", async
   Object.assign(server.meeting, { status: "ready", hasNotes: true });
   await ring(context, "check-notes");
 
-  await eventually(async () => expect(await readNotifications(context)).toEqual(["/meetings/m1"]));
+  await eventually(async () => expect(await readNotifications(context)).toEqual([meetingUrl()]));
 });

@@ -1,8 +1,16 @@
 import { UPLOAD_PROBLEMS } from "#/shared/texts.ts";
 
-import type { UploadProblem } from "#/shared/messages.ts";
+import type { Trouble } from "./upload-queue.ts";
 
-type Status = { isRecording: boolean; waiting: number; problem: UploadProblem | null };
+type Status = {
+  /** The connected server, if any. */
+  server: string | null;
+  /** Whether the browser lets the extension talk to it. */
+  isAllowed: boolean;
+  isRecording: boolean;
+  waiting: number;
+  trouble: Trouble | null;
+};
 
 const CORAL = "#ff5a4f";
 const AMBER = "#f5b44c";
@@ -19,14 +27,23 @@ export async function showOnToolbar(status: Status): Promise<void> {
   ]);
 }
 
-function describe({ isRecording, waiting, problem }: Status) {
-  const trouble = problem == null ? "" : ` ${UPLOAD_PROBLEMS[problem]}`;
-  const color = problem == null ? null : AMBER;
+function describe({ server, isAllowed, isRecording, waiting, trouble }: Status) {
+  const problem = trouble == null ? "" : ` ${UPLOAD_PROBLEMS[trouble.problem]}`;
+  // Of another server than the one people know they use.
+  const where = trouble == null || trouble.server === server ? "" : ` (${trouble.server})`;
   if (isRecording) {
-    return { text: "REC", color: color ?? CORAL, title: `Tl;Af nahrává hovor.${trouble}` };
+    const color = trouble == null ? CORAL : AMBER;
+    return { text: "REC", color, title: `Tl;Af nahrává hovor.${problem}${where}` };
   }
-  if (waiting === 0) return { text: "", color: GREY, title: "Otevřít Tl;Af" };
-  return problem == null
-    ? { text: "↑", color: GREY, title: "Tl;Af odesílá nahrávku." }
-    : { text: "!", color: AMBER, title: `Tl;Af:${trouble}` };
+  if (trouble != null) return { text: "!", color: AMBER, title: `Tl;Af:${problem}${where}` };
+  if (server == null) {
+    const title = "Tl;Af ještě není připojené k serveru. Klikněte a připojte ho.";
+    return { text: "!", color: AMBER, title };
+  }
+  if (!isAllowed) {
+    const title = `Tl;Af nemá v prohlížeči přístup k ${server}. Klikněte a povolte ho.`;
+    return { text: "!", color: AMBER, title };
+  }
+  if (waiting > 0) return { text: "↑", color: GREY, title: "Tl;Af odesílá nahrávku." };
+  return { text: "", color: GREY, title: "Otevřít Tl;Af" };
 }

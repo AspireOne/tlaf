@@ -2,10 +2,9 @@ import {
   RECORDER_PORT,
   type BackgroundMessage,
   type RecorderMessage,
+  type Take,
   type Upload,
 } from "#/shared/messages.ts";
-
-type Take = { takeId: number; meetCode: string };
 
 type LinkEvents = {
   onMessage: (message: Exclude<BackgroundMessage, { type: "accepted" }>) => void;
@@ -19,7 +18,10 @@ export type BackgroundLink = ReturnType<typeof openBackgroundLink>;
  * Carries one take's uploads to the background. Browsers restart an extension's background now
  * and then, so everything is kept here until the background says that it has it.
  */
-export function openBackgroundLink(take: Take, { onMessage, onLost }: LinkEvents) {
+export function openBackgroundLink(
+  take: Take & { meetCode: string },
+  { onMessage, onLost }: LinkEvents,
+) {
   const unaccepted: Upload[] = [];
   let hasEnded = false;
   /** Null once it is no longer needed. */

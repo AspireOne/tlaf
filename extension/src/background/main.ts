@@ -2,44 +2,57 @@ import {
   RECORDER_PORT,
   type BackgroundMessage,
   type BackgroundRequest,
+  type ConnectionRequest,
+  type ConnectionState,
+  type ConnectReply,
   type RecorderMessage,
   type StartReply,
   type StartRequest,
+  type Take,
   type Upload,
 } from "#/shared/messages.ts";
+import { hasAccess } from "#/shared/server-address.ts";
+import { readServer } from "#/shared/storage.ts";
 
-import { api, ApiError, appUrl } from "./api-client.ts";
+import { ApiError, createApi, NoAccessError } from "./api-client.ts";
+import {
+  checkServer,
+  connect,
+  disconnect,
+  registerAppScript,
+  releaseAccess,
+  runAppScript,
+  runInOpenTabs,
+} from "./connection.ts";
 import { createNotesWatch } from "./notes-watch.ts";
-import { notifyAboutNotes, notifySignedOut, withdrawSignedOut } from "./notifications.ts";
+import { notifyAboutNotes, notifySignedOut } from "./notifications.ts";
 import { showOnToolbar } from "./toolbar.ts";
 import { createUploadQueue } from "./upload-queue.ts";
 
-/** Set in storage once people know, because this script is restarted for every attempt. */
-const TOLD_SIGNED_OUT = "told-signed-out";
-
 /** A Meet tab that records, or whose recording is still being sent. */
-type Recorder = { takeId: number; meetCode: string; isRecording: boolean };
+type Recorder = Take & { meetCode: string; isRecording: boolean };
 
-/** Calls whose recording is just starting, and in which tab. */
-const starting = new Map<string, { tabId: number | undefined }>();
+/** Calls whose recording is just starting: where, and in which tab. */
+const starting = new Map<string, { server: string; tabId: number | undefined }>();
 const FOLLOW_MS = 2000;
 
 const recorders = new Map<chrome.runtime.Port, Recorder>();
 
 const queue = createUploadQueue({
   onChange: () => void showState(),
-  onDelivered: (takeId) => tell(takeId, { type: "delivered" }),
-  onDeleted(takeId) {
+  onDelivered: ({ takeId }) => tell(takeId, { type: "delivered" }),
+  onDeleted({ takeId }) {
     tell(takeId, { type: "deleted" });
-    void notes.forget(takeId);
+    void notes.forgetWhere((take) => take.takeId === takeId);
   },
 });
 const notes = createNotesWatch({
-  isDelivered: async (takeId) => (await queue.count(takeId)) === 0,
-  onFinished: (...finished) => void notifyAboutNotes(...finished),
+  isDelivered: async ({ takeId }) => (await queue.count(takeId)) === 0,
+  onFinished: (finished) => void notifyAboutNotes(finished),
+  onForgotten: (server) => void releaseIfUnused(server),
 });
 
-queue.resume();
+void queue.resume();
 void notes.resume();
 void showState();
 
@@ -51,29 +64,21 @@ function tell(takeId: number, message: BackgroundMessage): void {
 }
 
 async function showState(): Promise<void> {
-  for (const { takeId } of recorders.values()) {
-    const waiting = await queue.count(takeId);
-    tell(takeId, { type: "uploads", waiting, problem: queue.problem(takeId) });
+  for (const take of recorders.values()) {
+    const waiting = await queue.count(take.takeId);
+    tell(take.takeId, { type: "uploads", waiting, problem: queue.problem(take) });
   }
   const waiting = await queue.count();
-  // Read after the wait, or an older state could be shown last.
+  const server = await readServer();
+  const isAllowed = server != null && (await hasAccess(server));
+  // Read after the waits, or an older state could be shown last.
   const isRecording = [...recorders.values()].some((recorder) => recorder.isRecording);
-  const problem = queue.problem();
-  await showOnToolbar({ isRecording, waiting, problem });
-  // With the tab closed, nothing else would tell that the recording waits for them.
-  if (problem === "signed-out" && recorders.size === 0) await notifySignedOutOnce();
-  if (problem == null) await forgetSignedOut();
-}
-
-async function notifySignedOutOnce(): Promise<void> {
-  if (TOLD_SIGNED_OUT in (await chrome.storage.session.get(TOLD_SIGNED_OUT))) return;
-  await chrome.storage.session.set({ [TOLD_SIGNED_OUT]: true });
-  await notifySignedOut();
-}
-
-async function forgetSignedOut(): Promise<void> {
-  await chrome.storage.session.remove(TOLD_SIGNED_OUT);
-  await withdrawSignedOut();
+  const troubles = queue.troubles();
+  const trouble = troubles[0] ?? null;
+  await showOnToolbar({ server, isAllowed, isRecording, waiting, trouble });
+  await notifySignedOut(
+    troubles.filter(({ problem }) => problem === "signed-out").map((signedOut) => signedOut.server),
+  );
 }
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -87,15 +92,16 @@ chrome.runtime.onConnect.addListener((port) => {
     const recorder = recorders.get(port);
     recorders.delete(port);
     // The tab was closed or left Meet in the middle of a recording.
-    if (recorder?.isRecording === true) void endTake(recorder.takeId);
+    if (recorder?.isRecording === true) void endTake(recorder);
     else void showState();
   });
 });
 
-async function follow(port: chrome.runtime.Port, { takeId, ...rest }: Recorder): Promise<void> {
-  recorders.set(port, { takeId, ...rest });
+async function follow(port: chrome.runtime.Port, recorder: Recorder): Promise<void> {
+  recorders.set(port, recorder);
+  const { takeId, isRecording } = recorder;
   // The last upload may have left while this background was being restarted.
-  if (!rest.isRecording && (await queue.count(takeId)) === 0) tell(takeId, { type: "delivered" });
+  if (!isRecording && (await queue.count(takeId)) === 0) tell(takeId, { type: "delivered" });
   await showState();
 }
 
@@ -103,7 +109,7 @@ async function accept(port: chrome.runtime.Port, upload: Upload): Promise<void> 
   const recorder = recorders.get(port);
   if (upload.type === "finish") {
     if (recorder != null) recorder.isRecording = false;
-    await endTake(upload.takeId, upload);
+    await endTake(upload);
   } else {
     await queue.add(upload);
   }
@@ -112,8 +118,8 @@ async function accept(port: chrome.runtime.Port, upload: Upload): Promise<void> 
   if (recorders.has(port)) port.postMessage({ type: "accepted" } satisfies BackgroundMessage);
 }
 
-async function endTake(takeId: number, finish: Upload = { type: "finish", takeId }): Promise<void> {
-  await queue.add(finish);
+async function endTake({ server, takeId }: Take, finish?: Upload): Promise<void> {
+  await queue.add(finish ?? { type: "finish", server, takeId });
   await notes.end(takeId).catch(reportNoNotes);
 }
 
@@ -121,22 +127,109 @@ async function endTake(takeId: number, finish: Upload = { type: "finish", takeId
 const reportNoNotes = (error: unknown) =>
   console.error("Nobody will be told when the notes are ready", error);
 
-chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab }, reply) => {
-  if (request.type === "open-app") {
-    void chrome.tabs.create({ url: appUrl(request.path) });
-    return false;
+chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab, origin }, reply) => {
+  switch (request.type) {
+    case "open-app":
+      void openApp(request.path, request.server);
+      return false;
+    case "open-connection":
+      void chrome.runtime.openOptionsPage();
+      return false;
+    case "start-recording":
+      void startRecording(request, tab?.id).then(reply);
+      break;
+    case "read-connection":
+    case "connect":
+    case "disconnect":
+    case "discard":
+      // Meet's tabs also run a part of the extension. Nothing there may redirect recordings.
+      if (origin !== location.origin) return false;
+      void manageConnection(request).then(reply);
   }
-  void startRecording(request, tab?.id).then(reply);
   // Keeps the channel open for the reply.
   return true;
 });
 
-chrome.action.onClicked.addListener(() => void chrome.tabs.create({ url: appUrl("/") }));
+chrome.action.onClicked.addListener(() => void openWhatHelps());
+
+/** The app, unless something can only be seen or solved on the extension's own page. */
+async function openWhatHelps(): Promise<void> {
+  const server = await readServer();
+  const isAllowed = server != null && (await hasAccess(server));
+  const isOtherInTrouble = queue.troubles().some((trouble) => trouble.server !== server);
+  if (isAllowed && !isOtherInTrouble) await openApp("/");
+  else await chrome.runtime.openOptionsPage();
+}
+
+async function openApp(path: string, server?: string): Promise<void> {
+  const base = server ?? (await readServer());
+  if (base == null) await chrome.runtime.openOptionsPage();
+  else await chrome.tabs.create({ url: new URL(path, base).href });
+}
+
+async function manageConnection(
+  request: ConnectionRequest,
+): Promise<ConnectionState | ConnectReply | undefined> {
+  if (request.type === "read-connection") return readConnection();
+  const before = await readServer();
+  let reply: ConnectReply | undefined;
+  switch (request.type) {
+    case "connect":
+      reply = await connect(request.server);
+      // Unless it is one now, it need not be reached.
+      await releaseIfUnused(request.server);
+      break;
+    case "disconnect":
+      await disconnect();
+      break;
+    case "discard":
+      await queue.discard(request.server);
+      await notes.forgetWhere(({ server }) => server === request.server);
+      await releaseIfUnused(request.server);
+  }
+  if (before != null) await releaseIfUnused(before);
+  await showState();
+  return reply;
+}
+
+async function readConnection(): Promise<ConnectionState> {
+  const server = await readServer();
+  const others = (await queue.servers()).filter((other) => other !== server);
+  const troubles = queue.troubles();
+  return {
+    connected: server == null ? null : { server, status: await checkServer(server) },
+    backlogs: others.map((other) => ({
+      server: other,
+      problem: troubles.find((trouble) => trouble.server === other)?.problem ?? null,
+      isRecording: [...recorders.values()].some((r) => r.isRecording && r.server === other),
+    })),
+  };
+}
+
+const releaseIfUnused = async (server: string) =>
+  releaseAccess(server, [
+    ...[...starting.values(), ...recorders.values()].map((recording) => recording.server),
+    ...(await queue.servers()),
+    ...(await notes.servers()),
+  ]);
+
+// Also when people change it in the browser's settings.
+chrome.permissions.onRemoved.addListener(() => void showState());
+chrome.permissions.onAdded.addListener(() => void useNewAccess());
+
+async function useNewAccess(): Promise<void> {
+  await queue.resume();
+  const server = await readServer();
+  if (server != null) await runAppScript(server);
+  await showState();
+}
 
 async function startRecording(
   { meetCode, title }: StartRequest,
   tabId: number | undefined,
 ): Promise<StartReply> {
+  const server = await readServer();
+  if (server == null) return { ok: false, reason: "not-connected" };
   // The server would take a second tab of ours for the same recorder after a reload.
   const isRecordedElsewhere = [...recorders].some(
     ([port, recorder]) =>
@@ -146,22 +239,24 @@ async function startRecording(
   if (isRecordedElsewhere || (other != null && other.tabId !== tabId)) {
     return { ok: false, reason: "already-recording-here" };
   }
-  const attempt = { tabId };
+  const attempt = { server, tabId };
   starting.set(meetCode, attempt);
   const release = () => {
     // Not a later attempt of the same tab.
     if (starting.get(meetCode) === attempt) starting.delete(meetCode);
   };
   try {
-    const { data } = await api.POST("/api/recordings", { body: { meetCode, title } });
+    const { data } = await createApi(server).POST("/api/recordings", { body: { meetCode, title } });
     if (data == null) throw new Error("The server answered without a take");
-    await notes.begin(data.meetingId, { meetCode, takeId: data.takeId }).catch(reportNoNotes);
+    const { meetingId, takeId } = data;
+    await notes.begin(meetingId, { take: { server, takeId }, meetCode }).catch(reportNoNotes);
     // By then the tab has said that it records, or it is gone.
     setTimeout(release, FOLLOW_MS);
-    return { ok: true, ...data };
+    return { ok: true, server, meetingId, takeId };
   } catch (error) {
     release();
     console.error("Could not start recording", error);
+    if (error instanceof NoAccessError) return { ok: false, reason: "no-access" };
     if (!(error instanceof ApiError) || error.code == null) return { ok: false, reason: "offline" };
     if (error.code === "signed_out") return { ok: false, reason: "signed-out" };
     if (error.code === "already_recording") return { ok: false, reason: "already-recording" };
@@ -171,27 +266,29 @@ async function startRecording(
 
 chrome.runtime.onStartup.addListener(() => void endOpenTakes());
 // In this order: the bar then knows that the recording it was cut off from can be continued.
-chrome.runtime.onInstalled.addListener(() => void endOpenTakes().then(injectIntoOpenTabs));
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  void endOpenTakes().then(joinOpenTabs);
+  // Recording needs a server first.
+  if (reason === "install") void chrome.runtime.openOptionsPage();
+});
 
 /** No recording outlives the browser or this version of the extension, so its end is certain. */
 async function endOpenTakes(): Promise<void> {
-  for (const takeId of await notes.readOpenTakes()) await endTake(takeId);
+  for (const take of await notes.readOpenTakes()) await endTake(take);
 }
 
 /** Browsers only run content scripts in pages opened after the extension was installed. */
-async function injectIntoOpenTabs(): Promise<void> {
+async function joinOpenTabs(): Promise<void> {
   // An old copy can still connect in the moment before it is cut off. It will not say goodbye.
   for (const port of recorders.keys()) port.disconnect();
   recorders.clear();
   void showState();
   for (const { matches = [], js = [] } of chrome.runtime.getManifest().content_scripts ?? []) {
     // Too late for the script that must run before Meet's own: the bar asks for a reload instead.
-    if (js.includes("page.js")) continue;
-    for (const { id } of await chrome.tabs.query({ url: matches })) {
-      if (id == null) continue;
-      await chrome.scripting
-        .executeScript({ target: { tabId: id }, files: js })
-        .catch((error: unknown) => console.warn("Could not reach an open tab", error));
-    }
+    if (!js.includes("page.js")) await runInOpenTabs(matches, js);
   }
+  const server = await readServer();
+  if (server == null) return;
+  await registerAppScript(server);
+  await runAppScript(server);
 }

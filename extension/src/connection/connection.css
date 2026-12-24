@@ -1,0 +1,291 @@
+@font-face {
+  font-family: "Figtree Variable";
+  font-weight: 300 900;
+  src: url("fonts/figtree-latin-wght-normal.woff2") format("woff2");
+}
+
+/* Czech letters with their accents. */
+@font-face {
+  font-family: "Figtree Variable";
+  font-weight: 300 900;
+  src: url("fonts/figtree-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF;
+}
+
+/* The colors of the web app, see web/app/app.css. */
+:root {
+  color-scheme: light dark;
+  --background: oklch(0.975 0.004 260);
+  --foreground: oklch(0.24 0.015 270);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.26 0.018 270);
+  --primary-foreground: oklch(0.99 0 0);
+  --muted: oklch(0.955 0.005 260);
+  --muted-foreground: oklch(0.5 0.018 265);
+  --destructive: oklch(0.55 0.2 27);
+  --border: oklch(0.91 0.007 260);
+  --input: oklch(0.86 0.01 260);
+  --ring: oklch(0.6 0.13 245);
+  --good: oklch(0.52 0.1 165);
+  --warning: oklch(0.66 0.15 55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.19 0.008 270);
+    --foreground: oklch(0.95 0.005 260);
+    --card: oklch(0.23 0.01 270);
+    --primary: oklch(0.94 0.005 260);
+    --primary-foreground: oklch(0.22 0.015 270);
+    --muted: oklch(0.29 0.012 270);
+    --muted-foreground: oklch(0.72 0.012 262);
+    --destructive: oklch(0.7 0.17 25);
+    --border: oklch(0.32 0.012 270);
+    --input: oklch(0.4 0.014 270);
+    --ring: oklch(0.68 0.12 240);
+    --good: oklch(0.72 0.11 165);
+    --warning: oklch(0.78 0.13 65);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 10vh, 6rem) 1rem 3rem;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    400 1rem/1.5 "Figtree Variable",
+    system-ui,
+    sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 1.25rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+header img {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+main,
+section,
+form,
+li {
+  display: grid;
+  gap: 1rem;
+}
+
+section:empty {
+  display: none;
+}
+
+section,
+dialog {
+  padding: clamp(1rem, 5vw, 1.75rem);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+p {
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+strong {
+  color: var(--foreground);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Never cut short: people decide by it where their recordings go. */
+.address {
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: flex;
+  gap: 0.625rem;
+  color: var(--foreground);
+}
+
+.status::before {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-top: 0.45rem;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  content: "";
+}
+
+.status[data-tone="good"]::before {
+  background: var(--good);
+}
+
+.status[data-tone="trouble"]::before {
+  background: var(--warning);
+}
+
+.note {
+  padding-left: 0.875rem;
+  border-left: 3px solid var(--warning);
+  color: var(--foreground);
+}
+
+.error {
+  color: var(--destructive);
+}
+
+label {
+  margin-bottom: -0.625rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+input {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: 0.625rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+input::placeholder {
+  color: var(--muted-foreground);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms;
+}
+
+.primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.primary:hover {
+  background: color-mix(in oklch, var(--primary) 80%, transparent);
+}
+
+.primary[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.outline {
+  border-color: var(--input);
+  background: transparent;
+  color: inherit;
+}
+
+.outline:hover {
+  background: var(--muted);
+}
+
+.destructive {
+  background: color-mix(in oklch, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+}
+
+.destructive:hover {
+  background: color-mix(in oklch, var(--destructive) 22%, transparent);
+}
+
+:is(input, button, .button):focus-visible {
+  border-color: var(--ring);
+  outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent);
+  outline-offset: 0;
+}
+
+ul {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  gap: 0.625rem;
+}
+
+li + li {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+dialog {
+  gap: 1rem;
+  width: min(26rem, 100vw - 2rem);
+  margin: auto;
+  color: inherit;
+}
+
+dialog[open] {
+  display: grid;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

@@ -2,10 +2,7 @@
 # PUBLIC_URL. See docs/deployment.md.
 services:
   app:
-    build:
-      context: .
-      args:
-        PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3300}
+    build: .
     restart: unless-stopped
     depends_on: [stt]
     environment:

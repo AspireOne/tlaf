@@ -10,12 +10,12 @@ import {
   server,
   unbroken,
   uploads,
-  useExtension,
+  useServer,
 } from "./harness.ts";
 
 import type { Activity } from "#/shared/messages.ts";
 
-useExtension();
+useServer();
 
 const paths = () => uploads().map(({ url }) => url.pathname);
 const channelOf = ({ url }: { url: URL }) => url.searchParams.get("channel");

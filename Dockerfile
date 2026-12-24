@@ -17,9 +17,7 @@ FROM base AS build
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY extension extension
 COPY web web
-# The extension only talks to the server it was built for.
-ARG PUBLIC_URL
-RUN PUBLIC_URL="$PUBLIC_URL" pnpm --filter extension build && pnpm --filter web build
+RUN pnpm --filter extension build && pnpm --filter web build
 
 FROM base AS server-dependencies
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter server...

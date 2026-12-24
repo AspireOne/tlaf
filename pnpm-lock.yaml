@@ -183,6 +183,9 @@ settings:
 
 catalogs:
   default:
+    '@fontsource-variable/figtree':
+      specifier: ^5.2.10
+      version: 5.3.1
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.12
@@ -269,6 +272,9 @@ importers:
 
   extension:
     dependencies:
+      '@fontsource-variable/figtree':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@tlaf/settings':
         specifier: workspace:*
         version: link:../settings
@@ -360,7 +366,7 @@ importers:
         specifier: ^1.9.0
         version: 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/figtree':
-        specifier: ^5.2.10
+        specifier: 'catalog:'
         version: 5.3.1
       '@tanstack/react-query':
         specifier: ^5.108.6

@@ -31,7 +31,7 @@ const config: KnipConfig = {
       ],
     },
     extension: {
-      entry: ["src/{page,content,background}/main.ts!", "scripts/*.ts!"],
+      entry: ["src/{page,content,background,app,connection}/main.ts!", "scripts/*.ts!"],
       project: ["src/**/*.ts!", "scripts/*.ts!", "generated/*.ts!"],
     },
     // Python; uv runs it.

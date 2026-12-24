@@ -5,7 +5,9 @@ import { settings } from "@tlaf/settings";
 import { expect, test } from "vitest";
 
 import {
+  allowLocalServers,
   background,
+  connect,
   copyExtension,
   eventually,
   finished,
@@ -18,12 +20,12 @@ import {
   server,
   unbroken,
   uploads,
-  useExtension,
+  useServer,
 } from "./harness.ts";
 
 import type { BrowserContext, Page } from "playwright";
 
-useExtension();
+useServer();
 
 const readVersion = (app: Page) =>
   app.evaluate(() => document.documentElement.dataset["tlafExtension"]);
@@ -55,7 +57,9 @@ test("pages opened before the extension or its update learn about it, and calls 
   if (app == null) throw new Error("The app is open");
   const { meet, bar } = await openCall(context);
 
+  await allowLocalServers(context);
   await installExtension(context, extension);
+  await connect(context);
   await eventually(async () => expect(await readVersion(app)).toBe(settings.extension.version));
   await bar.waitFor("Nahrávat půjde, až obnovíte stránku");
   await bar.press("Obnovit stránku");
@@ -69,21 +73,6 @@ test("pages opened before the extension or its update learn about it, and calls 
   await eventually(async () => expect(await readVersion(app)).toBe("9.8.7"));
   await bar.waitFor("Nahrávat půjde, až obnovíte stránku");
   expect(await meet.locator("tlaf-widget").count()).toBe(1);
-});
-
-test("only the app's own pages learn that the extension is there", async () => {
-  const context = await openBrowser();
-  const other = await context.newPage();
-  // Another program on the same computer: the same host, another port.
-  const url = new URL(server.url);
-  url.port = "1234";
-  await context.route(`${url.origin}/**`, (route) =>
-    route.fulfill({ contentType: "text/html", body: "<title>Something else</title>" }),
-  );
-  await other.goto(url.href);
-  expect(await other.evaluate(() => "tlafExtension" in document.documentElement.dataset)).toBe(
-    false,
-  );
 });
 
 /** What browsers do to a background that has nothing to do, or takes too much memory. */
@@ -128,30 +117,4 @@ test("nothing is lost when the background stops while the disk is full and the s
   await meet.close();
   await eventually(() => expect(finished()).toHaveLength(1));
   expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());
-});
-
-/** The background of version 1.0, as far as its saved uploads go. */
-const FIRST_BACKGROUND = `
-  const opening = indexedDB.open("tlaf", 1);
-  opening.onupgradeneeded = () => {
-    const uploads = opening.result.createObjectStore("uploads", { autoIncrement: true });
-    uploads.add({ type: "finish", takeId: 3 });
-  };
-  opening.onsuccess = () => { opening.result.close(); globalThis.isSaved = true; };
-`;
-
-test("uploads that waited in the first version of the extension are sent after its update", async () => {
-  const extension = await copyExtension();
-  const current = await readFile(join(extension, "background.js"));
-  await writeFile(join(extension, "background.js"), FIRST_BACKGROUND);
-  const context = await openBareBrowser();
-  await installExtension(context, extension);
-  const worker = await background(context);
-  await eventually(async () =>
-    expect(await worker.evaluate(() => "isSaved" in globalThis)).toBe(true),
-  );
-
-  await writeFile(join(extension, "background.js"), current);
-  await installExtension(context, extension);
-  await eventually(() => expect(sent(/\/takes\/3\/finish$/u)).toHaveLength(1));
 });

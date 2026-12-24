@@ -18,7 +18,7 @@ docker compose up --build --detach
 docker compose logs app   # shows the link that creates the first account
 ```
 
-Open the link, then follow the steps on the page to install the extension in Chrome or Brave. The first start also downloads the speech model, about 1 GB.
+Open the link, then follow the steps on the page to install the extension in Chrome or Brave and connect it. The first start also downloads the speech model, about 1 GB.
 
 The speech worker needs 2 GB of memory. An eight-core laptop processor transcribes about nine times faster than people talk, and does so during the call, so the notes are ready soon after it ends.
 

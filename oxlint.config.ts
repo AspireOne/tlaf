@@ -69,7 +69,7 @@ export default defineConfig({
       { type: "server-shared", pattern: "server/src/shared" },
       {
         type: "extension-part",
-        pattern: "extension/src/(page|content|background)",
+        pattern: "extension/src/(page|content|background|app|connection)",
         capture: ["part"],
       },
       { type: "extension-shared", pattern: "extension/src/shared" },
@@ -638,7 +638,7 @@ export default defineConfig({
                 allow: { to: { element: { type: "server-shared" } } },
               },
               {
-                // The three parts run in different worlds and only exchange messages.
+                // The parts run in different worlds and only exchange messages.
                 from: { element: { type: "extension-part" } },
                 allow: {
                   to: [

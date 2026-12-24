@@ -18,17 +18,18 @@ pnpm --filter server accounts reset-password EMAIL
 
 - Use pnpm only.
 - Do not run formatters yourself. The pre-commit hook formats and lints staged files, then runs `pnpm check`.
+- The extension records to the server it is connected to. The web app's settings lead to its page, where you switch between development and Docker. Both are `localhost`, so they share the session cookie: signing in to one signs you out of the other.
 - The extension's browser tests need Playwright's Chromium: `pnpm --filter extension exec playwright install chromium`.
 
 ## Layout
 
-| Package      | What it is                                                                                                              |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `settings/`  | Every value worth tuning, for all packages. Secrets and what differs per machine are environment variables instead.     |
-| `server/`    | Hono, Kysely on SQLite, pino. Node runs the TypeScript directly: erasable syntax only, `.ts` in imports.                |
-| `stt/`       | The speech worker in Python. Keeps nothing; every request brings its audio and settings.                                |
-| `web/`       | React 19, TanStack Router and Query, Tailwind 4, shadcn/ui on Base UI.                                                  |
-| `extension/` | Manifest V3. `page/` runs inside Meet, `content/` shows the button, `background/` uploads. They only exchange messages. |
+| Package      | What it is                                                                                                                                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings/`  | Every value worth tuning, for all packages. Secrets and what differs per machine are environment variables instead.                                                                                             |
+| `server/`    | Hono, Kysely on SQLite, pino. Node runs the TypeScript directly: erasable syntax only, `.ts` in imports.                                                                                                        |
+| `stt/`       | The speech worker in Python. Keeps nothing; every request brings its audio and settings.                                                                                                                        |
+| `web/`       | React 19, TanStack Router and Query, Tailwind 4, shadcn/ui on Base UI.                                                                                                                                          |
+| `extension/` | Manifest V3. `page/` runs inside Meet, `content/` shows the bar, `background/` uploads, `connection/` is the page that connects it to a server, `app/` tells the web app about it. They only exchange messages. |
 
 The packages never import each other, except `settings/`. The API contract is generated and committed: zod schemas on the server's routes → `server/openapi.json` → typed clients in `web/` and `extension/`. `pnpm check` regenerates it, and a commit fails when it changed.
 

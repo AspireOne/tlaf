@@ -3,6 +3,7 @@ import { defineProject } from "vitest/config";
 export default defineProject({
   test: {
     name: "extension",
+    globalSetup: ["e2e/build-extension.ts"],
     include: ["src/**/*.test.ts", "e2e/**/*.test.ts"],
     // The browser tests record several real seconds.
     testTimeout: 60_000,

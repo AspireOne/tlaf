@@ -12,10 +12,10 @@ import {
   server,
   unbroken,
   uploads,
-  useExtension,
+  useServer,
 } from "./harness.ts";
 
-useExtension();
+useServer();
 
 test("a call that ends while the server is slow to answer leaves no recording running", async () => {
   const { meet, bar } = await openCall(await openBrowser());

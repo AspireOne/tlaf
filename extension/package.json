@@ -7,10 +7,11 @@
     "#generated/*": "./generated/*"
   },
   "scripts": {
-    "build": "node --env-file-if-exists=../.env scripts/build.ts",
+    "build": "node scripts/build.ts",
     "api:sync": "openapi-typescript ../server/openapi.json -o generated/api-schema.ts"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "catalog:",
     "@tlaf/settings": "workspace:*",
     "fflate": "^0.8.2",
     "idb": "^8.0.3",

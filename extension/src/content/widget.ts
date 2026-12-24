@@ -1,4 +1,5 @@
-import { button, element, logo } from "./elements.ts";
+import { button, element, logo } from "#/shared/elements.ts";
+
 import { enter, leave, move, resize } from "./motion.ts";
 import { makeMovable } from "./placement.ts";
 import { createRecordingControls } from "./recording-controls.ts";
@@ -139,6 +140,7 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
 function needsAttention(state: View): boolean {
   switch (state.view) {
     case "hidden":
+    case "not-connected":
     case "ready":
     case "starting":
       return false;

@@ -3,7 +3,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Upload } from "#/shared/messages.ts";
 
 interface UploadsSchema extends DBSchema {
-  uploads: { key: number; value: Upload; indexes: { takeId: number } };
+  uploads: { key: number; value: Upload; indexes: { server: string; takeId: number } };
 }
 
 type Stored = {
@@ -12,6 +12,8 @@ type Stored = {
   upload: Upload;
   remove: () => Promise<void>;
 };
+
+export type UploadStore = ReturnType<typeof createUploadStore>;
 
 /**
  * The uploads that wait, oldest first. They are in IndexedDB, so a restarted browser still has
@@ -65,26 +67,61 @@ export function createUploadStore() {
     /** Tries again to save what is only in memory. */
     save,
 
-    /** Whether something is only in memory because it could not be saved. */
-    hasUnsaved: () => !isSaving && unsaved.length > 0,
+    /** Whether something for the server is only in memory because it could not be saved. */
+    hasUnsaved: (server: string) => !isSaving && unsaved.some((upload) => upload.server === server),
 
-    /** The oldest upload after the given key, without the takes to skip. */
-    async findNext(after: number, skippedTakes: ReadonlySet<number>): Promise<Stored | null> {
+    /** The server's oldest upload after the given key, without the takes to skip. */
+    async findNext(
+      server: string,
+      after: number,
+      skippedTakes: ReadonlySet<number>,
+    ): Promise<Stored | null> {
       try {
         const db = await openDatabase();
-        const range = IDBKeyRange.lowerBound(after, true);
-        const cursor = await db.transaction("uploads").store.openCursor(range);
+        const index = db.transaction("uploads").store.index("server");
+        let cursor = await index.openCursor(server);
+        // Straight there, without reading the audio in between.
+        if (cursor != null && cursor.primaryKey <= after) {
+          cursor = await cursor.continuePrimaryKey(server, after + 1);
+        }
         if (cursor != null) {
-          const { key, value } = cursor;
+          const { primaryKey: key, value } = cursor;
           return { key, upload: value, remove: () => db.delete("uploads", key) };
         }
       } catch (error) {
         console.error("Could not read the saved uploads", error);
       }
       // What is being saved right now will turn up in the database.
-      const upload = isSaving ? null : unsaved.find(({ takeId }) => !skippedTakes.has(takeId));
+      const upload = isSaving
+        ? null
+        : unsaved.find((u) => u.server === server && !skippedTakes.has(u.takeId));
       if (upload == null) return null;
       return { key: after, upload, remove: () => Promise.resolve().then(() => forget(upload)) };
+    },
+
+    /** The servers that uploads wait for. */
+    async servers(): Promise<string[]> {
+      const servers = new Set(unsaved.map(({ server }) => server));
+      try {
+        const index = (await openDatabase()).transaction("uploads").store.index("server");
+        let cursor = await index.openKeyCursor(null, "nextunique");
+        while (cursor != null) {
+          servers.add(cursor.key);
+          cursor = await cursor.continue();
+        }
+      } catch (error) {
+        console.error("Could not read whom the saved uploads are for", error);
+      }
+      return [...servers];
+    },
+
+    /** Gives up everything that waits for the server. */
+    async discard(server: string): Promise<void> {
+      for (const upload of unsaved.filter((u) => u.server === server)) forget(upload);
+      const transaction = (await openDatabase()).transaction("uploads", "readwrite");
+      const keys = await transaction.store.index("server").getAllKeys(server);
+      await Promise.all(keys.map((key) => transaction.store.delete(key)));
+      await transaction.done;
     },
 
     /** How many uploads wait, of one take or of all. */
@@ -108,10 +145,11 @@ let database: Promise<IDBPDatabase<UploadsSchema>> | null = null;
 
 /** Opened again after a failure: the disk may have space later. */
 async function openDatabase(): Promise<IDBPDatabase<UploadsSchema>> {
-  database ??= openDB<UploadsSchema>("tlaf", 2, {
-    upgrade(db, oldVersion, _newVersion, transaction) {
-      if (oldVersion < 1) db.createObjectStore("uploads", { autoIncrement: true });
-      transaction.objectStore("uploads").createIndex("takeId", "takeId");
+  database ??= openDB<UploadsSchema>("tlaf", 1, {
+    upgrade(db) {
+      const uploads = db.createObjectStore("uploads", { autoIncrement: true });
+      uploads.createIndex("server", "server");
+      uploads.createIndex("takeId", "takeId");
     },
     terminated: () => (database = null),
   });

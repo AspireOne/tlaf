@@ -9,47 +9,64 @@ import {
   type NotesStage,
 } from "#/shared/storage.ts";
 
-import { api } from "./api-client.ts";
+import { createApi } from "./api-client.ts";
+
+import type { Take } from "#/shared/messages.ts";
 
 const CHECK_ALARM = "check-notes";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const { checkNotesEveryMinutes, awaitNotesDays } = settings.extension;
 
+export type FinishedNotes = {
+  server: string;
+  meetingId: string;
+  stage: FinalStage;
+  title: string | null;
+};
+
 type Options = {
   /** Whether the server has everything that was recorded in this take. */
-  isDelivered: (takeId: number) => Promise<boolean>;
-  onFinished: (meetingId: string, stage: FinalStage, title: string | null) => void;
+  isDelivered: (take: Take) => Promise<boolean>;
+  onFinished: (notes: FinishedNotes) => void;
+  /** Nothing more is asked about one of the server's meetings. */
+  onForgotten: (server: string) => void;
 };
 
 /**
  * Finds out when the notes of recorded meetings are ready. Everything it knows is in storage,
  * because browsers stop an extension's background whenever it has nothing to do.
  */
-export function createNotesWatch({ isDelivered, onFinished }: Options) {
+export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Options) {
+  async function forget(meetingId: string, { take }: AwaitedMeeting): Promise<void> {
+    await forgetAwaitedMeeting(meetingId);
+    onForgotten(take.server);
+  }
+
   async function checkAll(): Promise<void> {
     const ended = [...(await readAwaitedMeetings())].filter(([, { endedAt }]) => endedAt != null);
     if (ended.length === 0) await chrome.alarms.clear(CHECK_ALARM);
     for (const [meetingId, meeting] of ended) {
       if (Date.now() - (meeting.endedAt ?? 0) > awaitNotesDays * DAY_MS) {
         console.warn("Gave up waiting for the notes of", meetingId);
-        await forgetAwaitedMeeting(meetingId);
+        await forget(meetingId, meeting);
         continue;
       }
       // Notes made before the rest of the audio arrives are not the final ones.
-      if (await isDelivered(meeting.takeId)) await check(meetingId, meeting);
+      if (await isDelivered(meeting.take)) await check(meetingId, meeting);
     }
   }
 
   async function check(meetingId: string, before: AwaitedMeeting): Promise<void> {
-    const found = await readStage(meetingId);
+    const { server, takeId } = before.take;
+    const found = await readStage(server, meetingId);
     const meeting = (await readAwaitedMeetings()).get(meetingId);
     // Recording went on while the server was answering.
-    if (found == null || meeting?.takeId !== before.takeId) return;
+    if (found == null || meeting?.take.takeId !== takeId) return;
     const { stage, title } = found;
     await saveAwaitedMeeting(meetingId, { ...meeting, stage });
     if (!isFinal(stage)) return;
-    await forgetAwaitedMeeting(meetingId);
-    onFinished(meetingId, stage, title);
+    onFinished({ server, meetingId, stage, title });
+    await forget(meetingId, meeting);
   }
 
   chrome.alarms.onAlarm.addListener(({ name }) => {
@@ -60,31 +77,33 @@ export function createNotesWatch({ isDelivered, onFinished }: Options) {
     chrome.alarms.create(CHECK_ALARM, { periodInMinutes: checkNotesEveryMinutes });
 
   return {
-    begin: (meetingId: string, { meetCode, takeId }: Pick<AwaitedMeeting, "meetCode" | "takeId">) =>
-      saveAwaitedMeeting(meetingId, {
-        ...{ meetCode, takeId, endedAt: null },
-        stage: "transcribing",
-      }),
+    begin: (meetingId: string, { take, meetCode }: Pick<AwaitedMeeting, "take" | "meetCode">) =>
+      saveAwaitedMeeting(meetingId, { take, meetCode, endedAt: null, stage: "transcribing" }),
 
     /** The take ended; from now on its notes are waited for. */
     async end(takeId: number): Promise<void> {
       for (const [meetingId, meeting] of await readAwaitedMeetings()) {
-        if (meeting.takeId !== takeId) continue;
+        if (meeting.take.takeId !== takeId) continue;
         await saveAwaitedMeeting(meetingId, { ...meeting, endedAt: Date.now() });
         await watch();
       }
     },
 
-    async forget(takeId: number): Promise<void> {
+    async forgetWhere(isUnwanted: (take: Take) => boolean): Promise<void> {
       for (const [meetingId, meeting] of await readAwaitedMeetings()) {
-        if (meeting.takeId === takeId) await forgetAwaitedMeeting(meetingId);
+        if (isUnwanted(meeting.take)) await forget(meetingId, meeting);
       }
     },
 
+    /** The servers that are still to be asked. */
+    async servers(): Promise<string[]> {
+      return [...(await readAwaitedMeetings()).values()].map(({ take }) => take.server);
+    },
+
     /** The takes nobody has ended. */
-    async readOpenTakes(): Promise<number[]> {
+    async readOpenTakes(): Promise<Take[]> {
       const meetings = [...(await readAwaitedMeetings()).values()];
-      return meetings.filter(({ endedAt }) => endedAt == null).map(({ takeId }) => takeId);
+      return meetings.filter(({ endedAt }) => endedAt == null).map(({ take }) => take);
     },
 
     /** Goes on after a restart of the browser, which may have dropped the alarm. */
@@ -103,10 +122,11 @@ const isFinal = (stage: NotesStage): stage is FinalStage =>
  * same when another account is signed in, and the right one may come back.
  */
 async function readStage(
+  server: string,
   meetingId: string,
 ): Promise<{ stage: NotesStage; title: string | null } | null> {
   try {
-    const { data } = await api.GET("/api/meetings/{meetingId}/progress", {
+    const { data } = await createApi(server).GET("/api/meetings/{meetingId}/progress", {
       params: { path: { meetingId } },
     });
     if (data == null) return null;
