@@ -3,12 +3,15 @@ import { CheckIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 
+import { ConnectButton } from "./connect-button";
 import { InstallGuide } from "./install-guide";
-import { useExtensionVersion } from "./use-extension-version";
+import { useExtension } from "./use-extension";
 
 /** Leads a new person to their first recording. Notices by itself when the extension is there. */
 export function FirstSteps() {
-  const isInstalled = useExtensionVersion() != null;
+  const extension = useExtension();
+  const isInstalled = extension != null && extension.state !== "missing";
+  const isConnected = extension?.state === "connected";
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
       <h1 className="text-3xl font-semibold text-balance">Nahrajte svůj první hovor</h1>
@@ -22,9 +25,25 @@ export function FirstSteps() {
           title={isInstalled ? "Rozšíření je nainstalované" : "Nainstalujte rozšíření"}
           isDone={isInstalled}
         >
-          {!isInstalled && <InstallGuide />}
+          {extension?.state === "missing" && <InstallGuide />}
         </Step>
-        <Step number={2} title="Připojte se k hovoru v Google Meet">
+        <Step
+          number={2}
+          title={isConnected ? "Rozšíření je připojené" : "Připojte rozšíření k tomuto serveru"}
+          isDone={isConnected}
+        >
+          {!isConnected && (
+            <>
+              <p>Aby vědělo, kam nahrávky ukládat. Prohlížeč se vás zeptá, jestli to povolíte.</p>
+              {isInstalled && (
+                <div className="mt-3">
+                  <ConnectButton />
+                </div>
+              )}
+            </>
+          )}
+        </Step>
+        <Step number={3} title="Připojte se k hovoru v Google Meet">
           <p>
             Vlevo dole se objeví tlačítko Nahrávat. Pokud ne, obnovte stránku hovoru.{" "}
             <a
@@ -37,7 +56,7 @@ export function FirstSteps() {
             </a>
           </p>
         </Step>
-        <Step number={3} title="Po hovoru si přečtěte zápis">
+        <Step number={4} title="Po hovoru si přečtěte zápis">
           <p>
             Objeví se tady pár minut po jeho konci: shrnutí, úkoly a přepis, ve kterém každý okamžik
             jde přehrát.

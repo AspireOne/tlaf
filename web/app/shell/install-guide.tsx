@@ -22,7 +22,7 @@ export function InstallGuide({ isUpdate = false }: { isUpdate?: boolean }) {
           : " a vpravo nahoře zapněte režim pro vývojáře."}
       </li>
       {!isUpdate && <li>Klikněte na „Načíst rozbalené“ a vyberte tu složku.</li>}
-      <li>Obnovte tuhle stránku a kartu s hovorem, pokud ji máte otevřenou.</li>
+      <li>Vraťte se sem. Kartu s hovorem, pokud ji máte otevřenou, obnovte.</li>
     </ol>
   );
 }

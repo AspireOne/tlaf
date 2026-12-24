@@ -5,6 +5,7 @@ import { delay, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
+import { installExtension } from "@/test/extension";
 import { apiDefaults, LISTED, TASK, USER } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
@@ -84,15 +85,33 @@ test("one's own tasks are found although Meet and the account write the name dif
   expect(screen.getByRole("checkbox")).toHaveAccessibleName("Zavolat klientovi");
 });
 
-test("the first steps notice when the extension is installed", async () => {
+test("the first steps lead from installing the extension to connecting it", async () => {
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([])));
   renderApp("/");
   expect(await screen.findByRole("link", { name: "Stáhněte rozšíření" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Připojit rozšíření" })).not.toBeInTheDocument();
 
-  document.documentElement.setAttribute(EXTENSION, settings.extension.version);
+  installExtension();
+  // People come back from the browser's page with extensions.
+  fireEvent(window, new Event("visibilitychange"));
 
   expect(await screen.findByText("Rozšíření je nainstalované")).toBeVisible();
   expect(screen.queryByRole("link", { name: "Stáhněte rozšíření" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Připojit rozšíření" })).toHaveAttribute(
+    "href",
+    `chrome-extension://${settings.extension.id}/connection.html?server=http%3A%2F%2Flocalhost%3A3000`,
+  );
+
+  document.documentElement.setAttribute(EXTENSION, settings.extension.version);
+
+  expect(await screen.findByText("Rozšíření je připojené")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Připojit rozšíření" })).not.toBeInTheDocument();
+});
+
+test("the overview asks to connect an extension that records elsewhere", async () => {
+  installExtension();
+  renderApp("/");
+  expect(await screen.findByRole("link", { name: "Připojit rozšíření" })).toBeVisible();
 });
 
 test("the overview asks to update an old extension and is silent about the current one", async () => {
@@ -105,6 +124,11 @@ test("the overview asks to update an old extension and is silent about the curre
   await waitFor(() =>
     expect(screen.queryByRole("link", { name: "Aktualizovat" })).not.toBeInTheDocument(),
   );
+
+  // From a server that was updated earlier. Numbers count, not letters.
+  document.documentElement.setAttribute(EXTENSION, "10.0.0");
+  await screen.findByRole("link", { name: /Porada týmu/u });
+  expect(screen.queryByRole("link", { name: "Aktualizovat" })).not.toBeInTheDocument();
 });
 
 test("an outage is announced while the page stays, and its end refreshes the page", async () => {
