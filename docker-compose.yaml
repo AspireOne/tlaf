@@ -3,7 +3,7 @@
 services:
   app:
     build: .
-    restart: unless-stopped
+    restart: ${RESTART_POLICY:-unless-stopped}
     depends_on: [stt]
     environment:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3300}
@@ -18,7 +18,7 @@ services:
 
   stt:
     build: stt
-    restart: unless-stopped
+    restart: ${RESTART_POLICY:-unless-stopped}
     environment:
       # Leave some cores to others on a shared server; 0 uses all.
       STT_THREADS: ${STT_THREADS:-}
