@@ -1,6 +1,6 @@
 import { button, element, logo } from "#/shared/elements.ts";
 
-import { enter, leave, move, resize } from "./motion.ts";
+import { enter, leave, move, resize, settle, tuck } from "./motion.ts";
 import { makeMovable } from "./placement.ts";
 import { createRecordingControls } from "./recording-controls.ts";
 import { describe, type Handlers, type View } from "./views.ts";
@@ -48,7 +48,11 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
     }
     if (!host.isConnected) document.documentElement.append(host);
     const before = host.hidden ? null : bar.getBoundingClientRect();
+    const parts = [content, close];
+    const partsBefore = parts.map((part) => part.getBoundingClientRect());
+    const wasTucked = bar.classList.contains("tucked");
     const focused = root.activeElement;
+    settle(bar);
 
     host.hidden = false;
     host.dataset["corner"] = corner;
@@ -58,7 +62,8 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
       (content.querySelector("button") ?? handle).focus({ preventScroll: true });
     }
     if (before == null) enter(bar, corner.startsWith("top") ? -16 : 16);
-    else resize(bar, content, before);
+    else if (isTucked === wasTucked) resize(bar, content, before);
+    else tuck(bar, parts, { isTucked, before, partsBefore });
   }
 
   function drawContent(state: Exclude<View, { view: "hidden" }>): void {
@@ -98,6 +103,7 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
   function moveTo(next: Corner): void {
     const before = bar.getBoundingClientRect();
     corner = next;
+    settle(host);
     host.style.transform = "";
     host.dataset["corner"] = corner;
     move(host, before, bar.getBoundingClientRect());
@@ -148,6 +154,7 @@ function needsAttention(state: View): boolean {
       return state.trouble != null;
     case "uploading":
     case "notes":
+    case "discarded":
     case "failed":
       return true;
   }

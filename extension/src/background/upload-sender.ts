@@ -19,13 +19,15 @@ export type UploadEvents = {
   onDelivered: (take: Take) => void;
   /** The take's meeting was deleted. Its other uploads are dropped as they come up. */
   onDeleted: (take: Take) => void;
+  /** The server had the whole take, and threw it away because it was too short. */
+  onDiscarded: (take: Take) => void;
 };
 
 /** What keeps everything from being sent, whatever take it belongs to. */
 type Blockage = "offline" | "signed-out" | "no-access";
 
 /** `settled`: the server has it, or will never take it. */
-type Outcome = "settled" | "deleted" | "other-account" | Blockage;
+type Outcome = "settled" | "deleted" | "discarded" | "other-account" | Blockage;
 
 type Options = UploadEvents & {
   server: string;
@@ -38,7 +40,7 @@ export type UploadSender = ReturnType<typeof createUploadSender>;
 
 /** Sends the uploads for one server one by one, in order, for as long as it takes. */
 export function createUploadSender(options: Options) {
-  const { server, store, retryAlarm, onChange, onDelivered, onDeleted } = options;
+  const { server, store, retryAlarm, onChange, onDelivered, onDeleted, onDiscarded } = options;
   /** Takes recorded while another account was signed in. They wait until that one is back. */
   let waitingTakes = new Set<number>();
   let isSending = false;
@@ -66,7 +68,7 @@ export function createUploadSender(options: Options) {
           skippedUntil = key;
           continue;
         }
-        if (outcome !== "settled" && outcome !== "deleted") {
+        if (outcome !== "settled" && outcome !== "deleted" && outcome !== "discarded") {
           retryLater(outcome);
           return;
         }
@@ -75,6 +77,7 @@ export function createUploadSender(options: Options) {
         problem = null;
         waitingTakes.delete(upload.takeId);
         if (outcome === "deleted") onDeleted(upload);
+        else if (outcome === "discarded") onDiscarded(upload);
         else if (upload.type === "finish") onDelivered(upload);
         onChange();
       }
@@ -113,8 +116,7 @@ export function createUploadSender(options: Options) {
 
 async function trySend(upload: Upload): Promise<Outcome> {
   try {
-    await send(upload);
-    return "settled";
+    return await send(upload);
   } catch (error) {
     if (error instanceof NoAccessError) return "no-access";
     if (!(error instanceof ApiError) || error.status >= 500) return "offline";
@@ -134,7 +136,7 @@ async function trySend(upload: Upload): Promise<Outcome> {
   }
 }
 
-async function send(upload: Upload): Promise<void> {
+async function send(upload: Upload): Promise<"settled" | "discarded"> {
   const api = createApi(upload.server);
   const path = { takeId: upload.takeId };
   switch (upload.type) {
@@ -146,12 +148,14 @@ async function send(upload: Upload): Promise<void> {
         body: samples,
         bodySerializer: base64ToBytes,
       });
-      return;
+      return "settled";
     }
     case "activity":
       await api.POST("/api/takes/{takeId}/activity", { params: { path }, body: upload.activity });
-      return;
-    case "finish":
-      await api.POST("/api/takes/{takeId}/finish", { params: { path } });
+      return "settled";
+    case "finish": {
+      const { data } = await api.POST("/api/takes/{takeId}/finish", { params: { path } });
+      return data?.discarded === true ? "discarded" : "settled";
+    }
   }
 }

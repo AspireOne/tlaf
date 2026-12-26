@@ -32,6 +32,13 @@ type Meeting = {
 const startRecording = (client: TestClient, meetCode = MEET_CODE) =>
   client.ok<Take>("POST", "/recordings", { meetCode, title: null });
 
+/** Says first that it listened for long enough to be kept. */
+async function finishRecording(client: TestClient, { takeId }: Take): Promise<void> {
+  const untilMs = settings.recording.minSeconds * 1000;
+  await client.ok("POST", `/takes/${takeId}/activity`, { untilMs, participants: [], speaking: [] });
+  await client.ok("POST", `/takes/${takeId}/finish`);
+}
+
 /** Five seconds of a tone, loud enough to survive encoding. */
 const tone = () =>
   new Uint8Array(
@@ -99,7 +106,7 @@ async function arrangeReadyMeeting() {
   const anna = await app.signUp("Anna");
   const take = await startRecording(anna);
   await anna.ok("PUT", uploadPath(take, 0), tone());
-  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await finishRecording(anna, take);
   await processUntil(app, take.meetingId, "ready");
   const path = `/meetings/${take.meetingId}`;
   const read = () => anna.ok<Meeting>("GET", path);
@@ -126,7 +133,7 @@ test("a recorded call becomes a transcript, a summary and playable audio", async
       { deviceId: "d2", startMs: 10_500, endMs: 15_300 },
     ],
   });
-  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await finishRecording(anna, take);
 
   await processUntil(app, take.meetingId, "ready");
 
@@ -158,7 +165,7 @@ test("a second person cannot record the same call, but can record another", asyn
   expect(await refused.json()).toMatchObject({ code: "already_recording" });
   expect((await startRecording(boris, "xyz-xyzx-xyz")).meetingId).not.toBe(take.meetingId);
 
-  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await finishRecording(anna, take);
   expect((await startRecording(boris)).meetingId).not.toBe(take.meetingId);
 });
 
@@ -168,7 +175,7 @@ test("after a reload of the Meet tab, the same meeting goes on at the right time
   const first = await startRecording(anna);
   advance({ seconds: 60 });
   // Closing or reloading the tab ends the take.
-  await anna.ok("POST", `/takes/${first.takeId}/finish`);
+  await finishRecording(anna, first);
   advance({ seconds: 30 });
 
   const second = await startRecording(anna);
@@ -326,7 +333,7 @@ async function arrangeLastStep() {
   const anna = await app.signUp("Anna");
   const take = await startRecording(anna);
   await anna.ok("PUT", uploadPath(take, 0), tone());
-  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await finishRecording(anna, take);
   const transcribe = (db: TestApp["db"]) =>
     createTranscribeHandler({ ...app, db, stt })(take.meetingId, new AbortController().signal);
   await transcribe(app.db);
@@ -380,7 +387,7 @@ test("deleting a meeting while it is being transcribed stops the work quietly", 
     [boris, other],
   ] as const) {
     await client.ok("PUT", uploadPath(take, 0), tone());
-    await client.ok("POST", `/takes/${take.takeId}/finish`);
+    await finishRecording(client, take);
   }
 
   let isFirst = true;
@@ -396,6 +403,26 @@ test("deleting a meeting while it is being transcribed stops the work quietly", 
   });
 
   expect(await anna.ok("GET", "/meetings")).toEqual([]);
+});
+
+test("a recording ended after a few seconds is not kept, and the next one starts afresh", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const mistake = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(mistake, 0), tone());
+  expect(await anna.ok("POST", `/takes/${mistake.takeId}/finish`)).toEqual({ discarded: true });
+  expect(await anna.ok("GET", "/meetings")).toEqual([]);
+
+  app.advance({ seconds: 10 });
+  const real = await startRecording(anna);
+  expect(real.meetingId).not.toBe(mistake.meetingId);
+  await finishRecording(anna, real);
+
+  // Going on for a moment after a longer recording must not throw all of it away.
+  app.advance({ seconds: 60 });
+  const more = await startRecording(anna);
+  expect(more.meetingId).toBe(real.meetingId);
+  expect(await anna.ok("POST", `/takes/${more.takeId}/finish`)).toEqual({ discarded: false });
 });
 
 test("the end of an old take does not end a newer one", async () => {
@@ -439,7 +466,7 @@ test("a call in which nobody speaks ends up ready, without a summary", async () 
   const app = await createTestApp();
   const anna = await app.signUp("Anna");
   const { meetingId, takeId } = await startRecording(anna);
-  await anna.ok("POST", `/takes/${takeId}/finish`);
+  await finishRecording(anna, { meetingId, takeId });
 
   await processUntil(app, meetingId, "ready");
 
@@ -563,7 +590,7 @@ test("the notes follow what their owner asks for", async () => {
   });
   const take = await startRecording(anna);
   await anna.ok("PUT", uploadPath(take, 0), tone());
-  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await finishRecording(anna, take);
   const asked: string[] = [];
 
   await processUntil(app, take.meetingId, "ready", {
@@ -584,7 +611,7 @@ test("late audio during the summary leads to a new summary, not to a lost senten
   const anna = await app.signUp("Anna");
   const take = await startRecording(anna);
   await anna.ok("PUT", uploadPath(take, 0), tone());
-  await anna.ok("POST", `/takes/${take.takeId}/finish`);
+  await finishRecording(anna, take);
   const inputs: string[] = [];
 
   await processUntil(app, take.meetingId, "ready", {
@@ -594,7 +621,7 @@ test("late audio during the summary leads to a new summary, not to a lost senten
         inputs.push(input);
         if (inputs.length === 1) {
           await anna.ok("PUT", uploadPath(take, 1, 60_000), tone());
-          await anna.ok("POST", `/takes/${take.takeId}/finish`);
+          await finishRecording(anna, take);
           // The answer comes only when the new transcript already waits for its own summary.
           await vi.waitUntil(
             async () =>

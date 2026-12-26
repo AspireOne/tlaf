@@ -41,7 +41,8 @@ const recorders = new Map<chrome.runtime.Port, Recorder>();
 const queue = createUploadQueue({
   onChange: () => void showState(),
   onDelivered: ({ takeId }) => tell(takeId, { type: "delivered" }),
-  onDeleted: (take) => void forgetTake(take),
+  onDeleted: (take) => void forgetTake(take, "deleted"),
+  onDiscarded: (take) => void forgetTake(take, "discarded"),
 });
 const notes = createNotesWatch({
   isDelivered: async ({ takeId }) => (await queue.count(takeId)) === 0,
@@ -54,8 +55,11 @@ void notes.resume();
 void showState();
 
 /** Its meeting is gone, so nothing is sent or asked for it anymore. */
-async function forgetTake({ server, takeId }: Take): Promise<void> {
-  tell(takeId, { type: "deleted" });
+async function forgetTake(
+  { server, takeId }: Take,
+  reason: "deleted" | "discarded",
+): Promise<void> {
+  tell(takeId, { type: reason });
   await notes.forgetWhere((take) => take.takeId === takeId);
   // Called for every upload that is dropped. Only after the last one is the server unused.
   await releaseIfUnused(server);

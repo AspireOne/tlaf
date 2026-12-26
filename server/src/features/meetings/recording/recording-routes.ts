@@ -93,7 +93,13 @@ const finishRecordingRoute = createRoute({
   path: "/takes/{takeId}/finish",
   operationId: "finishRecording",
   request: { params: TakeParams },
-  responses: { 204: noContent, ...errorResponses },
+  responses: {
+    200: jsonResponse(
+      z.object({ discarded: z.boolean() }),
+      "The recording has ended. `discarded`: it was too short to keep, and its meeting is gone.",
+    ),
+    ...errorResponses,
+  },
 });
 
 export type RecordingDependencies = {
@@ -137,8 +143,8 @@ export function createRecordingRoutes({ db, audioFiles, sessions, now }: Recordi
     .openapi(finishRecordingRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       const { takeId } = c.req.valid("param");
-      await finishRecording(db, now(), id, takeId);
-      log.info({ userId: id, takeId }, "Recording finished");
-      return c.body(null, 204);
+      const result = await finishRecording(db, now(), id, takeId);
+      log.info({ userId: id, takeId, ...result }, "Recording finished");
+      return c.json(result, 200);
     });
 }

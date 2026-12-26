@@ -34,6 +34,8 @@ export const settings = {
     retrySeconds: 5,
     /** A recording whose browser went silent for this long is closed and processed. */
     abandonAfterMinutes: 5,
+    /** A shorter recording was a mistake or a try, so it is thrown away when it ends. */
+    minSeconds: 15,
     /** Recording a call again this soon after it ended (the tab was reloaded) goes on with the
      * same meeting. */
     resumeWithinMinutes: 3,
@@ -43,7 +45,7 @@ export const settings = {
 
   extension: {
     /** Raise it with every change of the extension: the app tells people to update an older one. */
-    version: "2.0.0",
+    version: "2.1.0",
     /** The public key browsers derive the extension's id from, and that id. It must be the same in
      * every browser, because the web app finds the extension by it. The Chrome Web Store hands out
      * a key of its own, which then belongs here. */

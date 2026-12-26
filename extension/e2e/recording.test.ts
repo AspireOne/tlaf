@@ -4,6 +4,7 @@ import {
   COOKIE,
   eventually,
   finished,
+  MEET_URL,
   openBrowser,
   recordCall,
   sent,
@@ -65,6 +66,31 @@ test("closing the tab loses nothing, not even of a recording shorter than one up
   const [only] = uploads();
   if (only == null) throw new Error("The last seconds were lost");
   expect(only.body.length / 32).toBeGreaterThan(2500);
+});
+
+test("closing the tab right after hanging up or stopping loses nothing either", async () => {
+  const context = await openBrowser();
+  type Call = Awaited<ReturnType<typeof recordCall>>;
+  const recordedMs = async (code: string, end: (call: Call) => Promise<void>) => {
+    server.requests = [];
+    const call = await recordCall(context, MEET_URL.replace("abc", code));
+    await call.meet.waitForTimeout(3000);
+    await end(call);
+    await call.meet.close({ runBeforeUnload: false });
+    await eventually(() => expect(finished()).toHaveLength(1));
+    return uploads().reduce((sum, { body }) => sum + body.length / 32, 0);
+  };
+  expect(
+    await recordedMs("abc", async ({ meet }) => {
+      await meet.evaluate("hangUp()");
+    }),
+  ).toBeGreaterThan(2500);
+  expect(
+    await recordedMs("xyz", async ({ bar }) => {
+      await bar.press("Ukončit nahrávání");
+      await bar.press("Ukončit");
+    }),
+  ).toBeGreaterThan(2500);
 });
 
 test("the first moment of a new output is not lost", async () => {

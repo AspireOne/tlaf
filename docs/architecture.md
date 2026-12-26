@@ -21,6 +21,8 @@ Meet tab                     server                                 browser
 
 **One recording per call** is a unique index on the call's code, not a check in the code. Recording the same call again within `resumeWithinMinutes` continues the meeting with another take, because reloading the Meet tab ends the first one.
 
+**A recording shorter than `minSeconds` is deleted when it ends**: somebody started it by mistake or to try it. Only the recorder's own `finish` can do that. When a browser merely falls silent, the rest of a longer recording may still be waiting in it.
+
 ## Processing
 
 Jobs live in SQLite and survive a restart. A meeting has at most one waiting job of each kind.

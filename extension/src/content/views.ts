@@ -15,6 +15,8 @@ export type View =
   | { view: "recording"; trouble: UploadProblem | SoundTrouble | null }
   | { view: "uploading"; problem: UploadProblem | null }
   | { view: "notes"; meetingId: string; stage: NotesStage }
+  /** The recording was too short to keep. */
+  | { view: "discarded"; isInCall: boolean }
   | { view: "failed"; reason: RecordingFailure };
 
 export type Handlers = {
@@ -46,7 +48,7 @@ export type Face = {
 
 const TROUBLE: Record<UploadProblem | SoundTrouble, string> = {
   ...UPLOAD_PROBLEMS,
-  offline: "Server neodpovídá. Nahrávám dál, zvuk zatím čeká v prohlížeči.",
+  offline: "Server neodpovídá. Nahrávám dál, zvuk se ukládá v prohlížeči a odešle se sám.",
   "signed-out": "Odhlásili jste se z Tl;Af. Nahrávám dál, ale zvuk čeká, až se přihlásíte.",
   "no-access": "Rozšíření ztratilo přístup k serveru. Nahrávám dál, zvuk čeká, až ho povolíte.",
   "unheard-speech":
@@ -57,7 +59,7 @@ const TROUBLE: Record<UploadProblem | SoundTrouble, string> = {
 const WAITING_AFTER_CALL: Record<UploadProblem, string> = {
   ...UPLOAD_PROBLEMS,
   offline:
-    "Server neodpovídá. Nahrávka čeká v prohlížeči a odešle se sama, i když tuto kartu zavřete.",
+    "Server neodpovídá. Nahrávka je uložená v prohlížeči a odešle se sama. Kartu můžete zavřít, prohlížeč nechte zapnutý.",
 };
 
 const NOT_CONNECTED = "Rozšíření Tl;Af ještě není připojené k serveru.";
@@ -101,14 +103,16 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
     silence: [],
   };
 
+  const record = { label: "Nahrávat", run: handlers.onStart, look: "record" } as const;
+
   switch (state.view) {
     case "not-connected":
       return { text: NOT_CONNECTED, tone: "calm", actions: [connect] };
     case "ready": {
-      const label = state.isContinuing ? "Pokračovat v nahrávání" : "Nahrávat";
+      const label = state.isContinuing ? "Pokračovat v nahrávání" : record.label;
       return {
         ...{ text: null, tone: "calm", announcement: "Hovor můžete nahrávat v Tl;Af." },
-        actions: [{ label, run: handlers.onStart, look: "record" }],
+        actions: [{ ...record, label }],
       };
     }
     case "starting": {
@@ -141,6 +145,11 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
         canClose: true,
       };
     }
+    case "discarded":
+      return {
+        text: `Nahrávka byla kratší než ${settings.recording.minSeconds} sekund, proto se neuložila.`,
+        ...{ tone: "calm", canClose: true, actions: state.isInCall ? [record] : [] },
+      };
     case "failed": {
       const { reason } = state;
       const actions: Action[] = {

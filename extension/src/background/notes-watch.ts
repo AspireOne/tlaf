@@ -37,6 +37,11 @@ type Options = {
  * because browsers stop an extension's background whenever it has nothing to do.
  */
 export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Options) {
+  let lastChange = Promise.resolve();
+  /** One after another: a server can answer so fast that a take is forgotten while it is ending. */
+  const inTurn = (change: () => Promise<void>) =>
+    (lastChange = lastChange.catch(() => undefined).then(change));
+
   async function forget(meetingId: string, { take }: AwaitedMeeting): Promise<void> {
     await forgetAwaitedMeeting(meetingId);
     onForgotten(take.server);
@@ -81,19 +86,21 @@ export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Optio
       saveAwaitedMeeting(meetingId, { take, meetCode, endedAt: null, stage: "transcribing" }),
 
     /** The take ended; from now on its notes are waited for. */
-    async end(takeId: number): Promise<void> {
-      for (const [meetingId, meeting] of await readAwaitedMeetings()) {
-        if (meeting.take.takeId !== takeId) continue;
-        await saveAwaitedMeeting(meetingId, { ...meeting, endedAt: Date.now() });
-        await watch();
-      }
-    },
+    end: (takeId: number) =>
+      inTurn(async () => {
+        for (const [meetingId, meeting] of await readAwaitedMeetings()) {
+          if (meeting.take.takeId !== takeId) continue;
+          await saveAwaitedMeeting(meetingId, { ...meeting, endedAt: Date.now() });
+          await watch();
+        }
+      }),
 
-    async forgetWhere(isUnwanted: (take: Take) => boolean): Promise<void> {
-      for (const [meetingId, meeting] of await readAwaitedMeetings()) {
-        if (isUnwanted(meeting.take)) await forget(meetingId, meeting);
-      }
-    },
+    forgetWhere: (isUnwanted: (take: Take) => boolean) =>
+      inTurn(async () => {
+        for (const [meetingId, meeting] of await readAwaitedMeetings()) {
+          if (isUnwanted(meeting.take)) await forget(meetingId, meeting);
+        }
+      }),
 
     /** The servers that are still to be asked. */
     async servers(): Promise<string[]> {

@@ -84,7 +84,9 @@ export type BackgroundMessage =
   /** The server has the whole recording. */
   | { type: "delivered" }
   /** The server no longer wants the recording: its meeting was deleted. */
-  | { type: "deleted" };
+  | { type: "deleted" }
+  /** The recording was too short, so the server did not keep it. */
+  | { type: "discarded" };
 
 export type StartRequest = { type: "start-recording"; meetCode: string; title: string | null };
 

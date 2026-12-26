@@ -1368,8 +1368,23 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Done."
+          "200": {
+            "description": "The recording has ended. `discarded`: it was too short to keep, and its meeting is gone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "discarded": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "discarded"
+                  ]
+                }
+              }
+            }
           },
           "default": {
             "description": "The request failed. `code` says why.",

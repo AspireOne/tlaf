@@ -54,6 +54,7 @@ function respond({ method, url }: Request): Answer {
   }
   if (url.pathname === "/api/health") return { status: 200, json: { status: "ok", app: "tlaf" } };
   if (url.pathname === "/api/me") return { status: 200, json: USER };
+  if (url.pathname.endsWith("/finish")) return { status: 200, json: { discarded: false } };
   if (method === "GET") return { status: 200, json: server.meeting };
   return { status: 204 };
 }

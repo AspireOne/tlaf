@@ -170,7 +170,14 @@ function onNews(
       } else if (recording === shown) {
         shown = null;
         widget.show({ view: "hidden" });
+        showCall();
       }
+      return;
+    case "discarded":
+      recording.link.close();
+      if (recording !== shown) return;
+      shown = null;
+      widget.show({ view: "discarded", isInCall: meetCode != null });
   }
 }
 

@@ -1242,12 +1242,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Done. */
-            204: {
+            /** @description The recording has ended. `discarded`: it was too short to keep, and its meeting is gone. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        discarded: boolean;
+                    };
+                };
             };
             /** @description The request failed. `code` says why. */
             default: {

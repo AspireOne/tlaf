@@ -14,7 +14,7 @@ import type { Database } from "#/shared/db/schema.ts";
 import type { Kysely, Transaction } from "kysely";
 
 const { duringCallEverySeconds } = settings.transcription;
-const { resumeWithinMinutes } = settings.recording;
+const { resumeWithinMinutes, minSeconds } = settings.recording;
 
 /** The most `randomInt` can do, and safe as a JavaScript number. */
 const MAX_TAKE_ID = 2 ** 48 - 1;
@@ -224,22 +224,34 @@ async function keepAlive(
 /**
  * Ends the recording a take belongs to, unless a newer take goes on: after an offline spell, the
  * end of the old one can arrive when the call is already being recorded again.
+ *
+ * A meeting that turns out too short is deleted. Only here, where the recorder says that this was
+ * all: one that merely fell silent may still hold the rest.
  */
 export async function finishRecording(
   db: Kysely<Database>,
   now: Temporal.Instant,
   ownerId: number,
   takeId: number,
-): Promise<void> {
+): Promise<{ discarded: boolean }> {
   const { meetingId, offsetMs } = await requireTake(db, ownerId, takeId);
-  await db.transaction().execute(async (trx) => {
+  return await db.transaction().execute(async (trx) => {
     const newer = await trx
       .selectFrom("take")
       .select("id")
       .where("meetingId", "=", meetingId)
       .where("offsetMs", ">", offsetMs)
       .executeTakeFirst();
-    if (newer == null) await finishMeeting(trx, now, meetingId);
+    if (newer != null) return { discarded: false };
+    const { numDeletedRows } = await trx
+      .deleteFrom("meeting")
+      .where("id", "=", meetingId)
+      .where("status", "=", "recording")
+      .where("durationMs", "<", minSeconds * 1000)
+      .executeTakeFirst();
+    if (numDeletedRows > 0) return { discarded: true };
+    await finishMeeting(trx, now, meetingId);
+    return { discarded: false };
   });
 }
 

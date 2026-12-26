@@ -54,6 +54,20 @@ test("after the call the bar follows the notes, and a notification opens them", 
   expect((await opened).url()).toBe(meetingUrl());
 });
 
+test("a recording too short to keep is given up, and the real one can start right away", async () => {
+  const context = await openBrowser();
+  const { bar } = await recordCall(context);
+  server.intercept = (path) =>
+    path.endsWith("/finish") ? { status: 200, json: { discarded: true } } : null;
+  await bar.press("Ukončit nahrávání");
+  await bar.press("Ukončit");
+  await bar.waitFor("proto se neuložila");
+  await ring(context, "check-notes");
+  await bar.press("Nahrávat");
+  await bar.waitFor("Ukončit nahrávání");
+  expect(questions()).toEqual([]);
+});
+
 test("with the tab closed, the notes are only asked for once all audio has arrived", async () => {
   const context = await openBrowser();
   const { meet } = await recordCall(context);
