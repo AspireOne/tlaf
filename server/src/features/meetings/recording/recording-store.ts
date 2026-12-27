@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { settings } from "@tlaf/settings";
 
@@ -16,83 +16,144 @@ import type { Kysely, Transaction } from "kysely";
 const { duringCallEverySeconds } = settings.transcription;
 const { resumeWithinMinutes, minSeconds } = settings.recording;
 
-/** The most `randomInt` can do, and safe as a JavaScript number. */
-const MAX_TAKE_ID = 2 ** 48 - 1;
+/** No browser waits this long. It means that its clock was wrong and has been set since. */
+const MAX_AGE_DAYS = 365;
 
-export type Take = { meetingId: string; takeId: number };
+type StartRequest = {
+  /** Made by the browser, so that a start whose answer got lost can be sent again. It is random:
+   * a count would start over after a database is restored from a backup, and audio still waiting in
+   * a browser would end up in another meeting. */
+  takeId: number;
+  meetCode: string;
+  title: string | null;
+  /** Set when the recording began while the server could not be reached. */
+  late: LateStart | null;
+};
+
+type LateStart = {
+  /** How long ago it began. Not when, because the browser's clock may be wrong. */
+  ageMs: number;
+  /** Whether it has ended since. */
+  isOver: boolean;
+  /** Who was signed in when it began, if the browser knew. */
+  userId: number | null;
+};
 
 /**
  * Starts recording a call. When its owner is recording it already, or was a moment ago (the Meet
  * tab was reloaded), the same meeting continues with another take.
+ *
+ * A late start is never refused because of a colleague's recording: the audio exists already, so
+ * it becomes a meeting of its own.
  */
 export async function startRecording(
   db: Kysely<Database>,
   now: Temporal.Instant,
   ownerId: number,
-  { meetCode, title }: { meetCode: string; title: string | null },
-): Promise<Take> {
+  request: StartRequest,
+): Promise<{ meetingId: string }> {
+  const { late } = request;
+  if (late?.userId != null && late.userId !== ownerId) {
+    throw new AppError("forbidden", "Somebody else's recording");
+  }
   try {
-    return await db.transaction().execute(async (trx) => {
-      const endedAfter = formatInstant(now.subtract({ minutes: resumeWithinMinutes }));
-      const current = await trx
-        .selectFrom("meeting")
-        .select(["id", "startedAt"])
-        .where("meetCode", "=", meetCode)
-        .where("ownerId", "=", ownerId)
-        .where((eb) =>
-          eb.or([eb("status", "=", "recording"), eb("lastContactAt", ">=", endedAfter)]),
-        )
-        .orderBy("startedAt", "desc")
-        .executeTakeFirst();
-      if (current != null) {
-        await trx
-          .updateTable("meeting")
-          .set({ status: "recording", error: null, lastContactAt: formatInstant(now) })
-          .where("id", "=", current.id)
-          .execute();
-        const elapsedMs = now.since(Temporal.Instant.from(current.startedAt)).total("milliseconds");
-        return { meetingId: current.id, takeId: await insertTake(trx, current.id, elapsedMs) };
-      }
-      const meetingId = randomBytes(9).toString("base64url");
-      await trx
-        .insertInto("meeting")
-        .values({
-          id: meetingId,
-          ownerId,
-          meetCode,
-          title,
-          status: "recording",
-          startedAt: formatInstant(now),
-          lastContactAt: formatInstant(now),
-          shareToken: createToken(),
-        })
-        .execute();
-      return { meetingId, takeId: await insertTake(trx, meetingId, 0) };
-    });
+    return await db.transaction().execute((trx) => insertTake(trx, now, ownerId, request));
   } catch (error) {
     // One recording per call at a time; the database watches over it.
-    if (isConstraintError(error, "unique")) {
-      throw new AppError("already_recording", "Somebody else is already recording this call");
+    if (!isConstraintError(error, "unique")) throw error;
+    if (late?.isOver === false) {
+      return await startRecording(db, now, ownerId, {
+        ...request,
+        late: { ...late, isOver: true },
+      });
     }
-    throw error;
+    throw new AppError("already_recording", "Somebody else is already recording this call");
   }
 }
 
-/**
- * A take's number is random, so it is never used twice, and says nothing about order. A count would start over after a database
- * is restored from a backup, and audio still waiting in a browser would end up in another meeting.
- */
 async function insertTake(
   trx: Transaction<Database>,
-  meetingId: string,
-  offsetMs: number,
-): Promise<number> {
-  const id = randomInt(1, MAX_TAKE_ID);
+  now: Temporal.Instant,
+  ownerId: number,
+  { takeId, meetCode, title, late }: StartRequest,
+): Promise<{ meetingId: string }> {
+  const ageMs = late?.ageMs ?? 0;
+  const isPlausible = ageMs <= MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+  const startedAt = now.subtract({ milliseconds: isPlausible ? ageMs : 0 });
+
+  const known = await trx
+    .selectFrom("take")
+    .innerJoin("meeting", "meeting.id", "take.meetingId")
+    .select(["meeting.id", "meeting.ownerId", "meeting.startedAt", "take.offsetMs"])
+    .where("take.id", "=", takeId)
+    .executeTakeFirst();
+  if (known != null) {
+    if (known.ownerId !== ownerId) throw new AppError("forbidden", "Somebody else's recording");
+    // A server that hung took the first request up late, and the take seemed to begin only then.
+    // Nothing of the take is here yet: the browser sends it once it knows that the start arrived.
+    const offsetMs = Math.round(startedAt.since(known.startedAt).total("milliseconds"));
+    if (offsetMs < 0) {
+      await trx
+        .updateTable("meeting")
+        .set({ startedAt: formatInstant(startedAt) })
+        .where("id", "=", known.id)
+        .where("durationMs", "=", 0)
+        .execute();
+    } else if (offsetMs < known.offsetMs) {
+      await trx.updateTable("take").set({ offsetMs }).where("id", "=", takeId).execute();
+    }
+    return { meetingId: known.id };
+  }
+
+  // A recording that is over does not keep others from recording the call. Its meeting is like one
+  // whose browser disappeared and now sends the rest.
+  const isRecording = late?.isOver !== true;
+  const previous = await trx
+    .selectFrom("meeting")
+    .select(["id", "startedAt", "durationMs", "status"])
+    .where("meetCode", "=", meetCode)
+    .where("ownerId", "=", ownerId)
+    .where("startedAt", "<=", formatInstant(startedAt))
+    .orderBy("startedAt", "desc")
+    .executeTakeFirst();
+  if (previous != null) {
+    const offsetMs = startedAt.since(previous.startedAt).total("milliseconds");
+    const isSameCall =
+      (isRecording && previous.status === "recording") ||
+      offsetMs <= previous.durationMs + resumeWithinMinutes * 60_000;
+    if (isSameCall) {
+      await trx
+        .updateTable("meeting")
+        .set({
+          lastContactAt: formatInstant(now),
+          ...(isRecording && { status: "recording", error: null }),
+        })
+        .where("id", "=", previous.id)
+        .execute();
+      await trx
+        .insertInto("take")
+        .values({ id: takeId, meetingId: previous.id, offsetMs: Math.round(offsetMs) })
+        .execute();
+      return { meetingId: previous.id };
+    }
+  }
+
+  const meetingId = randomBytes(9).toString("base64url");
   await trx
-    .insertInto("take")
-    .values({ id, meetingId, offsetMs: Math.round(offsetMs) })
+    .insertInto("meeting")
+    .values({
+      id: meetingId,
+      ownerId,
+      meetCode,
+      title,
+      status: isRecording ? "recording" : "ready",
+      startedAt: formatInstant(startedAt),
+      lastContactAt: formatInstant(now),
+      shareToken: createToken(),
+    })
     .execute();
-  return id;
+  await trx.insertInto("take").values({ id: takeId, meetingId, offsetMs: 0 }).execute();
+  return { meetingId };
 }
 
 /** The take of a recording this person owns, whose audio still exists. */
@@ -246,7 +307,6 @@ export async function finishRecording(
     const { numDeletedRows } = await trx
       .deleteFrom("meeting")
       .where("id", "=", meetingId)
-      .where("status", "=", "recording")
       .where("durationMs", "<", minSeconds * 1000)
       .executeTakeFirst();
     if (numDeletedRows > 0) return { discarded: true };

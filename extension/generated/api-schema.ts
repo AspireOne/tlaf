@@ -245,6 +245,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Starts a take. Sending the same start again changes nothing. */
         post: operations["startRecording"];
         delete?: never;
         options?: never;
@@ -1121,8 +1122,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    takeId: number;
                     meetCode: string;
                     title: string | null;
+                    late: {
+                        ageMs: number;
+                        isOver: boolean;
+                        userId: number | null;
+                    } | null;
                 };
             };
         };
@@ -1135,7 +1142,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         meetingId: string;
-                        takeId: number;
+                        userId: number;
                     };
                 };
             };

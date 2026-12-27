@@ -19,7 +19,11 @@ Meet tab                     server                                 browser
 
 **The extension queues uploads in IndexedDB** and sends them in order, one at a time. A take ends with a `finish` in the same queue, so it never overtakes the audio. When the browser disappears without one, the server ends the recording itself after `abandonAfterMinutes`; audio that turns up later is still added. Audio recorded under one account waits in the browser while another is signed in.
 
+**Recording can start without the server.** A server that is there gets asked first, because it may refuse. When it does not answer within `startAnswerSeconds`, recording begins anyway and the start becomes the first upload in the queue. The browser chooses the take's number, so a start whose answer got lost can be sent again. It tells how long ago the recording began, not when, because its clock may be wrong. It also names the account that was last known to be signed in, so that nobody else receives the recording.
+
 **One recording per call** is a unique index on the call's code, not a check in the code. Recording the same call again within `resumeWithinMinutes` continues the meeting with another take, because reloading the Meet tab ends the first one.
+
+**A recording that arrives late is never refused because of a colleague's.** Its audio exists already, so it becomes a meeting of its own beside theirs. If its call is over, it does not take part in the rule at all: its meeting begins as `ready` and is processed like any other late audio. Otherwise yesterday's recording would block today's call under the same code, or be mixed into it.
 
 **A recording shorter than `minSeconds` is deleted when it ends**: somebody started it by mistake or to try it. Only the recorder's own `finish` can do that. When a browser merely falls silent, the rest of a longer recording may still be waiting in it.
 
@@ -62,4 +66,4 @@ The extension uses the session cookie of the web app. Browsers attach it to the 
 
 ## Deleting audio
 
-The database decides which meetings have audio: deleting a meeting, or its audio's age, only changes the database at first. The sweeper then removes every audio folder that no meeting claims. A failed deletion or an upload that arrives at the wrong moment therefore never leaves a recording behind.
+The database decides which meetings have audio: deleting a meeting, or its audio's age, only changes the database at first. The age counts from when the last of the audio arrived, not from the call, or a recording that waited in a browser for weeks would be deleted before it is transcribed. The sweeper then removes every audio folder that no meeting claims. A failed deletion or an upload that arrives at the wrong moment therefore never leaves a recording behind.

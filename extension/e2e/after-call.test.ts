@@ -96,8 +96,14 @@ test("a recording left behind by a crash is ended when the browser starts again"
   const worker = await background(context);
   await worker.evaluate(async (url) => {
     const take = { server: url, takeId: 7 };
-    const left = { take, meetCode: "abc-defg-hij", endedAt: null, stage: "transcribing" };
-    await chrome.storage.local.set({ "meeting:m1": left });
+    const left = {
+      take,
+      meetingId: "m1",
+      meetCode: "abc-defg-hij",
+      endedAt: null,
+      stage: "transcribing",
+    };
+    await chrome.storage.local.set({ "take:7": left });
     const { onStartup } = chrome.runtime as unknown as { onStartup: { dispatch: () => void } };
     onStartup.dispatch();
   }, server.url);
@@ -110,9 +116,9 @@ test("a recording left behind by a crash is ended when the browser starts again"
   await ring(context, "check-notes");
   await eventually(async () => expect(await readNotifications(context)).toEqual([meetingUrl()]));
   await eventually(async () =>
-    expect(await worker.evaluate(() => chrome.storage.local.get(null))).toEqual({
-      server: server.url,
-    }),
+    expect(await worker.evaluate(() => chrome.storage.local.get(null))).not.toHaveProperty([
+      "take:7",
+    ]),
   );
 });
 

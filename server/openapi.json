@@ -1113,6 +1113,7 @@
     "/api/recordings": {
       "post": {
         "operationId": "startRecording",
+        "summary": "Starts a take. Sending the same start again changes nothing.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1120,6 +1121,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "takeId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
                   "meetCode": {
                     "type": "string",
                     "pattern": "^[a-z]{3}-[a-z]{4}-[a-z]{3}$/u"
@@ -1131,11 +1136,39 @@
                     ],
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "late": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "ageMs": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "isOver": {
+                        "type": "boolean"
+                      },
+                      "userId": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ageMs",
+                      "isOver",
+                      "userId"
+                    ]
                   }
                 },
                 "required": [
+                  "takeId",
                   "meetCode",
-                  "title"
+                  "title",
+                  "late"
                 ]
               }
             }
@@ -1152,13 +1185,13 @@
                     "meetingId": {
                       "type": "string"
                     },
-                    "takeId": {
+                    "userId": {
                       "type": "integer"
                     }
                   },
                   "required": [
                     "meetingId",
-                    "takeId"
+                    "userId"
                   ]
                 }
               }
@@ -1184,8 +1217,7 @@
         "parameters": [
           {
             "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
+              "type": "number"
             },
             "required": true,
             "name": "takeId",
@@ -1259,8 +1291,7 @@
         "parameters": [
           {
             "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
+              "type": "number"
             },
             "required": true,
             "name": "takeId",
@@ -1359,8 +1390,7 @@
         "parameters": [
           {
             "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
+              "type": "number"
             },
             "required": true,
             "name": "takeId",

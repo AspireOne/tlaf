@@ -28,6 +28,9 @@ export const settings = {
     unheardSpeechSeconds: 15,
     /** Complete silence this long is pointed out, in case the recorder is deaf. */
     silenceMinutes: 5,
+    /** Recording begins without a server that takes longer to answer the start. Short, because the
+     * first words of the call are being lost meanwhile. */
+    startAnswerSeconds: 3,
     /** An upload that takes longer is tried again. */
     uploadTimeoutSeconds: 30,
     /** Wait between attempts while the server cannot be reached. */

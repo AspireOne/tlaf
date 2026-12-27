@@ -42,36 +42,46 @@ export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Optio
   const inTurn = (change: () => Promise<void>) =>
     (lastChange = lastChange.catch(() => undefined).then(change));
 
-  async function forget(meetingId: string, { take }: AwaitedMeeting): Promise<void> {
-    await forgetAwaitedMeeting(meetingId);
-    onForgotten(take.server);
+  async function forget(meeting: AwaitedMeeting): Promise<void> {
+    await forgetAwaitedMeeting(meeting);
+    onForgotten(meeting.take.server);
+  }
+
+  /** The notes are only waited for once, however many takes the meeting has. */
+  async function forgetEarlierTakes({ take, meetingId }: AwaitedMeeting): Promise<void> {
+    if (meetingId == null) return;
+    for (const other of await readAwaitedMeetings()) {
+      const isEarlier = other.take.takeId !== take.takeId && other.endedAt != null;
+      if (isEarlier && other.meetingId === meetingId) await forget(other);
+    }
   }
 
   async function checkAll(): Promise<void> {
-    const ended = [...(await readAwaitedMeetings())].filter(([, { endedAt }]) => endedAt != null);
+    const ended = (await readAwaitedMeetings()).filter(({ endedAt }) => endedAt != null);
     if (ended.length === 0) await chrome.alarms.clear(CHECK_ALARM);
-    for (const [meetingId, meeting] of ended) {
+    for (const meeting of ended) {
+      const { meetingId } = meeting;
       if (Date.now() - (meeting.endedAt ?? 0) > awaitNotesDays * DAY_MS) {
         console.warn("Gave up waiting for the notes of", meetingId);
-        await forget(meetingId, meeting);
+        await forget(meeting);
         continue;
       }
       // Notes made before the rest of the audio arrives are not the final ones.
-      if (await isDelivered(meeting.take)) await check(meetingId, meeting);
+      if (meetingId != null && (await isDelivered(meeting.take))) await check(meetingId, meeting);
     }
   }
 
   async function check(meetingId: string, before: AwaitedMeeting): Promise<void> {
     const { server, takeId } = before.take;
     const found = await readStage(server, meetingId);
-    const meeting = (await readAwaitedMeetings()).get(meetingId);
+    const meeting = (await readAwaitedMeetings()).find(({ take }) => take.takeId === takeId);
     // Recording went on while the server was answering.
-    if (found == null || meeting?.take.takeId !== takeId) return;
+    if (found == null || meeting == null) return;
     const { stage, title } = found;
-    await saveAwaitedMeeting(meetingId, { ...meeting, stage });
+    await saveAwaitedMeeting({ ...meeting, stage });
     if (!isFinal(stage)) return;
     onFinished({ server, meetingId, stage, title });
-    await forget(meetingId, meeting);
+    await forget(meeting);
   }
 
   chrome.alarms.onAlarm.addListener(({ name }) => {
@@ -82,40 +92,56 @@ export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Optio
     chrome.alarms.create(CHECK_ALARM, { periodInMinutes: checkNotesEveryMinutes });
 
   return {
-    begin: (meetingId: string, { take, meetCode }: Pick<AwaitedMeeting, "take" | "meetCode">) =>
-      saveAwaitedMeeting(meetingId, { take, meetCode, endedAt: null, stage: "transcribing" }),
+    begin: (begun: Pick<AwaitedMeeting, "take" | "meetingId" | "meetCode">) =>
+      inTurn(async () => {
+        const meeting = { ...begun, endedAt: null, stage: "transcribing" } as const;
+        await saveAwaitedMeeting(meeting);
+        await forgetEarlierTakes(meeting);
+      }),
+
+    /** The server knows now which meeting a take belongs to. */
+    file: (takeId: number, meetingId: string) =>
+      inTurn(async () => {
+        for (const meeting of await readAwaitedMeetings()) {
+          if (meeting.take.takeId !== takeId) continue;
+          const filed = { ...meeting, meetingId };
+          await saveAwaitedMeeting(filed);
+          await forgetEarlierTakes(filed);
+        }
+      }),
 
     /** The take ended; from now on its notes are waited for. */
     end: (takeId: number) =>
       inTurn(async () => {
-        for (const [meetingId, meeting] of await readAwaitedMeetings()) {
+        for (const meeting of await readAwaitedMeetings()) {
           if (meeting.take.takeId !== takeId) continue;
-          await saveAwaitedMeeting(meetingId, { ...meeting, endedAt: Date.now() });
+          await saveAwaitedMeeting({ ...meeting, endedAt: Date.now() });
           await watch();
         }
       }),
 
     forgetWhere: (isUnwanted: (take: Take) => boolean) =>
       inTurn(async () => {
-        for (const [meetingId, meeting] of await readAwaitedMeetings()) {
-          if (isUnwanted(meeting.take)) await forget(meetingId, meeting);
+        for (const meeting of await readAwaitedMeetings()) {
+          if (isUnwanted(meeting.take)) await forget(meeting);
         }
       }),
 
     /** The servers that are still to be asked. */
     async servers(): Promise<string[]> {
-      return [...(await readAwaitedMeetings()).values()].map(({ take }) => take.server);
+      return (await readAwaitedMeetings()).map(({ take }) => take.server);
     },
 
     /** The takes nobody has ended. */
     async readOpenTakes(): Promise<Take[]> {
-      const meetings = [...(await readAwaitedMeetings()).values()];
-      return meetings.filter(({ endedAt }) => endedAt == null).map(({ take }) => take);
+      return (await readAwaitedMeetings())
+        .filter(({ endedAt }) => endedAt == null)
+        .map(({ take }) => take);
     },
 
     /** Goes on after a restart of the browser, which may have dropped the alarm. */
     async resume(): Promise<void> {
-      if ((await readAwaitedMeetings()).size === 0) return;
+      if ((await readAwaitedMeetings()).length === 0) return;
       if ((await chrome.alarms.get(CHECK_ALARM)) == null) await watch();
     },
   };

@@ -9,6 +9,8 @@ import {
   recordCall,
   sent,
   server,
+  starts,
+  takeOf,
   unbroken,
   uploads,
   useServer,
@@ -27,11 +29,10 @@ test("records what the call plays and who lit up, and ends when the tab closes",
   await meet.close();
   await eventually(() => expect(finished()).toHaveLength(1));
 
-  const [start] = sent(/\/recordings$/u);
-  expect(start?.cookie).toBe(COOKIE);
-  expect(JSON.parse(String(start?.body))).toEqual({
-    ...{ meetCode: "abc-defg-hij", title: "Porada týmu" },
-  });
+  expect(sent(/\/recordings$/u)[0]?.cookie).toBe(COOKIE);
+  expect(starts()).toEqual([
+    { takeId: takeOf(0), meetCode: "abc-defg-hij", title: "Porada týmu", late: null },
+  ]);
   // Unbroken sound: pieces follow each other exactly, and the silent microphone is left out.
   expect(new Set(uploads().map((upload) => channelOf(upload)))).toEqual(new Set(["remote-0"]));
   expect(paths()).toEqual(unbroken());
@@ -125,13 +126,12 @@ test("another call in the same tab is another meeting", async () => {
   await meet.evaluate("history.pushState(null, '', '/xyz-uvwx-rst')");
   // The first recording ends by itself, and the next waits for a click, as every call does.
   await eventually(() =>
-    expect(finished().map(({ url }) => url.pathname)).toEqual(["/api/takes/7/finish"]),
+    expect(finished().map(({ url }) => url.pathname)).toEqual([`/api/takes/${takeOf(0)}/finish`]),
   );
   await bar.press("Nahrávat");
   await bar.waitFor("Ukončit nahrávání");
 
-  const calls = sent(/\/recordings$/u).map(({ body }) => JSON.parse(String(body)) as object);
-  expect(calls).toMatchObject([{ meetCode: "abc-defg-hij" }, { meetCode: "xyz-uvwx-rst" }]);
+  expect(starts()).toMatchObject([{ meetCode: "abc-defg-hij" }, { meetCode: "xyz-uvwx-rst" }]);
   await meet.close();
   await eventually(() => expect(finished()).toHaveLength(2));
 });

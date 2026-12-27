@@ -34,7 +34,10 @@ export function createUploadQueue(events: UploadEvents) {
     /** Resolves once saving was tried, see `whenSafe`. */
     async add(upload: Upload): Promise<void> {
       await store.add(upload);
-      senderFor(upload.server).send();
+      const sender = senderFor(upload.server);
+      // Otherwise the server would have been told about the start right away.
+      if (upload.type === "start") sender.expectOffline();
+      sender.send();
       events.onChange();
     },
     whenSafe: store.whenSafe,

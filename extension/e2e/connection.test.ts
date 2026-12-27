@@ -21,6 +21,7 @@ import {
   sent,
   server,
   SERVER_PATTERN,
+  takeOf,
   unbroken,
   uploads,
   useServer,
@@ -189,7 +190,7 @@ test("a recording stays with its server when the extension moves to another one"
 
   server.intercept = () => null;
   await eventually(() => expect(finished()).toHaveLength(2));
-  const isOld = ({ url }: { url: URL }) => url.pathname.startsWith("/api/takes/7/");
+  const isOld = ({ url }: { url: URL }) => url.pathname.startsWith(`/api/takes/${takeOf(0)}/`);
   const old = server.requests.filter((request) => isOld(request));
   expect(new Set(old.map(({ url }) => url.origin))).toEqual(new Set([server.url]));
   const paths = uploads()

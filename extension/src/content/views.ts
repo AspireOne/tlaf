@@ -11,10 +11,11 @@ export type View =
   | { view: "not-connected" }
   /** `isContinuing`: this call was being recorded a moment ago, before a reload for example. */
   | { view: "ready"; isContinuing: boolean }
-  | { view: "starting"; isSlow: boolean }
+  | { view: "starting" }
   | { view: "recording"; trouble: UploadProblem | SoundTrouble | null }
   | { view: "uploading"; problem: UploadProblem | null }
-  | { view: "notes"; meetingId: string; stage: NotesStage }
+  /** `meetingId`: null when it is not known, so there is nothing to open. */
+  | { view: "notes"; meetingId: string | null; stage: NotesStage }
   /** The recording was too short to keep. */
   | { view: "discarded"; isInCall: boolean }
   | { view: "failed"; reason: RecordingFailure };
@@ -70,7 +71,6 @@ const FAILURES: Record<RecordingFailure, string> = {
   "signed-out": "Nejdřív se přihlaste do Tl;Af.",
   "already-recording": "Hovor už nahrává někdo jiný. Požádejte ho o odkaz na zápis.",
   "already-recording-here": "Tento hovor už nahráváte v jiné kartě.",
-  offline: "Server Tl;Af neodpovídá. Zkontrolujte připojení.",
   failed: "Nahrávání se nepodařilo spustit.",
   interrupted: "Rozšíření Tl;Af se vypnulo, takže se nenahrává. Obnovte stránku.",
   "outdated-page":
@@ -115,10 +115,8 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
         actions: [{ ...record, label }],
       };
     }
-    case "starting": {
-      const text = state.isSlow ? "Server odpovídá pomalu, ještě chvíli…" : "Spouštím nahrávání…";
-      return { text, tone: "busy", actions: [] };
-    }
+    case "starting":
+      return { text: "Spouštím nahrávání…", tone: "busy", actions: [] };
     case "recording": {
       const { trouble } = state;
       if (trouble == null) {
@@ -136,12 +134,13 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
     }
     case "notes": {
       const { stage, meetingId } = state;
-      const open = { label: "Otevřít", run: () => handlers.onOpenMeeting(meetingId) };
+      const look = stage === "ready" ? "primary" : "plain";
+      const run = () => meetingId != null && handlers.onOpenMeeting(meetingId);
       const isBusy = stage === "transcribing" || stage === "summarizing";
       return {
         text: NOTES[stage],
         tone: isBusy ? "busy" : stage === "failed" ? "trouble" : "calm",
-        actions: [{ ...open, look: stage === "ready" ? "primary" : "plain" }],
+        actions: meetingId == null ? [] : [{ label: "Otevřít", run, look }],
         canClose: true,
       };
     }
@@ -158,7 +157,6 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
         "signed-out": [signIn, retry],
         "already-recording": [retry],
         "already-recording-here": [retry],
-        offline: [retry],
         failed: [retry],
         "meeting-deleted": [],
         interrupted: [reload],

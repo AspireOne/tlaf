@@ -99,6 +99,21 @@ export function createUploadStore() {
       return { key: after, upload, remove: () => Promise.resolve().then(() => forget(upload)) };
     },
 
+    /** Whether the end of a take waits as well. */
+    async hasEnd(takeId: number): Promise<boolean> {
+      if (unsaved.some((upload) => upload.takeId === takeId && upload.type === "finish")) {
+        return true;
+      }
+      try {
+        const index = (await openDatabase()).transaction("uploads").store.index("takeId");
+        const last = await index.openCursor(takeId, "prev");
+        return last?.value.type === "finish";
+      } catch (error) {
+        console.error("Could not read whether a recording has ended", error);
+        return false;
+      }
+    },
+
     /** The servers that uploads wait for. */
     async servers(): Promise<string[]> {
       const servers = new Set(unsaved.map(({ server }) => server));

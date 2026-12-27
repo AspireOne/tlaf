@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 import { settings } from "@tlaf/settings";
 import { expect, test } from "vitest";
 
@@ -11,7 +13,7 @@ async function arrange() {
   const test = await createTestApp();
   const owner = await test.signUp("Anna");
   const start = async (meetCode: string) => {
-    const body = { meetCode, title: null };
+    const body = { takeId: randomInt(1, 2 ** 48 - 1), meetCode, title: null, late: null };
     return (await owner.ok<{ meetingId: string }>("POST", "/recordings", body)).meetingId;
   };
   return { ...test, first: await start("aaa-aaaa-aaa"), second: await start("bbb-bbbb-bbb") };

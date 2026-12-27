@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { settings } from "@tlaf/settings";
 import { chromium, type BrowserContext, type Page, type Worker } from "playwright";
-import { afterAll, beforeAll, beforeEach, inject, onTestFinished, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, inject, onTestFinished, vi } from "vitest";
 
 const { id, key, connectionPage } = settings.extension;
 const extensionDir = inject("extensionDir");
@@ -49,8 +49,8 @@ export const server = {
 
 function respond({ method, url }: Request): Answer {
   if (url.pathname === "/api/recordings") {
-    const count = sent(/\/recordings$/u).length;
-    return { status: 201, json: { meetingId: `m${count}`, takeId: 6 + count } };
+    const takes = new Set(starts().map(({ takeId }) => takeId));
+    return { status: 201, json: { meetingId: `m${takes.size}`, userId: USER.id } };
   }
   if (url.pathname === "/api/health") return { status: 200, json: { status: "ok", app: "tlaf" } };
   if (url.pathname === "/api/me") return { status: 200, json: USER };
@@ -61,13 +61,31 @@ function respond({ method, url }: Request): Answer {
 
 export const sent = (pattern: RegExp) =>
   server.requests.filter(({ url }) => pattern.test(url.pathname));
+
+type Start = {
+  takeId: number;
+  meetCode: string;
+  title: string | null;
+  late: { ageMs: number; isOver: boolean; userId: number | null } | null;
+};
+export const starts = () =>
+  sent(/\/recordings$/u).map(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- What the extension sends.
+    ({ body }) => JSON.parse(String(body)) as Start,
+  );
+/** The number that the browser gave to a take, in the order of their starts. */
+export function takeOf(index: number): number {
+  const takeId = starts()[index]?.takeId;
+  if (takeId == null) throw new Error(`There are only ${starts().length} starts`);
+  return takeId;
+}
 export const uploads = () => sent(/\/audio\/\d+$/u);
 export const finished = () => sent(/\/finish$/u);
 export const eventually = (check: () => void | Promise<void>) =>
   vi.waitFor(check, { timeout: 25_000, interval: 200 });
 
 /** The paths of the audio of a take, when nothing is missing or out of order. */
-export const unbroken = (takeId = 7) =>
+export const unbroken = (takeId = takeOf(0)) =>
   uploads().map((_, seq) => `/api/takes/${takeId}/audio/${seq}`);
 
 const httpServer = createServer((incoming, response) => {
@@ -228,6 +246,19 @@ export async function recordCall(context: BrowserContext, url = MEET_URL) {
 
 export async function background(context: BrowserContext): Promise<Worker> {
   return context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+}
+
+/** What browsers do to a background that has nothing to do, or takes too much memory. */
+export async function stopBackground(context: BrowserContext, page: Page) {
+  const worker = await background(context);
+  // Its memory is what tells the restarted one from the first.
+  await worker.evaluate(() => Object.assign(globalThis, { isFirst: true }));
+  const session = await context.newCDPSession(page);
+  await session.send("ServiceWorker.enable");
+  await session.send("ServiceWorker.stopAllWorkers");
+  await eventually(async () =>
+    expect(await worker.evaluate(() => "isFirst" in globalThis)).toBe(false),
+  );
 }
 
 /** Lets an alarm of the background go off now. */

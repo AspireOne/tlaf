@@ -10,6 +10,8 @@ export type FinalStage = "ready" | "empty" | "failed";
 export type AwaitedMeeting = {
   /** Its latest take. */
   take: Take;
+  /** Null until the server knows about the recording. */
+  meetingId: string | null;
   meetCode: string;
   /** When recording ended, in milliseconds since 1970; null while it goes on. */
   endedAt: number | null;
@@ -24,8 +26,9 @@ export type Placement = { corner: Corner; isTucked: boolean };
 
 const SERVER = "server";
 const PLACEMENT = "placement";
-const MEETING_PREFIX = "meeting:";
-const meetingKey = (meetingId: string) => `${MEETING_PREFIX}${meetingId}`;
+const ACCOUNT = "account";
+const TAKE_PREFIX = "take:";
+const takeKey = (takeId: number) => `${TAKE_PREFIX}${takeId}`;
 
 /** The server that new recordings go to, or null while the extension is not connected. */
 export async function readServer(): Promise<string | null> {
@@ -35,7 +38,18 @@ export async function readServer(): Promise<string | null> {
 
 export const saveServer = (server: string) => chrome.storage.local.set({ [SERVER]: server });
 
-export const forgetServer = () => chrome.storage.local.remove(SERVER);
+export const forgetServer = () => chrome.storage.local.remove([SERVER, ACCOUNT]);
+
+type Account = { server: string; userId: number };
+
+/** Remembers who is signed in, for recordings that begin while the server cannot tell. */
+export const saveAccount = (account: Account) => chrome.storage.local.set({ [ACCOUNT]: account });
+
+/** Who was signed in to the server when it last told, or null when it never did. */
+export async function readUserId(server: string): Promise<number | null> {
+  const { account } = await chrome.storage.local.get<{ [ACCOUNT]?: Account }>(ACCOUNT);
+  return account?.server === server ? account.userId : null;
+}
 
 /** Calls back whenever the extension is connected to another server, or to none. */
 export function watchServer(onServer: (server: string | null) => void): void {
@@ -54,26 +68,31 @@ export async function savePlacement(placement: Placement): Promise<void> {
   await chrome.storage.local.set({ [PLACEMENT]: placement });
 }
 
-export async function readAwaitedMeetings(): Promise<Map<string, AwaitedMeeting>> {
+export async function readAwaitedMeetings(): Promise<AwaitedMeeting[]> {
   const stored = await chrome.storage.local.get<Record<string, AwaitedMeeting>>(null);
-  return new Map(
-    Object.entries(stored)
-      .filter(([key]) => key.startsWith(MEETING_PREFIX))
-      .map(([key, meeting]) => [key.slice(MEETING_PREFIX.length), meeting]),
-  );
+  return Object.entries(stored)
+    .filter(([key]) => key.startsWith(TAKE_PREFIX))
+    .map(([, meeting]) => meeting);
 }
 
-export const saveAwaitedMeeting = (meetingId: string, meeting: AwaitedMeeting) =>
-  chrome.storage.local.set({ [meetingKey(meetingId)]: meeting });
+export const saveAwaitedMeeting = (meeting: AwaitedMeeting) =>
+  chrome.storage.local.set({ [takeKey(meeting.take.takeId)]: meeting });
 
-export const forgetAwaitedMeeting = (meetingId: string) =>
-  chrome.storage.local.remove(meetingKey(meetingId));
+export const forgetAwaitedMeeting = ({ take }: AwaitedMeeting) =>
+  chrome.storage.local.remove(takeKey(take.takeId));
 
-/** Calls back with every new stage of a meeting. */
-export function watchStage(meetingId: string, onStage: (stage: NotesStage) => void): void {
+/** Calls back with what is known about the meeting of a take, now (null when that is nothing) and
+ * after every change. */
+export async function watchMeeting(
+  takeId: number,
+  onMeeting: (meeting: AwaitedMeeting | null) => void,
+): Promise<void> {
+  const key = takeKey(takeId);
   chrome.storage.local.onChanged.addListener((changes) => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Written above.
-    const meeting = changes[meetingKey(meetingId)]?.newValue as AwaitedMeeting | undefined;
-    if (meeting != null) onStage(meeting.stage);
+    const meeting = changes[key]?.newValue as AwaitedMeeting | undefined;
+    if (meeting != null) onMeeting(meeting);
   });
+  const { [key]: meeting } = await chrome.storage.local.get<Record<string, AwaitedMeeting>>(key);
+  onMeeting(meeting ?? null);
 }

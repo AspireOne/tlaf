@@ -49,6 +49,16 @@ export type Take = { server: string; takeId: number };
 export type Upload = Take & UploadContent;
 
 type UploadContent =
+  /** The first upload of a take that began while the server could not be reached. */
+  | {
+      type: "start";
+      meetCode: string;
+      title: string | null;
+      /** By this browser's clock, in milliseconds since 1970. */
+      startedAt: number;
+      /** Who was signed in, as far as the extension knows. */
+      userId: number | null;
+    }
   | {
       type: "audio";
       seq: number;
@@ -96,7 +106,6 @@ type StartFailure =
   | "signed-out"
   | "already-recording"
   | "already-recording-here"
-  | "offline"
   | "failed";
 
 export type RecordingFailure =
@@ -108,8 +117,8 @@ export type RecordingFailure =
   | "meeting-deleted";
 
 export type StartReply =
-  | ({ ok: true; meetingId: string } & Take)
-  | { ok: false; reason: StartFailure };
+  /** `start` is what the tab has to upload first, unless the server knows about the take. */
+  ({ ok: true; start: Upload | null } & Take) | { ok: false; reason: StartFailure };
 
 /** Without a `server`, the connected one. */
 type OpenAppRequest = { type: "open-app"; path: string; server?: string | undefined };

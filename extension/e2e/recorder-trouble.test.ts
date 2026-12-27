@@ -10,6 +10,7 @@ import {
   refusal,
   sent,
   server,
+  starts,
   unbroken,
   uploads,
   useServer,
@@ -17,14 +18,14 @@ import {
 
 useServer();
 
-test("a call that ends while the server is slow to answer leaves no recording running", async () => {
+test("a call that ends while its recording is starting leaves no recording running", async () => {
   const { meet, bar } = await openCall(await openBrowser());
   let release = () => {};
   server.hold = new Promise((resolve) => (release = resolve));
   await bar.press("Nahrávat");
-  await bar.waitFor("Server odpovídá pomalu");
-  await meet.evaluate("hangUp()");
-  await meet.waitForTimeout(8000);
+  await bar.waitFor("Spouštím");
+  await meet.evaluate("history.pushState(null, '', '/xyz-uvwx-rst')");
+  await meet.waitForTimeout(1500);
   release();
   await eventually(() => expect(finished()).toHaveLength(1));
   expect((await bar.read()).names).not.toContain("Ukončit nahrávání");
@@ -87,7 +88,7 @@ test("the same call is not started from two tabs at once", async () => {
   await second.bar.waitFor("v jiné kartě");
   release();
   await first.bar.waitFor("Ukončit nahrávání");
-  expect(sent(/\/recordings$/u)).toHaveLength(1);
+  expect(new Set(starts().map(({ takeId }) => takeId)).size).toBe(1);
 });
 
 test("people who light up without a sound are pointed out", async () => {

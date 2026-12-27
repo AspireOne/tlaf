@@ -57,7 +57,8 @@ export async function sweep(
     .where("audioDeletedAt", "is", null)
     // The notes need no audio, and may wait for DeepSeek for a long time.
     .where("status", "in", ["summarizing", "ready", "failed"])
-    .where("startedAt", "<", formatInstant(now.subtract({ hours: audioDays * 24 })))
+    // Not since the call: a recording can wait in a browser for longer than that.
+    .where("lastContactAt", "<", formatInstant(now.subtract({ hours: audioDays * 24 })))
     .execute();
 
   for (const table of ["session", "invitation"] as const) {

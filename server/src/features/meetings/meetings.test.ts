@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 import { settings } from "@tlaf/settings";
 import { sql } from "kysely";
 import { expect, test, vi } from "vitest";
@@ -29,8 +31,24 @@ type Meeting = {
   share: { access: string; url: string };
 };
 
+type Late = { ageMs: number; isOver: boolean; userId: number | null };
+
+/** What a browser sends. Each start has a number of its own. */
+const createStart = (late: Late | null = null, meetCode = MEET_CODE) => ({
+  ...{ takeId: randomInt(1, 2 ** 48 - 1), meetCode, title: null, late },
+});
+
+async function sendStart(client: TestClient, start: ReturnType<typeof createStart>): Promise<Take> {
+  const { meetingId } = await client.ok<{ meetingId: string }>("POST", "/recordings", start);
+  return { meetingId, takeId: start.takeId };
+}
+
 const startRecording = (client: TestClient, meetCode = MEET_CODE) =>
-  client.ok<Take>("POST", "/recordings", { meetCode, title: null });
+  sendStart(client, createStart(null, meetCode));
+
+/** Begun this long ago, while the server was down. */
+const startLate = (client: TestClient, ageMs: number, late: Partial<Late> = {}) =>
+  sendStart(client, createStart({ ageMs, isOver: true, userId: null, ...late }));
 
 /** Says first that it listened for long enough to be kept. */
 async function finishRecording(client: TestClient, { takeId }: Take): Promise<void> {
@@ -45,8 +63,12 @@ const tone = () =>
     Int16Array.from({ length: CHUNK_MS * 16 }, (_, i) => Math.sin(i / 6) * 8000).buffer,
   );
 
-const uploadPath = ({ takeId }: Take, seq: number, startMs = seq * CHUNK_MS, channel = "mic") =>
-  `/takes/${takeId}/audio/${seq}?channel=${channel}&startMs=${startMs}`;
+const uploadPath = (
+  { takeId }: Pick<Take, "takeId">,
+  seq: number,
+  startMs = seq * CHUNK_MS,
+  channel = "mic",
+) => `/takes/${takeId}/audio/${seq}?channel=${channel}&startMs=${startMs}`;
 
 /** Hears one sentence in every piece of audio it gets. */
 const stt: SttClient = {
@@ -160,7 +182,7 @@ test("a second person cannot record the same call, but can record another", asyn
   const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
   const take = await startRecording(anna);
 
-  const refused = await boris.send("POST", "/recordings", { meetCode: MEET_CODE, title: null });
+  const refused = await boris.send("POST", "/recordings", createStart());
   expect(refused.status).toBe(409);
   expect(await refused.json()).toMatchObject({ code: "already_recording" });
   expect((await startRecording(boris, "xyz-xyzx-xyz")).meetingId).not.toBe(take.meetingId);
@@ -186,9 +208,142 @@ test("after a reload of the Meet tab, the same meeting goes on at the right time
     ...{ status: "recording", durationMs: 90_000 + CHUNK_MS },
   });
 
+  advance({ milliseconds: CHUNK_MS });
   await anna.ok("POST", `/takes/${second.takeId}/finish`);
   advance({ minutes: settings.recording.resumeWithinMinutes, seconds: 1 });
   expect((await startRecording(anna)).meetingId).not.toBe(first.meetingId);
+});
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+
+test("a recording that waited in the browser becomes a meeting at the time of its call", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  // Longer than audio is kept, which must not delete it before it is heard.
+  const take = await startLate(anna, 40 * DAY_MS);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await sweep(app.db, app.audioFiles, app.now());
+  await anna.ok("PUT", uploadPath(take, 1), tone());
+  await finishRecording(anna, take);
+  await processUntil(app, take.meetingId, "ready");
+
+  expect(await anna.ok("GET", `/meetings/${take.meetingId}`)).toMatchObject({
+    ...{ startedAt: "2026-09-23T09:00:00.000Z", hasAudio: true },
+    transcript: [{ startMs: 0 }],
+  });
+});
+
+test("a late recording is processed even when its browser disappears before the end", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startLate(anna, DAY_MS);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+
+  app.advance({ minutes: settings.recording.abandonAfterMinutes, seconds: 1 });
+  await sweep(app.db, app.audioFiles, app.now());
+  await processUntil(app, take.meetingId, "ready");
+
+  const { transcript } = await anna.ok<Meeting>("GET", `/meetings/${take.meetingId}`);
+  expect(transcript).toHaveLength(1);
+});
+
+test("a start sent again, or taken up late by a server that hung, changes nothing", async () => {
+  const app = await createTestApp();
+  const [anna, boris] = [await app.signUp("Anna"), await app.signUp("Boris")];
+  const start = createStart();
+  const take = await sendStart(anna, start);
+  const late = { ageMs: 2 * MINUTE_MS, isOver: false, userId: null };
+
+  for (let i = 0; i < 2; i++) expect(await sendStart(anna, { ...start, late })).toEqual(take);
+
+  expect(await anna.ok("GET", "/meetings")).toMatchObject([
+    { startedAt: "2026-11-02T08:58:00.000Z" },
+  ]);
+  expect(await app.db.selectFrom("take").select("id").execute()).toHaveLength(1);
+  expect((await boris.send("POST", "/recordings", { ...start, late })).status).toBe(403);
+
+  // The same with a take that continues the meeting.
+  await finishRecording(anna, take);
+  app.advance({ minutes: 1 });
+  const more = createStart();
+  await sendStart(anna, more);
+  await sendStart(anna, { ...more, late });
+  await anna.ok("PUT", uploadPath(more, 0), tone());
+  expect(await anna.ok("GET", "/meetings")).toMatchObject([
+    { startedAt: "2026-11-02T08:58:00.000Z", durationMs: MINUTE_MS + CHUNK_MS },
+  ]);
+});
+
+test("a late recording waits for the account that made it", async () => {
+  const { signUp } = await createTestApp();
+  const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
+  const { id: userId } = await anna.ok<{ id: number }>("GET", "/me");
+  const start = createStart({ ageMs: DAY_MS, isOver: true, userId });
+
+  // Not "signed out" or "not found": the extension keeps it, and goes on with other recordings.
+  expect((await boris.send("POST", "/recordings", start)).status).toBe(403);
+  await sendStart(anna, start);
+});
+
+test("while a colleague records the call, a late recording is kept as a meeting of its own", async () => {
+  const { signUp } = await createTestApp();
+  const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
+  const theirs = await startRecording(boris);
+
+  // One of this call, and one of last week's under the same code.
+  for (const late of [{ isOver: false }, { isOver: true }]) {
+    const take = await startLate(anna, late.isOver ? 7 * DAY_MS : MINUTE_MS, late);
+    expect(take.meetingId).not.toBe(theirs.meetingId);
+    await finishRecording(anna, take);
+  }
+
+  expect(await anna.ok("GET", "/meetings")).toHaveLength(2);
+  expect(await boris.ok("GET", `/meetings/${theirs.meetingId}`)).toMatchObject({
+    status: "recording",
+  });
+});
+
+test("a late recording neither joins the call that goes on now nor ends it", async () => {
+  const { signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const yesterday = await startLate(anna, DAY_MS);
+  await anna.ok("PUT", uploadPath(yesterday, 0), tone());
+  const today = await startRecording(anna);
+  await finishRecording(anna, yesterday);
+
+  expect(today.meetingId).not.toBe(yesterday.meetingId);
+  expect(await anna.ok("GET", `/meetings/${today.meetingId}`)).toMatchObject({
+    status: "recording",
+  });
+});
+
+test("takes that waited together join into one meeting, at the right times", async () => {
+  const { signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const first = await startLate(anna, 10 * MINUTE_MS);
+  await finishRecording(anna, first);
+  const second = await startLate(anna, 9 * MINUTE_MS, { isOver: false });
+  await anna.ok("PUT", uploadPath(second, 0), tone());
+
+  expect(second.meetingId).toBe(first.meetingId);
+  expect(await anna.ok("GET", `/meetings/${first.meetingId}`)).toMatchObject({
+    ...{ status: "recording", durationMs: MINUTE_MS + CHUNK_MS },
+  });
+});
+
+test("a late recording that is too short is not kept, and a wrong clock is not believed", async () => {
+  const { signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const short = await startLate(anna, DAY_MS);
+  await anna.ok("PUT", uploadPath(short, 0), tone());
+  expect(await anna.ok("POST", `/takes/${short.takeId}/finish`)).toEqual({ discarded: true });
+
+  await startLate(anna, Date.now());
+
+  expect(await anna.ok("GET", "/meetings")).toMatchObject([
+    { startedAt: "2026-11-02T09:00:00.000Z" },
+  ]);
 });
 
 test("search finds what was said in one's own meetings, without exact accents", async () => {
@@ -441,7 +596,7 @@ test("the end of an old take does not end a newer one", async () => {
   expect(await anna.ok("GET", `/meetings/${before.meetingId}`)).toMatchObject({
     status: "recording",
   });
-  const refused = await boris.send("POST", "/recordings", { meetCode: MEET_CODE, title: null });
+  const refused = await boris.send("POST", "/recordings", createStart());
   expect(refused.status).toBe(409);
 });
 

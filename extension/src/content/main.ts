@@ -20,7 +20,7 @@ import {
   readServer,
   savePlacement,
   watchServer,
-  watchStage,
+  watchMeeting,
 } from "#/shared/storage.ts";
 
 import { openBackgroundLink, type BackgroundLink } from "./background-link.ts";
@@ -29,10 +29,7 @@ import { createWidget } from "./widget.ts";
 
 import type { View } from "./views.ts";
 
-const SLOW_START_MS = 4000;
-
 type Recording = {
-  meetingId: string;
   take: Take;
   link: BackgroundLink;
   nextSeq: number;
@@ -104,8 +101,7 @@ async function start(): Promise<void> {
   const code = meetCode;
   if (code == null || running != null || isStarting) return;
   isStarting = true;
-  widget.show({ view: "starting", isSlow: false });
-  const slow = setTimeout(() => widget.show({ view: "starting", isSlow: true }), SLOW_START_MS);
+  widget.show({ view: "starting" });
   const title = readMeetingTitle(document.title, code);
   const reply = await sendToBackground<StartReply>({
     ...{ type: "start-recording", meetCode: code, title },
@@ -113,7 +109,6 @@ async function start(): Promise<void> {
     console.error("Tl;Af could not ask its background:", error);
     return { ok: false, reason: "interrupted" } as const;
   });
-  clearTimeout(slow);
   isStarting = false;
 
   if (!reply.ok) {
@@ -122,6 +117,7 @@ async function start(): Promise<void> {
     return;
   }
   running = follow(code, reply);
+  if (reply.start != null) running.link.upload(reply.start);
   // The call can end while the server is answering, or another one begin.
   if (meetCode === code) sendAcross("to-page", { type: "start" });
   else {
@@ -130,14 +126,14 @@ async function start(): Promise<void> {
   }
 }
 
-function follow(code: string, { meetingId, server, takeId }: { meetingId: string } & Take) {
+function follow(code: string, { server, takeId }: Take) {
   const take = { server, takeId };
   const link = openBackgroundLink(
     { ...take, meetCode: code },
     { onMessage: (message) => onNews(recording, message), onLost: () => onLost(recording) },
   );
   const recording: Recording = {
-    ...{ meetingId, take, link, nextSeq: 0, uploadsAtEnd: 0 },
+    ...{ take, link, nextSeq: 0, uploadsAtEnd: 0 },
     ...{ uploadProblem: null, soundTrouble: null },
   };
   return recording;
@@ -200,11 +196,10 @@ function showTrouble({ uploadProblem, soundTrouble }: Recording): void {
 }
 
 function showNotes(recording: Recording): void {
-  const { meetingId } = recording;
-  widget.show({ view: "notes", meetingId, stage: "transcribing" });
-  watchStage(meetingId, (stage) => {
+  void watchMeeting(recording.take.takeId, (meeting) => {
+    const { meetingId, stage } = meeting ?? { meetingId: null, stage: "transcribing" };
     if (recording === shown) widget.show({ view: "notes", meetingId, stage });
-  });
+  }).catch((error: unknown) => console.error("Tl;Af cannot follow the notes:", error));
 }
 
 /** Offers to record the call this tab is in, if it is in one. */
@@ -233,7 +228,7 @@ async function describeCall(code: string): Promise<View> {
 /** Whether recording it again continues the same meeting. */
 async function wasRecordedJustNow(code: string, server: string): Promise<boolean> {
   const latestEnd = Date.now() - settings.recording.resumeWithinMinutes * 60_000;
-  return [...(await readAwaitedMeetings()).values()].some(
+  return (await readAwaitedMeetings()).some(
     ({ meetCode: recorded, take, endedAt }) =>
       recorded === code && take.server === server && endedAt != null && endedAt > latestEnd,
   );

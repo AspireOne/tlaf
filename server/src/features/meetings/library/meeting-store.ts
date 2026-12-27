@@ -165,7 +165,7 @@ function toMeeting(
     audioDeleted: row.audioDeletedAt != null,
     audioExpiresAt:
       row.audioDeletedAt == null
-        ? Temporal.Instant.from(startedAt)
+        ? Temporal.Instant.from(row.lastContactAt)
             .add({ hours: audioDays * 24 })
             .toString()
         : null,

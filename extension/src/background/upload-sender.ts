@@ -15,6 +15,8 @@ const ATTEMPTS_BEFORE_OFFLINE = 2;
 export type UploadEvents = {
   /** An upload was added or sent, or the problem changed. */
   onChange: () => void;
+  /** The server knows now about a take that began without it. The rest waits for this. */
+  onStarted: (take: Take, meetingId: string) => Promise<void>;
   /** The server has the whole take. */
   onDelivered: (take: Take) => void;
   /** The take's meeting was deleted. Its other uploads are dropped as they come up. */
@@ -61,7 +63,9 @@ export function createUploadSender(options: Options) {
         if (next == null) break;
         const { key, upload, remove } = next;
         // Once one piece waits, so does the rest of its take: the server needs them in order.
-        const outcome = skippedTakes.has(upload.takeId) ? "other-account" : await trySend(upload);
+        const outcome = skippedTakes.has(upload.takeId)
+          ? "other-account"
+          : await trySend(upload, options);
         if (outcome === "other-account") {
           skippedTakes.add(upload.takeId);
           waitingTakes.add(upload.takeId);
@@ -104,6 +108,10 @@ export function createUploadSender(options: Options) {
 
   return {
     send: () => void sendAll(),
+    /** Says so from the first attempt on. */
+    expectOffline(): void {
+      problem ??= "offline";
+    },
     /** What stands in the way of one take, or of anything. */
     problem(takeId?: number): UploadProblem | null {
       const isWaiting = takeId == null ? waitingTakes.size > 0 : waitingTakes.has(takeId);
@@ -114,9 +122,9 @@ export function createUploadSender(options: Options) {
   };
 }
 
-async function trySend(upload: Upload): Promise<Outcome> {
+async function trySend(upload: Upload, options: Options): Promise<Outcome> {
   try {
-    return await send(upload);
+    return await send(upload, options);
   } catch (error) {
     if (error instanceof NoAccessError) return "no-access";
     if (!(error instanceof ApiError) || error.status >= 500) return "offline";
@@ -136,10 +144,32 @@ async function trySend(upload: Upload): Promise<Outcome> {
   }
 }
 
-async function send(upload: Upload): Promise<"settled" | "discarded"> {
+async function send(
+  upload: Upload,
+  { store, onStarted }: Options,
+): Promise<"settled" | "discarded"> {
   const api = createApi(upload.server);
   const path = { takeId: upload.takeId };
   switch (upload.type) {
+    case "start": {
+      const { takeId, meetCode, title, startedAt, userId } = upload;
+      const isOver = await store.hasEnd(takeId);
+      const tell = () => {
+        // The clock may have been set back since.
+        const ageMs = Math.max(0, Date.now() - startedAt);
+        const late = { ageMs, isOver, userId };
+        return api.POST("/api/recordings", { body: { takeId, meetCode, title, late } });
+      };
+      const sentAt = performance.now();
+      let { data } = await tell();
+      // The age was out of date by the time a server that hung read it. This corrects it.
+      if (performance.now() - sentAt > settings.recording.startAnswerSeconds * 1000) {
+        ({ data } = await tell());
+      }
+      if (data == null) throw new Error("The server answered without a meeting");
+      await onStarted(upload, data.meetingId);
+      return "settled";
+    }
     case "audio": {
       const { seq, channel, startMs, samples } = upload;
       await api.PUT("/api/takes/{takeId}/audio/{seq}", {

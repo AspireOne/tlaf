@@ -165,6 +165,6 @@ interface JobTable {
 /** What administrators change in the app. Always one row, which a migration has added. */
 interface ServerSettingsTable {
   id: Generated<number>;
-  /** Audio is deleted this many days after the meeting. Transcripts and notes stay. */
+  /** Audio is deleted this many days after the last of it arrived. Transcripts and notes stay. */
   audioDays: number;
 }

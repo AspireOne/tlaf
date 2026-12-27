@@ -23,25 +23,31 @@ import type { Kysely } from "kysely";
 const log = logger.child({ module: "recording" });
 
 const Ms = z.int().nonnegative();
-const TakeParams = z.object({ takeId: z.coerce.number().int().positive() });
+const TakeId = z.int().positive();
+const TakeParams = z.object({ takeId: z.coerce.number().pipe(TakeId) });
 const DeviceId = z.string().min(1).max(200);
 
 const startRecordingRoute = createRoute({
   method: "post",
   path: "/recordings",
   operationId: "startRecording",
+  summary: "Starts a take. Sending the same start again changes nothing.",
   request: {
     body: jsonBody(
       z.object({
+        /** A random number that the browser made up. */
+        takeId: TakeId,
         meetCode: z.string().regex(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/u),
         /** The name Meet shows for the call, when it has one. */
         title: z.string().trim().min(1).max(200).nullable(),
+        /** Null when it starts now. Otherwise it began while the server could not be reached. */
+        late: z.object({ ageMs: Ms, isOver: z.boolean(), userId: z.int().nullable() }).nullable(),
       }),
     ),
   },
   responses: {
     201: jsonResponse(
-      z.object({ meetingId: z.string(), takeId: z.int() }),
+      z.object({ meetingId: z.string(), userId: z.int() }),
       "The recording has started. Send its audio and activity to the take.",
     ),
     ...errorResponses,
@@ -124,9 +130,11 @@ export function createRecordingRoutes({ db, audioFiles, sessions, now }: Recordi
   return router
     .openapi(startRecordingRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
-      const take = await startRecording(db, now(), id, c.req.valid("json"));
-      log.info({ userId: id, ...take }, "Recording started");
-      return c.json(take, 201);
+      const request = c.req.valid("json");
+      const { meetingId } = await startRecording(db, now(), id, request);
+      const { takeId, late } = request;
+      log.info({ userId: id, meetingId, takeId, late }, "Recording started");
+      return c.json({ meetingId, userId: id }, 201);
     })
     .openapi(addAudioRoute, async (c) => {
       const { id } = await sessions.requireUser(c);

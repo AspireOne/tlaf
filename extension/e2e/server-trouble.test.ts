@@ -98,7 +98,6 @@ test("a start that is refused says why and can be tried again", async () => {
   await bar.waitFor("Nahrávat");
   const reasons = [
     [refusal(409, "already_recording"), "nahrává někdo jiný"],
-    [{ status: 200, html: "<h1>Welcome to our Wi-Fi</h1>" }, "neodpovídá"],
     [refusal(500, "internal"), "nepodařilo spustit"],
   ] as const;
   for (const [answer, words] of reasons) {

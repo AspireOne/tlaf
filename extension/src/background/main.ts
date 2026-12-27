@@ -1,3 +1,5 @@
+import { settings } from "@tlaf/settings";
+
 import {
   RECORDER_PORT,
   type BackgroundMessage,
@@ -12,7 +14,7 @@ import {
   type Upload,
 } from "#/shared/messages.ts";
 import { hasAccess } from "#/shared/server-address.ts";
-import { readServer } from "#/shared/storage.ts";
+import { readServer, readUserId, saveAccount } from "#/shared/storage.ts";
 
 import { ApiError, createApi, NoAccessError } from "./api-client.ts";
 import {
@@ -40,6 +42,7 @@ const recorders = new Map<chrome.runtime.Port, Recorder>();
 
 const queue = createUploadQueue({
   onChange: () => void showState(),
+  onStarted: ({ takeId }, meetingId) => notes.file(takeId, meetingId).catch(reportNoNotes),
   onDelivered: ({ takeId }) => tell(takeId, { type: "delivered" }),
   onDeleted: (take) => void forgetTake(take, "deleted"),
   onDiscarded: (take) => void forgetTake(take, "discarded"),
@@ -267,29 +270,54 @@ async function startRecording(
   if (isRecordedElsewhere || (other != null && other.tabId !== tabId)) {
     return { ok: false, reason: "already-recording-here" };
   }
+  const take = { server, takeId: createTakeId() };
   const attempt = { server, tabId };
   starting.set(meetCode, attempt);
   const release = () => {
     // Not a later attempt of the same tab.
     if (starting.get(meetCode) === attempt) starting.delete(meetCode);
   };
+  let start: Upload | null = null;
+  let meetingId: string | null = null;
   try {
-    const { data } = await createApi(server).POST("/api/recordings", { body: { meetCode, title } });
-    if (data == null) throw new Error("The server answered without a take");
-    const { meetingId, takeId } = data;
-    await notes.begin(meetingId, { take: { server, takeId }, meetCode }).catch(reportNoNotes);
-    // By then the tab has said that it records, or it is gone.
-    setTimeout(release, FOLLOW_MS);
-    return { ok: true, server, meetingId, takeId };
+    const api = createApi(server, settings.recording.startAnswerSeconds);
+    const body = { takeId: take.takeId, meetCode, title, late: null };
+    const { data } = await api.POST("/api/recordings", { body });
+    if (data == null) throw new Error("The server answered without a meeting");
+    ({ meetingId } = data);
+    void saveAccount({ server, userId: data.userId }).catch((error: unknown) =>
+      console.error("Could not remember who is signed in", error),
+    );
   } catch (error) {
-    release();
-    console.error("Could not start recording", error);
-    if (error instanceof NoAccessError) return { ok: false, reason: "no-access" };
-    if (!(error instanceof ApiError) || error.code == null) return { ok: false, reason: "offline" };
-    if (error.code === "signed_out") return { ok: false, reason: "signed-out" };
-    if (error.code === "already_recording") return { ok: false, reason: "already-recording" };
-    return { ok: false, reason: "failed" };
+    const reason = readRefusal(error);
+    if (reason != null) {
+      release();
+      console.error("Could not start recording", error);
+      return { ok: false, reason };
+    }
+    console.warn("Recording without the server, which does not answer", error);
+    const userId = await readUserId(server);
+    start = { type: "start", ...take, meetCode, title, startedAt: Date.now(), userId };
   }
+  await notes.begin({ take, meetingId, meetCode }).catch(reportNoNotes);
+  // By then the tab has said that it records, or it is gone.
+  setTimeout(release, FOLLOW_MS);
+  return { ok: true, ...take, start };
+}
+
+/** Why the server does not want the recording, or null when it was not the server who answered. */
+function readRefusal(error: unknown): Extract<StartReply, { ok: false }>["reason"] | null {
+  if (error instanceof NoAccessError) return "no-access";
+  if (!(error instanceof ApiError) || error.code == null) return null;
+  if (error.code === "signed_out") return "signed-out";
+  if (error.code === "already_recording") return "already-recording";
+  return "failed";
+}
+
+/** Random, so that no two browsers ever choose the same. 48 bits are safe in a JavaScript number. */
+function createTakeId(): number {
+  const [high = 0, low = 0] = crypto.getRandomValues(new Uint32Array(2));
+  return (high % 2 ** 16) * 2 ** 32 + low;
 }
 
 chrome.runtime.onStartup.addListener(() => void endOpenTakes());
@@ -319,4 +347,6 @@ async function joinOpenTabs(): Promise<void> {
   if (server == null) return;
   await registerAppScript(server);
   await runAppScript(server);
+  // Finds out who is signed in, which an earlier version did not remember.
+  await checkServer(server);
 }

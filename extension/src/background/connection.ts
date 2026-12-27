@@ -1,7 +1,7 @@
 import { settings } from "@tlaf/settings";
 
 import { accessTo, hasAccess } from "#/shared/server-address.ts";
-import { forgetServer, readServer, saveServer } from "#/shared/storage.ts";
+import { forgetServer, readServer, saveAccount, saveServer } from "#/shared/storage.ts";
 
 import { ApiError, createApi, NoAccessError } from "./api-client.ts";
 
@@ -15,7 +15,8 @@ export async function checkServer(server: string): Promise<ServerStatus> {
     // Another program may answer any question with some JSON.
     const isTlaf = typeof data === "object" && data != null && "app" in data && data.app === "tlaf";
     if (!isTlaf) return "not-tlaf";
-    await api.GET("/api/me");
+    const { data: user } = await api.GET("/api/me");
+    if (user != null) await saveAccount({ server, userId: user.id });
     return "ready";
   } catch (error) {
     if (error instanceof NoAccessError) return "no-access";

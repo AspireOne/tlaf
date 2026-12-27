@@ -18,12 +18,14 @@ import {
   recordCall,
   sent,
   server,
+  stopBackground,
+  takeOf,
   unbroken,
   uploads,
   useServer,
 } from "./harness.ts";
 
-import type { BrowserContext, Page } from "playwright";
+import type { Page } from "playwright";
 
 useServer();
 
@@ -38,7 +40,7 @@ test("when the extension is reloaded during a call, its audio survives and recor
 
   await bar.press("Pokračovat v nahrávání");
   await bar.waitFor("Ukončit nahrávání");
-  expect(finished().map(({ url }) => url.pathname)).toEqual(["/api/takes/7/finish"]);
+  expect(finished().map(({ url }) => url.pathname)).toEqual([`/api/takes/${takeOf(0)}/finish`]);
   expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());
   expect(sent(/\/recordings$/u)).toHaveLength(2);
   // The old copy of the script is not taken for a second recorder.
@@ -74,19 +76,6 @@ test("pages opened before the extension or its update learn about it, and calls 
   await bar.waitFor("Nahrávat půjde, až obnovíte stránku");
   expect(await meet.locator("tlaf-widget").count()).toBe(1);
 });
-
-/** What browsers do to a background that has nothing to do, or takes too much memory. */
-async function stopBackground(context: BrowserContext, page: Page) {
-  const worker = await background(context);
-  // Its memory is what tells the restarted one from the first.
-  await worker.evaluate(() => Object.assign(globalThis, { isFirst: true }));
-  const session = await context.newCDPSession(page);
-  await session.send("ServiceWorker.enable");
-  await session.send("ServiceWorker.stopAllWorkers");
-  await eventually(async () =>
-    expect(await worker.evaluate(() => "isFirst" in globalThis)).toBe(false),
-  );
-}
 
 test("the browser stopping the background during a recording loses nothing", async () => {
   const context = await openBrowser();
