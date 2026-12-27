@@ -15,7 +15,7 @@ test("only administrators see and change the server", async () => {
   }
 
   const admin = await signUp("Anna", { isAdmin: true });
-  expect(await admin.ok("GET", "/server/settings")).toEqual({ audioDays: 30 });
+  expect(await admin.ok("GET", "/server/settings")).toEqual({ audioDays: 365 });
   expect(await admin.ok("GET", "/server/status")).toMatchObject({
     ...{ speechWorkerReady: true, languageModelReady: false, lastBackup: null },
   });

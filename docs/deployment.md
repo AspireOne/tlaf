@@ -17,7 +17,7 @@ Everybody installs the extension from the app itself and connects it there. It i
 
 The worker needs 2 GB of memory and uses up to four threads while it transcribes; `STT_THREADS` changes that. Three calls at once are fine when the processor transcribes faster than all of them talk. Otherwise nothing is lost, the notes only come later.
 
-Audio takes about 115 MB per hour of speech while a meeting is kept in full, and is deleted after the number of days set in the app (30 at first). Transcripts and notes stay.
+Audio takes about 115 MB per hour of speech while a meeting is kept in full, and is deleted after the number of days set in the app (365 at first). Transcripts and notes stay.
 
 ## Data
 
