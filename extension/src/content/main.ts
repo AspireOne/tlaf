@@ -35,6 +35,7 @@ type Recording = {
   nextSeq: number;
   uploadProblem: UploadProblem | null;
   soundTrouble: SoundTrouble | null;
+  isCallVanished: boolean;
   /** The most uploads that waited after the end. */
   uploadsAtEnd: number;
 };
@@ -134,7 +135,7 @@ function follow(code: string, { server, takeId }: Take) {
   );
   const recording: Recording = {
     ...{ take, link, nextSeq: 0, uploadsAtEnd: 0 },
-    ...{ uploadProblem: null, soundTrouble: null },
+    ...{ uploadProblem: null, soundTrouble: null, isCallVanished: false },
   };
   return recording;
 }
@@ -189,10 +190,11 @@ function onLost(recording: Recording): void {
   }
 }
 
-function showTrouble({ uploadProblem, soundTrouble }: Recording): void {
+function showTrouble({ uploadProblem, soundTrouble, isCallVanished }: Recording): void {
   // Until the first sound arrives, the bar says that the recording is starting.
   if (widget.current().view !== "recording") return;
-  widget.show({ view: "recording", trouble: uploadProblem ?? soundTrouble });
+  const trouble = isCallVanished ? "call-vanished" : (uploadProblem ?? soundTrouble);
+  widget.show({ view: "recording", trouble });
 }
 
 function showNotes(recording: Recording): void {
@@ -263,6 +265,12 @@ function onPageEvent(event: PageEvent): void {
       if (!isPageCurrent()) return;
       ({ meetCode } = event);
       if (running == null && !isStarting) showCall();
+      return;
+    case "vanished":
+      if (running == null) return;
+      running.isCallVanished = event.secondsLeft != null;
+      if (event.secondsLeft != null) widget.showCountdown(event.secondsLeft);
+      showTrouble(running);
       return;
     case "started":
       widget.showPulse(0, 0);

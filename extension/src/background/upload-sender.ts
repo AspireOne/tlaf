@@ -2,7 +2,7 @@ import { settings } from "@tlaf/settings";
 
 import { base64ToBytes } from "#/shared/base64.ts";
 
-import { ApiError, createApi, NoAccessError } from "./api-client.ts";
+import { ApiError, createApi, NoAccessError, startTake } from "./api-client.ts";
 
 import type { Take, Upload, UploadProblem } from "#/shared/messages.ts";
 import type { UploadStore } from "./upload-store.ts";
@@ -155,19 +155,18 @@ async function send(
       const { takeId, meetCode, title, startedAt, userId } = upload;
       const isOver = await store.hasEnd(takeId);
       const tell = () => {
-        // The clock may have been set back since.
-        const ageMs = Math.max(0, Date.now() - startedAt);
-        const late = { ageMs, isOver, userId };
-        return api.POST("/api/recordings", { body: { takeId, meetCode, title, late } });
+        const ageMs = Date.now() - startedAt;
+        // Negative when the clock was set back since.
+        const late = { ageMs: ageMs < 0 ? null : ageMs, isOver, userId };
+        return startTake(api, { takeId, meetCode, title, late });
       };
       const sentAt = performance.now();
-      let { data } = await tell();
+      let { meetingId } = await tell();
       // The age was out of date by the time a server that hung read it. This corrects it.
       if (performance.now() - sentAt > settings.recording.startAnswerSeconds * 1000) {
-        ({ data } = await tell());
+        ({ meetingId } = await tell());
       }
-      if (data == null) throw new Error("The server answered without a meeting");
-      await onStarted(upload, data.meetingId);
+      await onStarted(upload, meetingId);
       return "settled";
     }
     case "audio": {

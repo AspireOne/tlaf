@@ -38,6 +38,13 @@ test("a call begun while the server is down is recorded, and arrives whole once 
   await bar.waitFor("Server neodpovídá. Nahrávám dál, zvuk se ukládá v prohlížeči");
   await meet.waitForTimeout(6000);
   expect((await bar.read()).text).toContain("Server neodpovídá");
+  // A proxy may answer with JSON, which must not pass for the server taking the start.
+  let asked = 0;
+  server.intercept = (path) => {
+    if (path === "/api/recordings") asked++;
+    return { status: 200, json: { status: "starting" } };
+  };
+  await eventually(() => expect(asked).toBeGreaterThan(0));
 
   server.intercept = () => null;
   await eventually(() => expect(uploads().length).toBeGreaterThanOrEqual(1));
@@ -76,6 +83,20 @@ test("it survives a reload, a closed tab and a stopped background, for the accou
   };
   await ring(context, "retry-uploads");
   await eventually(() => expect(refused).toBeGreaterThan(0));
+  // It waits for longer than people wait for notes.
+  await (
+    await background(context)
+  ).evaluate(
+    async (waitedMs) => {
+      const stored = await chrome.storage.local.get<Record<string, { endedAt?: number }>>(null);
+      for (const [key, value] of Object.entries(stored)) {
+        if (value.endedAt == null) continue;
+        await chrome.storage.local.set({ [key]: { ...value, endedAt: value.endedAt - waitedMs } });
+      }
+    },
+    (settings.extension.awaitNotesDays + 1) * 86_400_000,
+  );
+  await ring(context, "check-notes");
   await context.pages()[0]?.waitForTimeout(1000);
   server.intercept = () => null;
   await eventually(async () => {

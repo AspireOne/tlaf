@@ -31,8 +31,9 @@ type StartRequest = {
 };
 
 type LateStart = {
-  /** How long ago it began. Not when, because the browser's clock may be wrong. */
-  ageMs: number;
+  /** How long ago it began. Not when, because the browser's clock may be wrong. Null when the clock
+   * was changed since, so that nobody knows. */
+  ageMs: number | null;
   /** Whether it has ended since. */
   isOver: boolean;
   /** Who was signed in when it began, if the browser knew. */
@@ -53,9 +54,6 @@ export async function startRecording(
   request: StartRequest,
 ): Promise<{ meetingId: string }> {
   const { late } = request;
-  if (late?.userId != null && late.userId !== ownerId) {
-    throw new AppError("forbidden", "Somebody else's recording");
-  }
   try {
     return await db.transaction().execute((trx) => insertTake(trx, now, ownerId, request));
   } catch (error) {
@@ -77,9 +75,9 @@ async function insertTake(
   ownerId: number,
   { takeId, meetCode, title, late }: StartRequest,
 ): Promise<{ meetingId: string }> {
-  const ageMs = late?.ageMs ?? 0;
-  const isPlausible = ageMs <= MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
-  const startedAt = now.subtract({ milliseconds: isPlausible ? ageMs : 0 });
+  const ageMs = late == null ? 0 : late.ageMs;
+  const isAgeKnown = ageMs != null && ageMs <= MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+  const startedAt = now.subtract({ milliseconds: isAgeKnown ? ageMs : 0 });
 
   const known = await trx
     .selectFrom("take")
@@ -104,6 +102,10 @@ async function insertTake(
     }
     return { meetingId: known.id };
   }
+  // Only now: whoever a known take belongs to is certain, whatever the browser remembered.
+  if (late?.userId != null && late.userId !== ownerId) {
+    throw new AppError("forbidden", "Somebody else's recording");
+  }
 
   // A recording that is over does not keep others from recording the call. Its meeting is like one
   // whose browser disappeared and now sends the rest.
@@ -114,9 +116,12 @@ async function insertTake(
     .where("meetCode", "=", meetCode)
     .where("ownerId", "=", ownerId)
     .where("startedAt", "<=", formatInstant(startedAt))
+    // Audio added to a meeting whose audio has expired would be refused.
+    .where("audioDeletedAt", "is", null)
     .orderBy("startedAt", "desc")
     .executeTakeFirst();
-  if (previous != null) {
+  // Without its age, a recording could end up in the middle of another call.
+  if (previous != null && isAgeKnown) {
     const offsetMs = startedAt.since(previous.startedAt).total("milliseconds");
     const isSameCall =
       (isRecording && previous.status === "recording") ||

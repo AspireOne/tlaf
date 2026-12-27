@@ -280,6 +280,10 @@ button[hidden] {
   transition: transform 100ms linear;
 }
 
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+
 .clock {
   min-width: 34px;
   font-variant-numeric: tabular-nums;

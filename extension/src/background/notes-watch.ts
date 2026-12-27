@@ -61,13 +61,15 @@ export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Optio
     if (ended.length === 0) await chrome.alarms.clear(CHECK_ALARM);
     for (const meeting of ended) {
       const { meetingId } = meeting;
+      // Notes made before the rest of the audio arrives are not the final ones. It may take longer
+      // than people are willing to wait for notes.
+      if (meetingId == null || !(await isDelivered(meeting.take))) continue;
       if (Date.now() - (meeting.endedAt ?? 0) > awaitNotesDays * DAY_MS) {
         console.warn("Gave up waiting for the notes of", meetingId);
         await forget(meeting);
         continue;
       }
-      // Notes made before the rest of the audio arrives are not the final ones.
-      if (meetingId != null && (await isDelivered(meeting.take))) await check(meetingId, meeting);
+      await check(meetingId, meeting);
     }
   }
 
@@ -104,7 +106,9 @@ export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Optio
       inTurn(async () => {
         for (const meeting of await readAwaitedMeetings()) {
           if (meeting.take.takeId !== takeId) continue;
-          const filed = { ...meeting, meetingId };
+          // From now on its notes can be waited for, however long ago the call was.
+          const endedAt = meeting.endedAt == null ? null : Date.now();
+          const filed = { ...meeting, meetingId, endedAt };
           await saveAwaitedMeeting(filed);
           await forgetEarlierTakes(filed);
         }

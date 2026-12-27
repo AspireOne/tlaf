@@ -7,12 +7,14 @@ const CONFIRM_MS = 8000;
 
 type Options = {
   onStop: () => void;
+  /** Not once the call is over: then there is nothing left to stop by accident. */
+  needsConfirming: () => boolean;
   /** Other nodes are to be shown now. */
   onChange: () => void;
 };
 
-/** The clock and the level of a recording, and a stop button that asks before it stops. */
-export function createRecordingControls({ onStop, onChange }: Options) {
+/** The clock and the level of a recording, and a stop button that asks before it stops a call that goes on. */
+export function createRecordingControls({ onStop, needsConfirming, onChange }: Options) {
   const meter = createLevelMeter();
   const clock = element("span", "clock");
   clock.role = "timer";
@@ -32,7 +34,7 @@ export function createRecordingControls({ onStop, onChange }: Options) {
 
     nodes(): Node[] {
       if (!isAsking) {
-        const stop = button("", () => ask(true), "stop");
+        const stop = button("", () => (needsConfirming() ? ask(true) : onStop()), "stop");
         stop.append(element("span", "stop-label", "Ukončit"));
         stop.ariaLabel = "Ukončit nahrávání";
         return [element("span", "live", meter.element, clock), stop];

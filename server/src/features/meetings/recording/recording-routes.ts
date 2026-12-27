@@ -41,7 +41,9 @@ const startRecordingRoute = createRoute({
         /** The name Meet shows for the call, when it has one. */
         title: z.string().trim().min(1).max(200).nullable(),
         /** Null when it starts now. Otherwise it began while the server could not be reached. */
-        late: z.object({ ageMs: Ms, isOver: z.boolean(), userId: z.int().nullable() }).nullable(),
+        late: z
+          .object({ ageMs: Ms.nullable(), isOver: z.boolean(), userId: z.int().nullable() })
+          .nullable(),
       }),
     ),
   },

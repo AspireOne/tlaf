@@ -31,7 +31,7 @@ type Meeting = {
   share: { access: string; url: string };
 };
 
-type Late = { ageMs: number; isOver: boolean; userId: number | null };
+type Late = { ageMs: number | null; isOver: boolean; userId: number | null };
 
 /** What a browser sends. Each start has a number of its own. */
 const createStart = (late: Late | null = null, meetCode = MEET_CODE) => ({
@@ -47,7 +47,7 @@ const startRecording = (client: TestClient, meetCode = MEET_CODE) =>
   sendStart(client, createStart(null, meetCode));
 
 /** Begun this long ago, while the server was down. */
-const startLate = (client: TestClient, ageMs: number, late: Partial<Late> = {}) =>
+const startLate = (client: TestClient, ageMs: number | null, late: Partial<Late> = {}) =>
   sendStart(client, createStart({ ageMs, isOver: true, userId: null, ...late }));
 
 /** Says first that it listened for long enough to be kept. */
@@ -316,6 +316,38 @@ test("a late recording neither joins the call that goes on now nor ends it", asy
   expect(await anna.ok("GET", `/meetings/${today.meetingId}`)).toMatchObject({
     status: "recording",
   });
+});
+
+test("a start whose answer got lost belongs to whoever made it, whatever the browser remembers", async () => {
+  const { signUp } = await createTestApp();
+  const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
+  const { id: userId } = await anna.ok<{ id: number }>("GET", "/me");
+  const start = createStart();
+  const take = await sendStart(boris, start);
+  const again = { ...start, late: { ageMs: 5000, isOver: false, userId } };
+
+  expect(await sendStart(boris, again)).toEqual(take);
+  expect((await anna.send("POST", "/recordings", again)).status).toBe(403);
+});
+
+test("a late take does not join a meeting whose audio has expired, which would refuse it", async () => {
+  const { app, anna, take, read } = await arrangeReadyMeeting();
+  app.advance({ hours: 31 * 24 });
+  await sweep(app.db, app.audioFiles, app.now());
+  expect(await read()).toMatchObject({ audioDeleted: true });
+
+  const late = await startLate(anna, 31 * DAY_MS - MINUTE_MS);
+  expect(late.meetingId).not.toBe(take.meetingId);
+  await anna.ok("PUT", uploadPath(late, 0), tone());
+});
+
+test("a late recording of unknown age is not mixed into the call that goes on now", async () => {
+  const { signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const today = await startRecording(anna);
+  for (const isOver of [true, false]) {
+    expect((await startLate(anna, null, { isOver })).meetingId).not.toBe(today.meetingId);
+  }
 });
 
 test("takes that waited together join into one meeting, at the right times", async () => {

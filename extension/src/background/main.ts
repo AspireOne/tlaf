@@ -16,7 +16,7 @@ import {
 import { hasAccess } from "#/shared/server-address.ts";
 import { readServer, readUserId, saveAccount } from "#/shared/storage.ts";
 
-import { ApiError, createApi, NoAccessError } from "./api-client.ts";
+import { ApiError, createApi, NoAccessError, startTake } from "./api-client.ts";
 import {
   checkServer,
   connect,
@@ -282,10 +282,9 @@ async function startRecording(
   try {
     const api = createApi(server, settings.recording.startAnswerSeconds);
     const body = { takeId: take.takeId, meetCode, title, late: null };
-    const { data } = await api.POST("/api/recordings", { body });
-    if (data == null) throw new Error("The server answered without a meeting");
-    ({ meetingId } = data);
-    void saveAccount({ server, userId: data.userId }).catch((error: unknown) =>
+    const started = await startTake(api, body);
+    ({ meetingId } = started);
+    void saveAccount({ server, userId: started.userId }).catch((error: unknown) =>
       console.error("Could not remember who is signed in", error),
     );
   } catch (error) {

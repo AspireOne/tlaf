@@ -69,6 +69,22 @@ test("closing the tab loses nothing, not even of a recording shorter than one up
   expect(only.body.length / 32).toBeGreaterThan(2500);
 });
 
+test("a call that vanishes is pointed out at once; its recording ends only if it stays away", async () => {
+  const { meet, bar } = await recordCall(await openBrowser());
+  await meet.evaluate("hangUp()");
+  await bar.waitFor("Hovor skončil");
+  await meet.evaluate("join()");
+  await expect.poll(async () => (await bar.read()).text).not.toContain("Hovor skončil");
+  await bar.waitFor("Ukončit nahrávání");
+  expect(finished()).toEqual([]);
+
+  await meet.evaluate("hangUp()");
+  await bar.waitFor("5\u00A0s.");
+  await bar.waitFor("2\u00A0s.");
+  await bar.waitFor("Připravuji přepis");
+  expect(finished()).toHaveLength(1);
+});
+
 test("closing the tab right after hanging up or stopping loses nothing either", async () => {
   const context = await openBrowser();
   type Call = Awaited<ReturnType<typeof recordCall>>;

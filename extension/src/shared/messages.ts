@@ -31,6 +31,8 @@ export type PageEvent =
   | { type: "hello"; version: string }
   /** The call this tab is in now, if any. */
   | { type: "call"; meetCode: string | null }
+  /** The call has vanished, and counts as over in so many seconds. Null when it is back. */
+  | { type: "vanished"; secondsLeft: number | null }
   | { type: "started" }
   | { type: "start-failed"; message: string }
   | { type: "audio"; piece: AudioPiece }

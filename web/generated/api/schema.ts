@@ -1126,7 +1126,7 @@ export interface operations {
                     meetCode: string;
                     title: string | null;
                     late: {
-                        ageMs: number;
+                        ageMs: number | null;
                         isOver: boolean;
                         userId: number | null;
                     } | null;

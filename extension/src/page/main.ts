@@ -7,7 +7,8 @@ import { listenAcross, sendAcross, type PageEvent } from "#/shared/messages.ts";
 import { isInCall, watchMeetAudio } from "./meet-audio.ts";
 import { startRecorder, type Recorder } from "./recorder.ts";
 
-const CALL_CHECK_MS = 1000;
+/** Often enough to seem immediate to whoever hangs up. */
+const CALL_CHECK_MS = 250;
 const { callEndGraceSeconds } = settings.recording;
 
 const emit = (event: PageEvent) => sendAcross("from-page", event);
@@ -19,6 +20,8 @@ let isStarting = false;
 /** The call this tab is in. */
 let meetCode: string | null = null;
 let lastInCallAt = -Infinity;
+/** Until a call that has vanished counts as over. */
+let secondsLeft: number | null = null;
 
 listenAcross("to-page", ({ type }) => {
   switch (type) {
@@ -63,9 +66,14 @@ window.addEventListener("pagehide", stop);
 setInterval(() => {
   const now = performance.now();
   let next = isInCall() ? readMeetCode(window.location) : null;
+  const isHere = next != null;
   if (next != null) lastInCallAt = now;
   // Meet reconnects by itself after a short network failure. That is not the end of the call.
   else if (now - lastInCallAt < callEndGraceSeconds * 1000) next = meetCode;
+  const leftMs = callEndGraceSeconds * 1000 - (now - lastInCallAt);
+  const nextLeft = isHere || next == null ? null : Math.ceil(leftMs / 1000);
+  if (nextLeft !== secondsLeft) emit({ type: "vanished", secondsLeft: nextLeft });
+  secondsLeft = nextLeft;
   if (next === meetCode) return;
   // Also when one call follows another without a pause: each is a meeting of its own.
   stop();

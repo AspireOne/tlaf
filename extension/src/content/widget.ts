@@ -31,8 +31,13 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
   announcer.role = "status";
   root.append(style, bar, announcer);
 
-  const controls = createRecordingControls({ onStop, onChange: render });
+  const controls = createRecordingControls({
+    onStop,
+    needsConfirming: () => !isCallOver(current),
+    onChange: render,
+  });
   const progress = element("span", "progress");
+  const countdown = element("span", "countdown");
 
   let current: View = { view: "hidden" };
   let corner: Corner = "bottom-left";
@@ -67,7 +72,8 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
   }
 
   function drawContent(state: Exclude<View, { view: "hidden" }>): void {
-    const { text, tone, actions, canClose, announcement } = describe(state, handlers);
+    const face = describe(state, handlers);
+    const { text, tone, actions, canClose, announcement } = face;
     const isRecording = state.view === "recording";
     const question = controls.question();
     bar.dataset["tone"] = tone;
@@ -79,7 +85,9 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
     const shownText = question == null ? text : null;
     const shownActions = question == null ? actions : [];
     content.replaceChildren(
-      ...(shownText == null ? [] : [element("span", "text", shownText)]),
+      ...(shownText == null
+        ? []
+        : [element("span", "text", shownText, ...(face.hasCountdown === true ? [countdown] : []))]),
       ...(state.view === "uploading" && state.problem == null ? [progress] : []),
       ...(isRecording ? controls.nodes() : []),
       ...(shownActions.length === 0
@@ -125,7 +133,7 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
       current = next;
       // What needs attention is shown in full, until people tuck it away as well.
       isTucked = needsAttention(next) ? false : prefersTucked;
-      if (next.view !== "recording") controls.reset();
+      if (next.view !== "recording" || isCallOver(next)) controls.reset();
       render();
     },
     /** Puts the bar where people left it the last time. */
@@ -136,11 +144,17 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
       render();
     },
     showPulse: (elapsedMs: number, peak: number) => controls.showPulse(elapsedMs, peak),
+    /** Changes only the number, without drawing the bar again. */
+    showCountdown(seconds: number): void {
+      countdown.textContent = `${seconds}\u00A0s.`;
+    },
     /** How much of the recording is on the server, from 0 to 1. */
     showProgress: (done: number) => progress.style.setProperty("--done", String(done)),
     remove: () => host.remove(),
   };
 }
+
+const isCallOver = (state: View) => state.view === "recording" && state.trouble === "call-vanished";
 
 /** Everything but the everyday states, which people may want out of the way. */
 function needsAttention(state: View): boolean {

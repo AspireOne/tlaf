@@ -66,3 +66,15 @@ export function createApi(
   api.use(throwErrors);
   return api;
 }
+
+type StartBody = paths["/api/recordings"]["post"]["requestBody"]["content"]["application/json"];
+
+/**
+ * Tells the server about a take. The answer is looked at closely: if something on the way answered
+ * instead, with JSON of its own, the server would refuse all audio of a take it never heard of.
+ */
+export async function startTake(api: ReturnType<typeof createApi>, body: StartBody) {
+  const { data, response } = await api.POST("/api/recordings", { body });
+  if (typeof data?.meetingId !== "string") throw new ApiError(response.status, null);
+  return data;
+}

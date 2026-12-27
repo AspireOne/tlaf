@@ -12,7 +12,8 @@ export type View =
   /** `isContinuing`: this call was being recorded a moment ago, before a reload for example. */
   | { view: "ready"; isContinuing: boolean }
   | { view: "starting" }
-  | { view: "recording"; trouble: UploadProblem | SoundTrouble | null }
+  /** `call-vanished`: it probably ended, and the recording is about to. */
+  | { view: "recording"; trouble: UploadProblem | SoundTrouble | "call-vanished" | null }
   | { view: "uploading"; problem: UploadProblem | null }
   /** `meetingId`: null when it is not known, so there is nothing to open. */
   | { view: "notes"; meetingId: string | null; stage: NotesStage }
@@ -41,6 +42,8 @@ export type Face = {
   text: string | null;
   tone: "calm" | "busy" | "trouble";
   actions: Action[];
+  /** The text ends with the seconds left. */
+  hasCountdown?: boolean;
   /** Only for what stays although the call is over. */
   canClose?: boolean;
   /** For screen readers, when there is more to say than the text. */
@@ -121,6 +124,13 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
       const { trouble } = state;
       if (trouble == null) {
         return { text: null, tone: "calm", actions: [], announcement: "Hovor se nahrává." };
+      }
+      if (trouble === "call-vanished") {
+        return {
+          ...{ text: "Hovor skončil. Ukončuji nahrávání za ", tone: "busy", actions: [] },
+          hasCountdown: true,
+          announcement: "Hovor skončil. Nahrávání se za chvíli ukončí.",
+        };
       }
       return { text: TROUBLE[trouble], tone: "trouble", actions: solutions[trouble] };
     }

@@ -24,6 +24,16 @@ test("one accidental click, or a double click, does not end a recording", async 
   await bar.waitFor("Pokračovat v nahrávání");
 });
 
+test("once the call is over, one click ends the recording, even if the bar was just asking", async () => {
+  const { meet, bar } = await recordCall(await openBrowser());
+  await bar.press("Ukončit nahrávání");
+  await bar.waitFor("Nahrávat dál");
+  await meet.evaluate("hangUp()");
+  await bar.waitFor("Hovor skončil");
+  await bar.press("Ukončit nahrávání");
+  await expect.poll(() => finished(), { timeout: 2000 }).toHaveLength(1);
+});
+
 test("the keyboard alone records, stays on the bar, and ends", async () => {
   const { meet, bar } = await openCall(await openBrowser());
   await bar.waitFor("Nahrávat");
