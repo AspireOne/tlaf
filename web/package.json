@@ -16,6 +16,7 @@
     "@tlaf/settings": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "czech-vocative": "^2.1.0",
     "lucide-react": "^1.88.0",
     "openapi-fetch": "catalog:",
     "openapi-react-query": "^0.5.4",

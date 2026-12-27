@@ -1,3 +1,5 @@
+import { vocative } from "czech-vocative";
+
 const LOCALE = "cs-CZ";
 
 const DAY = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" });
@@ -21,8 +23,13 @@ export function formatDay(instant: string, now = new Date()): string {
 /** "středa 23. prosince" */
 export const formatToday = (now = new Date()) => DAY.format(now);
 
-export function greeting(now = new Date()): string {
-  const hour = now.getHours();
+/** "Dobré ráno, Matěji" for "Matěj Pešl" */
+export function greeting(name: string, now = new Date()): string {
+  const [firstName = ""] = name.trim().split(/\s+/u);
+  return `${salutation(now.getHours())}, ${vocative(firstName)}`;
+}
+
+function salutation(hour: number): string {
   if (hour >= 4 && hour < 10) return "Dobré ráno";
   return hour >= 10 && hour < 18 ? "Dobrý den" : "Dobrý večer";
 }

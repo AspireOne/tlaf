@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { formatDay, formatDuration, formatTimestamp } from "./format";
+import { formatDay, formatDuration, formatTimestamp, greeting } from "./format";
 
 const NOW = new Date(2026, 0, 2, 9);
 const day = (year: number, month: number, date: number) =>
@@ -14,6 +14,12 @@ test("names recent days, and gives the year only when it is another one", () => 
     "pondělí 11. května",
   );
 });
+
+test.each([
+  ["Matěj Pešl", "Dobré ráno, Matěji"],
+  ["Jana Nováková", "Dobré ráno, Jano"],
+  ["Lucie", "Dobré ráno, Lucie"],
+])("greets %s by first name", (name, text) => expect(greeting(name, NOW)).toBe(text));
 
 test.each([
   [0, "0:00"],

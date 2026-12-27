@@ -383,6 +383,9 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      czech-vocative:
+        specifier: ^2.1.0
+        version: 2.1.0
       lucide-react:
         specifier: ^1.88.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -2370,6 +2373,9 @@ packages:
 
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
+
+  czech-vocative@2.1.0:
+    resolution: {integrity: sha512-t/qxzJakRJa3RCs94MK+4oVIO3csYhG4vyqepXJvyQOiun34prqzOUBoSdiBIZaW4fRGjoSf7UwUN74Nje30DA==}
 
   data-urls@8.0.0:
     resolution: {integrity: sha512-JQUCCK+/CAGbGGx618PlFZMXH81Jtj7t73CHv9dd/zVWvxgGT2zLFRjnKb+Ng46GIwcy+f7f88qd4duqllK+WQ==}
@@ -5978,6 +5984,8 @@ snapshots:
   css.escape@1.5.1: {}
 
   csstype@3.2.4: {}
+
+  czech-vocative@2.1.0: {}
 
   data-urls@8.0.0:
     dependencies:

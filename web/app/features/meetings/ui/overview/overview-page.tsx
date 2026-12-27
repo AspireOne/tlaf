@@ -35,7 +35,15 @@ const MAX_TASKS = 6;
  * The first page: what is going on, what the last meetings were about, and what came out of them.
  * `notice` stands above it, `firstSteps` replaces it before the first meeting.
  */
-export function OverviewPage({ notice, firstSteps }: { notice: ReactNode; firstSteps: ReactNode }) {
+export function OverviewPage({
+  userName,
+  notice,
+  firstSteps,
+}: {
+  userName: string;
+  notice: ReactNode;
+  firstSteps: ReactNode;
+}) {
   const { data: meetings, error } = $api.useQuery("get", "/api/meetings", undefined, {
     refetchInterval: ({ state: { data } }) =>
       data?.some((meeting) => isProcessing(meeting)) === true && POLL_MS,
@@ -49,7 +57,7 @@ export function OverviewPage({ notice, firstSteps }: { notice: ReactNode; firstS
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
       <header>
-        <h1 className="text-3xl font-semibold">{greeting()}</h1>
+        <h1 className="text-3xl font-semibold">{greeting(userName)}</h1>
         <p className="mt-1 text-muted-foreground">Je {formatToday()}.</p>
       </header>
       {notice}
