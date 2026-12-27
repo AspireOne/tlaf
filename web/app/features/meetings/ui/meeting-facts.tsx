@@ -45,7 +45,7 @@ function People({ names }: { names: readonly string[] }) {
     <span>
       {names.slice(0, MAX_NAMES).join(", ")}{" "}
       {/* Above the link that fills the card, or the names would not show on hover. */}
-      <span className="relative" title={others.join(", ")}>
+      <span className="relative z-1" title={others.join(", ")}>
         a další {others.length}
       </span>
     </span>

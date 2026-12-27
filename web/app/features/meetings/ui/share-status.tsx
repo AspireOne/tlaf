@@ -23,7 +23,7 @@ export function ShareStatus({ meetingId, share }: { meetingId: string; share: Sh
           aria-label={`${label}, změnit sdílení`}
           title="Změnit sdílení"
           className={cn(
-            "relative -my-0.5 -mr-2",
+            "relative z-1 -my-0.5 -mr-2",
             share.access === "none" ? "text-muted-foreground" : "text-link hover:text-link",
           )}
         >

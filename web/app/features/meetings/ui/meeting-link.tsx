@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 /**
  * The name of a meeting on its card. The whole card opens the meeting, but the card itself is not a
- * link, because it also holds a button. Whatever else can be clicked there needs `relative`.
+ * link, because it also holds a button. Whatever else can be clicked there needs `relative z-1`.
  */
 export function MeetingLink({ meetingId, children }: { meetingId: string; children: ReactNode }) {
   return (
