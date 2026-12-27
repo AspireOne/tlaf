@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { SharedMeetingPage } from "@/features/meetings/ui/shared-meeting-page";
 import { $api, ApiError } from "@/shared/api/client";
-import { AppHeader } from "@/shell/app-header";
 import { SignInRedirect } from "@/shell/sign-in-redirect";
+import { VisitorHeader } from "@/shell/visitor-header";
 
 export const Route = createFileRoute("/s/$shareToken")({ component: SharedRoute });
 
@@ -17,7 +17,7 @@ function SharedRoute() {
   }
   return (
     <div className="flex min-h-dvh flex-col">
-      <AppHeader user={null} />
+      <VisitorHeader />
       <main className="flex flex-1 flex-col">
         <SharedMeetingPage shareToken={shareToken} />
       </main>

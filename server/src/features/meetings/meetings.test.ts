@@ -149,6 +149,7 @@ test("a recorded call becomes a transcript, a summary and playable audio", async
     participants: [
       { deviceId: "d1", name: "Anna Nová" },
       { deviceId: "d2", name: "Boris Malý" },
+      { deviceId: "d3", name: "Tichá Dana" },
     ],
     speaking: [
       { deviceId: "d1", startMs: 500, endMs: 5300 },
@@ -169,6 +170,13 @@ test("a recorded call becomes a transcript, a summary and playable audio", async
     ],
     summary: { overview: REPLY.overview, actionItems: [{ atMs: 0, done: false }] },
   });
+  expect(await anna.ok("GET", "/meetings")).toMatchObject([
+    {
+      people: ["Anna Nová", "Boris Malý", "Tichá Dana"],
+      topics: ["Termín"],
+      share: { access: "none" },
+    },
+  ]);
   const part = await anna.send("GET", `/meetings/${take.meetingId}/audio`, undefined, {
     range: "bytes=0-99",
   });
@@ -217,9 +225,13 @@ test("after a reload of the Meet tab, the same meeting goes on at the right time
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
+const keepAudioForDays = (app: TestApp, audioDays: number) =>
+  app.db.updateTable("serverSettings").set({ audioDays }).execute();
+
 test("a recording that waited in the browser becomes a meeting at the time of its call", async () => {
   const app = await createTestApp();
   const anna = await app.signUp("Anna");
+  await keepAudioForDays(app, 30);
   // Longer than audio is kept, which must not delete it before it is heard.
   const take = await startLate(anna, 40 * DAY_MS);
   await anna.ok("PUT", uploadPath(take, 0), tone());
@@ -332,6 +344,7 @@ test("a start whose answer got lost belongs to whoever made it, whatever the bro
 
 test("a late take does not join a meeting whose audio has expired, which would refuse it", async () => {
   const { app, anna, take, read } = await arrangeReadyMeeting();
+  await keepAudioForDays(app, 30);
   app.advance({ hours: 31 * 24 });
   await sweep(app.db, app.audioFiles, app.now());
   expect(await read()).toMatchObject({ audioDeleted: true });
@@ -678,6 +691,7 @@ test("old audio is deleted even while the notes wait for DeepSeek", async () => 
   const { app, read, take } = await arrangeReadyMeeting();
   await app.db.updateTable("meeting").set({ status: "summarizing" }).execute();
 
+  await keepAudioForDays(app, 30);
   app.advance({ hours: 31 * 24 });
   await sweep(app.db, app.audioFiles, app.now());
 

@@ -1,12 +1,20 @@
+import { MicOffIcon, TriangleAlertIcon } from "lucide-react";
+
+import { formatShare } from "@/shared/lib/format";
+import { Card, CardContent, CardHeader } from "@/shared/ui/card";
+import { Notice } from "@/shared/ui/notice";
+import { Skeleton } from "@/shared/ui/skeleton";
+
 import { ProcessingSteps } from "./processing-steps";
+import { Waveform } from "./waveform";
 
 import type { components } from "@generated/api/schema";
 
 type Meeting = components["schemas"]["MeetingContent"];
 
 const FAILED_STEP = {
-  transcript: "Přepis se nepodařilo dokončit.",
-  summary: "Přepis je hotový, ale zápis se nepodařilo vytvořit.",
+  transcript: "Přepis se nepodařilo dokončit",
+  summary: "Přepis je hotový, ale zápis se nepodařilo vytvořit",
 };
 
 /** What stands in for the summary until there is one. */
@@ -14,70 +22,87 @@ export function ProcessingNotice({ meeting }: { meeting: Meeting }) {
   const { status, durationMs, transcribedMs, transcript, waitsForService } = meeting;
   if (waitsForService && status !== "recording") {
     return (
-      <Notice title="Zpracování na chvíli stojí" status={status}>
+      <OnTheWay title="Zpracování na chvíli stojí" status={status}>
         Služba, která ho dělá, teď neodpovídá. Nic se neztratilo a pokračovat se bude samo.
-      </Notice>
+      </OnTheWay>
     );
   }
   switch (status) {
     case "recording":
       return (
-        <Notice title="Hovor se právě nahrává" status={status}>
+        <OnTheWay title="Hovor se právě nahrává" status={status}>
           Přepis i zápis se tu objeví chvíli po jeho konci.
-        </Notice>
+        </OnTheWay>
       );
     case "transcribing":
       return (
-        <Notice title="Přepisuji nahrávku" status={status}>
-          <progress
-            aria-label="Průběh přepisu"
-            className="mt-3 h-1.5 w-full overflow-hidden rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:transition-all"
-            max={durationMs}
-            value={transcribedMs}
-          />
-        </Notice>
+        <OnTheWay title="Přepisuji nahrávku" status={status}>
+          <span className="flex items-center gap-3">
+            <progress
+              aria-label="Průběh přepisu"
+              className="h-2 w-full max-w-md overflow-hidden rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:transition-all"
+              max={durationMs}
+              value={transcribedMs}
+            />
+            <span className="tabular-nums">
+              {formatShare(durationMs === 0 ? 0 : transcribedMs / durationMs)}
+            </span>
+          </span>
+        </OnTheWay>
       );
     case "summarizing":
       return (
-        <Notice title="Píšu zápis" status={status}>
+        <OnTheWay title="Píšu zápis" status={status}>
           Obvykle to trvá do tří minut.
-        </Notice>
+        </OnTheWay>
       );
     case "failed":
       return (
-        <Notice title={transcript.length > 0 ? FAILED_STEP.summary : FAILED_STEP.transcript}>
+        <Notice
+          role="status"
+          variant="destructive"
+          icon={<TriangleAlertIcon />}
+          title={transcript.length > 0 ? FAILED_STEP.summary : FAILED_STEP.transcript}
+        >
           V nabídce schůzky můžete zpracování spustit znovu.
         </Notice>
       );
     case "ready":
       return (
-        <Notice title="V nahrávce nikdo nemluví">Není z čeho připravit přepis ani zápis.</Notice>
+        <Notice role="status" icon={<MicOffIcon />} title="V nahrávce nikdo nemluví">
+          Není z čeho připravit přepis ani zápis.
+        </Notice>
       );
   }
 }
 
-function Notice({
+/** Shows how far the notes are, and where they are going to be. */
+function OnTheWay({
   title,
   status,
   children,
 }: {
   title: string;
-  /** Given while the meeting is on its way, to show how far it is. */
-  status?: Meeting["status"];
+  status: Meeting["status"];
   children: React.ReactNode;
 }) {
   return (
-    <div
-      role="status"
-      className="mb-8 max-w-prose animate-in rounded-xl border border-dashed p-6 fade-in"
-    >
-      {status != null && (
-        <div className="mb-5">
-          <ProcessingSteps status={status} />
+    <Card className="animate-in text-base fade-in">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-4 border-b">
+        <ProcessingSteps status={status} />
+      </CardHeader>
+      <CardContent className="flex items-center gap-4" role="status">
+        <Waveform isRecording={status === "recording"} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <div className="mt-0.5 text-sm text-muted-foreground">{children}</div>
         </div>
-      )}
-      <h2 className="font-semibold">{title}</h2>
-      <div className="mt-1 text-muted-foreground">{children}</div>
-    </div>
+      </CardContent>
+      <CardContent aria-hidden className="flex max-w-3xl flex-col gap-3 pt-2 opacity-70">
+        {["w-11/12", "w-full", "w-3/5", "mt-5 w-1/4", "w-4/5", "w-2/3"].map((width) => (
+          <Skeleton key={width} className={`h-3.5 animate-none ${width}`} />
+        ))}
+      </CardContent>
+    </Card>
   );
 }

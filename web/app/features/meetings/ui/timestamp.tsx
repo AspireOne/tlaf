@@ -1,7 +1,14 @@
+import { timestampVariants } from "@/features/meetings/lib/timestamp-variants";
 import { formatTimestamp } from "@/shared/lib/format";
 
+import type { VariantProps } from "class-variance-authority";
+
 /** A moment in the recording. Plays from it, while there is a recording. */
-export function Timestamp({ ms, onPlay }: { ms: number; onPlay: ((ms: number) => void) | null }) {
+export function Timestamp({
+  ms,
+  onPlay,
+  variant,
+}: { ms: number; onPlay: ((ms: number) => void) | null } & VariantProps<typeof timestampVariants>) {
   const time = formatTimestamp(ms);
   if (onPlay == null)
     return <span className="text-sm text-muted-foreground tabular-nums">{time}</span>;
@@ -10,7 +17,7 @@ export function Timestamp({ ms, onPlay }: { ms: number; onPlay: ((ms: number) =>
       type="button"
       aria-label={`Přehrát od ${time}`}
       onClick={() => onPlay(ms)}
-      className="rounded-sm text-sm font-medium text-link tabular-nums outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={timestampVariants({ variant })}
     >
       {time}
     </button>

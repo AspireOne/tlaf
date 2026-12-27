@@ -19,12 +19,21 @@ test("adds up how much of the speech was whose", () => {
   ]);
 });
 
-test("an unknown speaker takes no color away from the named ones", () => {
-  const speakers = listSpeakers([says(null, 0, 1), says("Anna", 1, 2), says("Boris", 2, 3)]);
+const colorsOf = (names: (string | null)[]) =>
+  listSpeakers(names.map((name, index) => says(name, index, index + 1)));
 
-  expect([...speakers.values()].map(({ name, color }) => [name, color])).toEqual([
-    ["Neznámý mluvčí", "var(--speaker-unknown)"],
-    ["Anna", "var(--speaker-1)"],
-    ["Boris", "var(--speaker-2)"],
-  ]);
+test("people in one meeting differ in color, whoever speaks first", () => {
+  const names = ["Anna", "Boris", "Cyril", "Dana", "Emil", "František"];
+  const speakers = colorsOf(names);
+  const reversed = colorsOf(names.toReversed());
+
+  expect(new Set([...speakers.values()].map(({ color }) => color)).size).toBe(names.length);
+  for (const name of names) expect(reversed.get(name)?.color).toBe(speakers.get(name)?.color);
+});
+
+test("an unknown speaker takes no color away from the named ones", () => {
+  const speakers = colorsOf([null, "Anna"]);
+
+  expect(speakers.get("Neznámý mluvčí")?.color).toBe("var(--speaker-unknown)");
+  expect(speakers.get("Anna")?.color).toBe(colorsOf(["Anna"]).get("Anna")?.color);
 });

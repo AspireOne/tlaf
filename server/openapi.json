@@ -195,11 +195,20 @@
               "null"
             ]
           },
-          "speakers": {
+          "people": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "share": {
+            "$ref": "#/components/schemas/Share"
           },
           "openActionItems": {
             "type": "integer"
@@ -215,8 +224,30 @@
           "audioDeleted",
           "audioExpiresAt",
           "overview",
-          "speakers",
+          "people",
+          "topics",
+          "share",
           "openActionItems"
+        ]
+      },
+      "Share": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "none",
+              "members",
+              "anyone"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "url"
         ]
       },
       "OwnMeeting": {
@@ -346,26 +377,6 @@
           "endMs",
           "text",
           "speaker"
-        ]
-      },
-      "Share": {
-        "type": "object",
-        "properties": {
-          "access": {
-            "type": "string",
-            "enum": [
-              "none",
-              "members",
-              "anyone"
-            ]
-          },
-          "url": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "access",
-          "url"
         ]
       },
       "MeetingContent": {

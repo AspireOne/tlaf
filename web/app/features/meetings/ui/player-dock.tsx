@@ -25,11 +25,12 @@ export function PlayerDock({
   return (
     <section
       aria-label="Přehrávač"
-      className="sticky bottom-0 z-10 border-t bg-card/95 backdrop-blur-sm"
+      data-theme="dark"
+      className="sticky bottom-0 z-10 bg-ink text-foreground lg:bottom-4 lg:mx-auto lg:mb-4 lg:w-[calc(100%-5rem)] lg:max-w-4xl lg:rounded-xl lg:shadow-lg"
     >
-      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6">
+      <div className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6">
         <Button
-          size="icon-lg"
+          size="icon"
           className="rounded-full"
           aria-label={isPlaying ? "Pozastavit" : "Přehrát"}
           onClick={player.toggle}
@@ -42,7 +43,7 @@ export function PlayerDock({
         </Button>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           className="max-sm:hidden"
           aria-label="O 10 sekund zpět"
           onClick={() => player.seek(currentMs - SKIP_MS)}
@@ -51,7 +52,7 @@ export function PlayerDock({
         </Button>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           className="max-sm:hidden"
           aria-label="O 10 sekund vpřed"
           onClick={() => player.seek(currentMs + SKIP_MS)}
@@ -65,7 +66,7 @@ export function PlayerDock({
           <SpeakerTrack durationMs={durationMs} transcript={transcript} speakers={speakers} />
           {/* What has been played stands out from what has not. */}
           <div
-            className="pointer-events-none absolute inset-y-0 right-0 bg-card/65"
+            className="pointer-events-none absolute inset-y-0 right-0 bg-ink/60"
             style={{ left: progress }}
           />
           <div
@@ -118,7 +119,7 @@ const SpeakerTrack = memo(function SpeakerTrack({
       aria-hidden
       viewBox={`0 0 ${durationMs} ${lanes.length || 1}`}
       preserveAspectRatio="none"
-      className="absolute inset-0 size-full overflow-hidden rounded-md bg-muted"
+      className="absolute inset-0 size-full overflow-hidden rounded-md bg-foreground/6"
     >
       {transcript.map(({ speaker, startMs, endMs }) => {
         const name = speakerName(speaker);

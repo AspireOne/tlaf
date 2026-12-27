@@ -30,7 +30,7 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
             {errorMessage(signIn.error)}
           </p>
         )}
-        <Button type="submit" size="lg" className="h-10" disabled={signIn.isPending}>
+        <Button type="submit" disabled={signIn.isPending}>
           Přihlásit se
         </Button>
       </form>

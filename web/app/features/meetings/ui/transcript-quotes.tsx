@@ -1,8 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 
 import { markMatches } from "@/features/meetings/lib/search";
 import { speakerName } from "@/features/meetings/lib/speakers";
+import { timestampVariants } from "@/features/meetings/lib/timestamp-variants";
 import { formatDay, formatTimestamp } from "@/shared/lib/format";
+import { Card } from "@/shared/ui/card";
 
 import { UNTITLED } from "./title-field";
 
@@ -24,36 +27,43 @@ export function TranscriptQuotes({ quotes, search }: { quotes: readonly Quote[];
               <span className="font-medium text-foreground">{group[0]?.title ?? UNTITLED}</span>,{" "}
               {formatDay(group[0]?.startedAt ?? "")}
             </h3>
-            <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+            <ul className="flex flex-col gap-3">
               {group.map((quote) => (
                 <li key={`${quote.startMs}-${quote.text}`}>
-                  <Link
-                    to="/meetings/$meetingId"
-                    params={{ meetingId }}
-                    search={{ at: quote.startMs }}
-                    className="grid grid-cols-[3.5rem_1fr] items-baseline gap-x-3 px-4 py-3 outline-none hover:bg-muted/60 focus-visible:bg-muted sm:px-5"
-                  >
-                    <span className="text-sm font-medium text-link tabular-nums">
-                      {formatTimestamp(quote.startMs)}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="line-clamp-3 text-pretty">
-                        {markMatches(quote.text, search).map(({ text, isMatch }, index) =>
-                          isMatch ? (
-                            // oxlint-disable-next-line react/no-array-index-key -- Parts have no identity.
-                            <mark key={index} className="rounded-xs bg-link-soft text-inherit">
-                              {text}
-                            </mark>
-                          ) : (
-                            text
-                          ),
+                  <Card interactive className="gap-0 py-0 text-base">
+                    <Link
+                      to="/meetings/$meetingId"
+                      params={{ meetingId }}
+                      search={{ at: quote.startMs }}
+                      className="group/quote grid grid-cols-[4rem_1fr] items-baseline gap-x-3 px-4 py-3 outline-none focus-visible:bg-link-soft sm:px-6"
+                    >
+                      <span
+                        className={cn(
+                          timestampVariants(),
+                          "justify-self-start group-hover/quote:bg-primary group-hover/quote:text-primary-foreground",
                         )}
+                      >
+                        {formatTimestamp(quote.startMs)}
                       </span>
-                      <span className="text-sm text-muted-foreground">
-                        {speakerName(quote.speaker)}
+                      <span className="min-w-0">
+                        <span className="line-clamp-3 text-pretty">
+                          {markMatches(quote.text, search).map(({ text, isMatch }, index) =>
+                            isMatch ? (
+                              // oxlint-disable-next-line react/no-array-index-key -- Parts have no identity.
+                              <mark key={index} className="rounded-xs bg-link-soft text-inherit">
+                                {text}
+                              </mark>
+                            ) : (
+                              text
+                            ),
+                          )}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {speakerName(quote.speaker)}
+                        </span>
                       </span>
-                    </span>
-                  </Link>
+                    </Link>
+                  </Card>
                 </li>
               ))}
             </ul>

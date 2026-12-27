@@ -19,6 +19,7 @@ import {
   reprocessMeeting,
   requireOwnMeeting,
   requireSharedMeeting,
+  toShare,
   type MeetingRow,
 } from "./meeting-store.ts";
 import { searchTranscripts } from "./search-transcripts.ts";
@@ -46,9 +47,15 @@ const MeetingSchema = z.object({
   audioExpiresAt: z.iso.datetime().nullable(),
 });
 
+const ShareSchema = z.object({ access: z.enum(SHARE_ACCESS), url: z.string() }).openapi("Share");
+
 const MeetingListItemSchema = MeetingSchema.extend({
   overview: z.string().nullable(),
-  speakers: z.array(z.string()),
+  /** Everybody Meet showed in the call, also those who said nothing. */
+  people: z.array(z.string()),
+  /** Only the headings. */
+  topics: z.array(z.string()),
+  share: ShareSchema,
   openActionItems: z.int(),
 }).openapi("MeetingListItem");
 
@@ -100,8 +107,6 @@ const QuoteSchema = z
     text: z.string(),
   })
   .openapi("Quote");
-
-const ShareSchema = z.object({ access: z.enum(SHARE_ACCESS), url: z.string() }).openapi("Share");
 
 const OwnMeetingSchema = MeetingContentSchema.extend({ share: ShareSchema }).openapi("OwnMeeting");
 
@@ -263,15 +268,12 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
   const router = createRouter()
     .openapi(listMeetingsRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
-      return c.json(await listMeetings(db, id), 200);
+      return c.json(await listMeetings(db, publicUrl, id), 200);
     })
     .openapi(getMeetingRoute, async (c) => {
       const meeting = await ownMeeting(c, c.req.valid("param").meetingId);
-      const share = {
-        access: meeting.shareAccess,
-        url: `${publicUrl}/s/${meeting.shareToken}`,
-      };
-      return c.json({ ...(await readMeetingContent(db, meeting)), share }, 200);
+      const content = await readMeetingContent(db, meeting);
+      return c.json({ ...content, share: toShare(meeting, publicUrl) }, 200);
     })
     .openapi(searchTranscriptsRoute, async (c) => {
       const { id } = await sessions.requireUser(c);

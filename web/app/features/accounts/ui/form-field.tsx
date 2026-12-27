@@ -16,7 +16,6 @@ export function FormField({
       <Input
         id={id}
         required
-        className="h-10 bg-card"
         aria-describedby={hint == null ? undefined : `${id}-hint`}
         {...input}
       />

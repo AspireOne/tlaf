@@ -26,24 +26,29 @@ export function ProcessingSteps({ status }: { status: Status }) {
           key={label}
           aria-current={index === current ? "step" : undefined}
           className={cn(
-            "flex items-center gap-2 transition-colors not-first:before:h-px not-first:before:w-4 not-first:before:bg-border sm:not-first:before:w-8",
-            index > current && "text-muted-foreground",
-            index === current && "font-medium",
+            "flex items-center gap-2 transition-colors not-first:before:h-0.5 not-first:before:w-3 not-first:before:rounded-full sm:not-first:before:w-8",
+            index > current
+              ? "text-muted-foreground not-first:before:bg-border"
+              : "not-first:before:bg-primary",
+            index === current && "font-semibold",
           )}
         >
           {index < current ? (
-            <CheckIcon aria-label="hotovo" className="size-4 text-muted-foreground" />
+            <span className="grid size-5 place-items-center rounded-full bg-primary text-primary-foreground">
+              <CheckIcon aria-label="hotovo" className="size-3 stroke-3" />
+            </span>
           ) : (
             <span
               aria-hidden
               className={cn(
-                "size-2 rounded-full bg-border",
-                index === current && "animate-pulse",
-                index === current && (current === 0 ? "bg-live" : "bg-foreground"),
+                "grid size-5 place-items-center rounded-full border-2 after:size-2 after:rounded-full",
+                index === current && "after:animate-pulse",
+                index === current &&
+                  (current === 0 ? "border-live after:bg-live" : "border-primary after:bg-primary"),
               )}
             />
           )}
-          {label}
+          <span className={cn(index !== current && "max-sm:sr-only")}>{label}</span>
         </li>
       ))}
     </ol>

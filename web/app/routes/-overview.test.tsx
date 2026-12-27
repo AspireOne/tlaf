@@ -27,7 +27,28 @@ test("the overview separates what is going on from finished meetings", async () 
   expect(within(ongoing).getByRole("link", { name: /Volání s Janou/u })).toBeVisible();
   expect(within(ongoing).getByRole("listitem", { current: "step" })).toHaveTextContent("Nahrávání");
   expect(within(ongoing).queryByText("Porada týmu")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Porada týmu.*Domluvili jsme se/u })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Porada týmu" })).toBeVisible();
+});
+
+test("sharing is changed right on a meeting's card, which then says so", async () => {
+  let access: "none" | "members" | "anyone" = "none";
+  apiMockServer.use(
+    http.get("/api/meetings", ({ response }) =>
+      response(200).json([{ ...LISTED, share: { ...LISTED.share, access } }]),
+    ),
+    http.put("/api/meetings/{meetingId}/share", async ({ request, response }) => {
+      ({ access } = await request.json());
+      return response(204).empty();
+    }),
+  );
+  const { history } = renderApp("/");
+
+  await userEvent.click(await screen.findByRole("button", { name: /Soukromé/u }));
+  await userEvent.click(await screen.findByRole("radio", { name: /Kdokoli s odkazem/u }));
+  await userEvent.keyboard("{Escape}");
+
+  expect(await screen.findByRole("button", { name: /Sdílené odkazem/u })).toBeVisible();
+  expect(history.location.pathname).toBe("/");
 });
 
 test("a task checked off by mistake can be taken back", async () => {
@@ -142,7 +163,7 @@ test("an outage is announced while the page stays, and its end refreshes the pag
   );
   renderApp("/");
   expect(await screen.findByText(/Server neodpovídá/u)).toBeVisible();
-  expect(await screen.findByRole("link", { name: /Porada týmu.*Domluvili/u })).toBeVisible();
+  expect(await screen.findByRole("link", { name: "Porada týmu" })).toBeVisible();
 
   isDown = false;
   const changed = { ...LISTED, title: "Přejmenovaná porada" };

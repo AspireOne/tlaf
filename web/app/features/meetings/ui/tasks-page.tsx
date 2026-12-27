@@ -5,12 +5,12 @@ import { useState } from "react";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
 import { formatDay } from "@/shared/lib/format";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent } from "@/shared/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/shared/ui/empty";
 import { LoadError } from "@/shared/ui/load-error";
+import { Page, PageHeader } from "@/shared/ui/page";
 import { PageSpinner } from "@/shared/ui/page-spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import { SegmentedControl } from "@/shared/ui/segmented-control";
 
 import { TaskList } from "./task-list";
 import { UNTITLED } from "./title-field";
@@ -21,38 +21,40 @@ type Task = components["schemas"]["MeetingActionItem"];
 
 /** What was agreed on in all meetings, by meeting. */
 export function TasksPage({ userName }: { userName: string }) {
-  const [showsDone, setShowsDone] = useState(false);
-  const [onlyMine, setOnlyMine] = useState(false);
+  const [state, setState] = useState<"open" | "done">("open");
+  const [owner, setOwner] = useState<"all" | "mine">("all");
+  const showsDone = state === "done";
+  const onlyMine = owner === "mine";
   const { data, error } = $api.useQuery("get", "/api/action-items", {
     params: { query: { done: showsDone ? "true" : "false" } },
   });
   const tasks = data?.items.filter((task) => !onlyMine || matches(task.assignee ?? "", userName));
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
+    <Page>
       <title>Úkoly · Tl;Af</title>
-      <h1 className="text-3xl font-semibold">Úkoly</h1>
-      <div className="mt-5 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          value={showsDone ? "done" : "open"}
-          onValueChange={(value) => setShowsDone(value === "done")}
-        >
-          <TabsList>
-            <TabsTrigger value="open">Otevřené</TabsTrigger>
-            <TabsTrigger value="done">Hotové</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <ToggleGroup
-          aria-label="Čí úkoly"
-          variant="outline"
-          spacing={0}
-          value={[onlyMine ? "mine" : "all"]}
-          onValueChange={([next]) => next != null && setOnlyMine(next === "mine")}
-        >
-          <ToggleGroupItem value="all">Všechny</ToggleGroupItem>
-          <ToggleGroupItem value="mine">Jen moje</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
+      <PageHeader title="Úkoly" description="Na čem jste se v hovorech dohodli.">
+        <div className="flex flex-wrap gap-3">
+          <SegmentedControl
+            label="Čí úkoly"
+            options={[
+              { value: "all", label: "Všechny" },
+              { value: "mine", label: "Jen moje" },
+            ]}
+            value={owner}
+            onValueChange={setOwner}
+          />
+          <SegmentedControl
+            label="Stav úkolů"
+            options={[
+              { value: "open", label: "Otevřené" },
+              { value: "done", label: "Hotové" },
+            ]}
+            value={state}
+            onValueChange={setState}
+          />
+        </div>
+      </PageHeader>
       {tasks == null ? (
         error == null ? (
           <PageSpinner />
@@ -73,7 +75,7 @@ export function TasksPage({ userName }: { userName: string }) {
           )}
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -81,24 +83,22 @@ function MeetingTasks({ tasks }: { tasks: readonly Task[] }) {
   const [first] = tasks;
   if (first == null) return null;
   return (
-    <Card className="sm:[--card-spacing:--spacing(5)]">
-      <CardHeader>
-        <CardTitle className="font-semibold">
-          <h2>
+    <Card>
+      <CardContent className="grid gap-x-10 gap-y-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="lg:py-2">
+          <h2 className="text-lg leading-snug font-semibold text-balance">
             <Link
               to="/meetings/$meetingId"
               params={{ meetingId: first.meetingId }}
-              className="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="rounded-sm outline-none hover:text-link focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {first.meetingTitle ?? UNTITLED}
             </Link>
           </h2>
-        </CardTitle>
-        <CardDescription className="first-letter:uppercase">
-          {formatDay(first.meetingStartedAt)}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+          <p className="mt-1 text-muted-foreground first-letter:uppercase">
+            {formatDay(first.meetingStartedAt)}
+          </p>
+        </div>
         <TaskList tasks={tasks} />
       </CardContent>
     </Card>

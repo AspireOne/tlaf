@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Page } from "@/shared/ui/page";
 
 import { ConnectButton } from "./connect-button";
 import { InstallGuide } from "./install-guide";
@@ -13,12 +14,14 @@ export function FirstSteps() {
   const isInstalled = extension != null && extension.state !== "missing";
   const isConnected = extension?.state === "connected";
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
-      <h1 className="text-3xl font-semibold text-balance">Nahrajte svůj první hovor</h1>
-      <p className="mt-3 mb-8 text-lg text-pretty text-muted-foreground">
-        Tl;Af nahrává přímo z karty s hovorem, takže se do něj nepřipojuje žádný robot. O nahrávání
-        proto řekněte ostatním sami.
-      </p>
+    <Page className="max-w-3xl">
+      <header>
+        <h1 className="text-3xl font-bold text-balance sm:text-4xl">Nahrajte svůj první hovor</h1>
+        <p className="mt-3 text-lg text-pretty text-muted-foreground">
+          Tl;Af nahrává přímo z karty s hovorem, takže se do něj nepřipojuje žádný robot. O
+          nahrávání proto řekněte ostatním sami.
+        </p>
+      </header>
       <ol className="flex flex-col gap-4">
         <Step
           number={1}
@@ -63,7 +66,7 @@ export function FirstSteps() {
           </p>
         </Step>
       </ol>
-    </div>
+    </Page>
   );
 }
 
@@ -82,12 +85,12 @@ function Step({
     <li>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-3 font-semibold">
+          <CardTitle className="flex items-center gap-3">
             <span
               aria-hidden
               className={cn(
                 "grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors",
-                isDone ? "bg-primary text-primary-foreground" : "bg-muted",
+                isDone ? "bg-primary text-primary-foreground" : "bg-link-soft text-link",
               )}
             >
               {isDone ? <CheckIcon className="size-4 animate-in zoom-in-50" /> : number}
@@ -97,7 +100,7 @@ function Step({
           {isDone && <CardDescription className="pl-10">Tento krok máte hotový.</CardDescription>}
         </CardHeader>
         {children !== false && (
-          <CardContent className="pl-14 leading-relaxed">{children}</CardContent>
+          <CardContent className="pl-16 leading-relaxed">{children}</CardContent>
         )}
       </Card>
     </li>

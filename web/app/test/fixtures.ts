@@ -40,7 +40,8 @@ export const MEETING: Schemas["OwnMeeting"] = {
 export const LISTED: Schemas["MeetingListItem"] = {
   ...MEETING,
   overview: "Domluvili jsme se na pátku.",
-  speakers: ["Anna Nová", "Boris Malý"],
+  people: ["Anna Nová", "Boris Malý"],
+  topics: ["Termín"],
   openActionItems: 1,
 };
 

@@ -12,9 +12,30 @@ export type Speaker = { name: string; color: string; share: number };
 export const speakerName = (speaker: string | null) => speaker ?? UNKNOWN_SPEAKER;
 
 /**
- * Everybody who spoke, in order of appearance, with their color and share of the speech. Colors
- * repeat after the sixth speaker; the name always stands next to them.
+ * The color of everybody in one meeting. People keep theirs from meeting to meeting, unless two in
+ * the same one would share it. Colors repeat after the sixth person; the name
+ * always stands next to them.
  */
+function colorSpeakers(names: Iterable<string>): Map<string, string> {
+  const colors = new Map<string, string>();
+  const taken = new Set<number>();
+  for (const name of [...new Set(names)].toSorted((a, b) => a.localeCompare(b, "cs"))) {
+    if (name === UNKNOWN_SPEAKER) continue;
+    let slot = preferredColor(name);
+    while (taken.size < SPEAKER_COLORS && taken.has(slot)) slot = (slot + 1) % SPEAKER_COLORS;
+    taken.add(slot);
+    colors.set(name, `var(--speaker-${slot + 1})`);
+  }
+  return colors;
+}
+
+const preferredColor = (name: string) =>
+  Array.from(name).reduce(
+    (hash, letter) => (hash * 31 + (letter.codePointAt(0) ?? 0)) % 65_521,
+    0,
+  ) % SPEAKER_COLORS;
+
+/** Everybody who spoke, in order of appearance, with their color and share of the speech. */
 export function listSpeakers(transcript: readonly TranscriptBlock[]): Map<string, Speaker> {
   const spokenMs = new Map<string, number>();
   for (const { speaker, startMs, endMs } of transcript) {
@@ -22,12 +43,11 @@ export function listSpeakers(transcript: readonly TranscriptBlock[]): Map<string
     spokenMs.set(name, (spokenMs.get(name) ?? 0) + endMs - startMs);
   }
   const totalMs = [...spokenMs.values()].reduce((sum, ms) => sum + ms, 0);
-  const speakers = new Map<string, Speaker>();
-  let known = 0;
-  for (const [name, ms] of spokenMs) {
-    const color =
-      name === UNKNOWN_SPEAKER ? UNKNOWN_COLOR : `var(--speaker-${(known++ % SPEAKER_COLORS) + 1})`;
-    speakers.set(name, { name, color, share: totalMs === 0 ? 0 : ms / totalMs });
-  }
-  return speakers;
+  const colors = colorSpeakers(spokenMs.keys());
+  return new Map(
+    [...spokenMs].map(([name, ms]) => [
+      name,
+      { name, color: colors.get(name) ?? UNKNOWN_COLOR, share: totalMs === 0 ? 0 : ms / totalMs },
+    ]),
+  );
 }

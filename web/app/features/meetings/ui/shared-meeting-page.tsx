@@ -25,7 +25,9 @@ export function SharedMeetingPage({ shareToken }: { shareToken: string }) {
       <MeetingView
         meeting={meeting}
         audioUrl={`/api/shared/${shareToken}/audio`}
-        title={<h1 className="text-2xl leading-tight font-semibold sm:text-3xl">{title}</h1>}
+        title={
+          <h1 className="text-3xl leading-tight font-bold text-balance sm:text-4xl">{title}</h1>
+        }
       />
     </>
   );

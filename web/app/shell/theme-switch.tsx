@@ -1,34 +1,23 @@
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 
 import { useTheme, type Theme } from "@/shared/hooks/use-theme";
-import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
+import { SegmentedControl } from "@/shared/ui/segmented-control";
 
-const THEMES: { value: Theme; label: string; Icon: typeof SunIcon }[] = [
-  { value: "light", label: "Světlý", Icon: SunIcon },
-  { value: "dark", label: "Tmavý", Icon: MoonIcon },
-  { value: "system", label: "Podle systému", Icon: MonitorIcon },
+const THEMES: { value: Theme; label: string; icon: React.ReactNode }[] = [
+  { value: "light", label: "Světlý", icon: <SunIcon /> },
+  { value: "dark", label: "Tmavý", icon: <MoonIcon /> },
+  { value: "system", label: "Podle systému", icon: <MonitorIcon /> },
 ];
+const LABELLED_THEMES = THEMES.map(({ value, label }) => ({ value, label }));
 
 export function ThemeSwitch({ withLabels = false }: { withLabels?: boolean }) {
   const { theme, setTheme } = useTheme();
   return (
-    <ToggleGroup
-      aria-label="Vzhled"
-      variant="outline"
-      spacing={0}
-      value={[theme]}
-      // Pressing the current one again would leave none.
-      onValueChange={([pressed]) => {
-        const next = THEMES.find(({ value }) => value === pressed);
-        if (next != null) setTheme(next.value);
-      }}
-    >
-      {THEMES.map(({ value, label, Icon }) => (
-        <ToggleGroupItem key={value} value={value} aria-label={label} title={label}>
-          <Icon />
-          {withLabels && label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+    <SegmentedControl
+      label="Vzhled"
+      options={withLabels ? LABELLED_THEMES : THEMES}
+      value={theme}
+      onValueChange={setTheme}
+    />
   );
 }

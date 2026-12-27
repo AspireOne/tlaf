@@ -23,7 +23,7 @@ export function TitleField({ meetingId, title }: { meetingId: string; title: str
   }
 
   return (
-    <h1 className="-mx-2 min-w-0 flex-1 text-2xl font-semibold sm:text-3xl">
+    <h1 className="-mx-2 text-3xl font-bold sm:text-4xl">
       <textarea
         aria-label="Název schůzky"
         rows={1}

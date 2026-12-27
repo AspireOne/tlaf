@@ -58,7 +58,11 @@ export function PeopleCard({ ownId }: { ownId: number }) {
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
-                      <Button variant="ghost" size="icon" aria-label={`Možnosti: ${user.name}`} />
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Možnosti: ${user.name}`}
+                      />
                     }
                   >
                     <EllipsisIcon />

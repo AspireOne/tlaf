@@ -87,7 +87,7 @@ const Block = memo(function Block({
         </p>
       )}
       <div className="col-start-1 pt-0.5 text-right">
-        <Timestamp ms={startMs} onPlay={onPlay} />
+        <Timestamp ms={startMs} onPlay={onPlay} variant="plain" />
       </div>
       <p className="col-start-2 leading-relaxed text-pretty">{text}</p>
     </li>

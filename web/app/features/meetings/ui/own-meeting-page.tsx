@@ -7,7 +7,7 @@ import { PageSpinner } from "@/shared/ui/page-spinner";
 
 import { MeetingMenu } from "./meeting-menu";
 import { MeetingView } from "./meeting-view";
-import { ShareDialog } from "./share-dialog";
+import { ShareControl } from "./share-control";
 import { TitleField } from "./title-field";
 
 export function OwnMeetingPage({
@@ -42,8 +42,8 @@ export function OwnMeetingPage({
         audioUrl={`/api/meetings/${meetingId}/audio`}
         title={<TitleField meetingId={meetingId} title={meeting.title} />}
         actions={
-          <div className="flex shrink-0 gap-2 pt-1">
-            <ShareDialog meetingId={meetingId} share={meeting.share} />
+          <div className="flex shrink-0 items-center gap-2">
+            <ShareControl meetingId={meetingId} share={meeting.share} />
             <MeetingMenu meeting={meeting} onDeleted={() => void navigate({ to: "/" })} />
           </div>
         }

@@ -67,7 +67,7 @@ function StatusRow({
     <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5">
       <Icon
         aria-label={isOk ? "v pořádku" : "problém"}
-        className={isOk ? "size-4 text-muted-foreground" : "size-4 text-destructive"}
+        className={isOk ? "size-4 text-success" : "size-4 text-destructive"}
       />
       <span className="font-medium">{label}</span>
       <span className="text-sm text-muted-foreground sm:ml-auto">{children}</span>
@@ -105,18 +105,13 @@ function AudioDaysForm() {
           required
           min={1}
           max={3650}
-          className="h-9 w-28 tabular-nums"
+          className="w-28 tabular-nums"
           aria-describedby={`${id}-hint`}
           disabled={data == null}
           value={Number.isNaN(draft) ? "" : (draft ?? data?.audioDays ?? "")}
           onChange={(event) => setDraft(event.target.valueAsNumber)}
         />
-        <Button
-          type="submit"
-          variant="outline"
-          className="h-9"
-          disabled={draft == null || save.isPending}
-        >
+        <Button type="submit" variant="outline" disabled={draft == null || save.isPending}>
           Uložit
         </Button>
       </div>

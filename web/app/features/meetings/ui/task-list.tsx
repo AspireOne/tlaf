@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { timestampVariants } from "@/features/meetings/lib/timestamp-variants";
 import { $api } from "@/shared/api/client";
 import { formatTimestamp } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
@@ -85,7 +87,7 @@ function TaskRow({
 }) {
   const id = useId();
   return (
-    <li className="group/task -mx-2 flex animate-in gap-3 rounded-lg px-2 py-2 transition-colors fade-in hover:bg-muted/60">
+    <li className="group/task -mx-2 flex animate-in gap-3 rounded-lg px-2 py-2.5 transition-colors fade-in hover:bg-link-soft/50">
       <Checkbox
         id={id}
         className="mt-0.5"
@@ -94,20 +96,28 @@ function TaskRow({
         onCheckedChange={onToggle}
       />
       <div className="min-w-0 flex-1 text-sm leading-snug">
-        <label htmlFor={id} className={done || isChanging ? "text-muted-foreground" : undefined}>
+        <label
+          htmlFor={id}
+          className={cn(
+            "font-medium",
+            (done || isChanging) && "text-muted-foreground line-through",
+          )}
+        >
           {text}
         </label>
-        <p className="mt-1 text-pretty text-muted-foreground">
-          {[assignee, showsMeeting && (meetingTitle ?? UNTITLED)].filter(Boolean).join(", ")}{" "}
+        <p className="mt-1.5 flex items-center gap-2 text-muted-foreground">
           <Link
             to="/meetings/$meetingId"
             params={{ meetingId }}
             search={{ at: atMs }}
             aria-label={`Otevřít schůzku v čase ${formatTimestamp(atMs)}`}
-            className="rounded-sm font-medium text-link tabular-nums outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className={timestampVariants()}
           >
             {formatTimestamp(atMs)}
           </Link>
+          <span className="truncate">
+            {[assignee, showsMeeting && (meetingTitle ?? UNTITLED)].filter(Boolean).join(", ")}
+          </span>
         </p>
       </div>
       <Button

@@ -2,7 +2,9 @@ import { Link } from "@tanstack/react-router";
 
 import { ProcessingSteps } from "@/features/meetings/ui/processing-steps";
 import { UNTITLED } from "@/features/meetings/ui/title-field";
+import { Waveform } from "@/features/meetings/ui/waveform";
 import { formatTime } from "@/shared/lib/format";
+import { Card } from "@/shared/ui/card";
 
 import type { components } from "@generated/api/schema";
 
@@ -13,20 +15,27 @@ export function OngoingMeetings({
   meetings: readonly components["schemas"]["MeetingListItem"][];
 }) {
   return (
-    <section aria-label="Právě probíhá" className="grid gap-3">
+    <section
+      aria-label="Právě probíhá"
+      className="grid animate-in gap-3 fade-in slide-in-from-top-2"
+    >
       {meetings.map(({ id, title, status, startedAt }) => (
-        <Link
-          key={id}
-          to="/meetings/$meetingId"
-          params={{ meetingId: id }}
-          className="flex animate-in flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-xl border bg-card px-4 py-4 transition-colors outline-none fade-in slide-in-from-top-2 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-5"
-        >
-          <span className="min-w-0">
-            <span className="block truncate font-medium">{title ?? UNTITLED}</span>
-            <span className="text-sm text-muted-foreground">Začalo v {formatTime(startedAt)}</span>
-          </span>
-          <ProcessingSteps status={status} />
-        </Link>
+        <Card key={id} interactive className="gap-0 py-0">
+          <Link
+            to="/meetings/$meetingId"
+            params={{ meetingId: id }}
+            className="group/ongoing flex flex-wrap items-center gap-x-4 gap-y-4 px-4 py-4 outline-none focus-visible:bg-link-soft sm:px-6"
+          >
+            <Waveform isRecording={status === "recording"} />
+            <span className="min-w-0 flex-1 basis-48">
+              <span className="block truncate text-base font-semibold transition-colors group-hover/ongoing:text-link">
+                {title ?? UNTITLED}
+              </span>
+              <span className="text-muted-foreground">Začalo v {formatTime(startedAt)}</span>
+            </span>
+            <ProcessingSteps status={status} />
+          </Link>
+        </Card>
       ))}
     </section>
   );

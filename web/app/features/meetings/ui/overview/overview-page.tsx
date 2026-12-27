@@ -5,30 +5,24 @@ import { ArrowRightIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
-import { MeetingRow } from "@/features/meetings/ui/meeting-row";
+import { MeetingDays } from "@/features/meetings/ui/meeting-days";
 import { MeetingsSkeleton } from "@/features/meetings/ui/meetings-skeleton";
 import { TaskList } from "@/features/meetings/ui/task-list";
 import { $api } from "@/shared/api/client";
-import { formatDay, formatToday, greeting } from "@/shared/lib/format";
+import { formatToday, greeting } from "@/shared/lib/format";
 import { buttonVariants } from "@/shared/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { LoadError } from "@/shared/ui/load-error";
+import { Page, PageHeader } from "@/shared/ui/page";
 
-import { MeetingTime } from "./meeting-time";
+import { LatestNotes } from "./latest-notes";
 import { OngoingMeetings } from "./ongoing-meetings";
 
 import type { components } from "@generated/api/schema";
 
 type Meeting = components["schemas"]["MeetingListItem"];
 
-const MAX_MEETINGS = 6;
+const MAX_MEETINGS = 5;
 const MAX_TASKS = 6;
 
 /**
@@ -55,56 +49,45 @@ export function OverviewPage({
   const ongoing = meetings.filter((meeting) => isProcessing(meeting));
   const finished = meetings.filter((meeting) => !isProcessing(meeting));
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <header>
-        <h1 className="text-3xl font-semibold">{greeting(userName)}</h1>
-        <p className="mt-1 text-muted-foreground">Je {formatToday()}.</p>
-      </header>
+    <Page>
+      <PageHeader title={greeting(userName)} description={`Je ${formatToday()}.`} />
       {notice}
       {ongoing.length > 0 && <OngoingMeetings meetings={ongoing} />}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]">
         <RecentMeetings meetings={finished} />
-        <aside className="grid gap-6 sm:max-lg:grid-cols-2">
-          <OpenTasks finishedMeetings={finished.length} />
-          <MeetingTime meetings={meetings} />
-        </aside>
+        <OpenTasks finishedMeetings={finished.length} />
       </div>
-    </div>
+    </Page>
   );
 }
 
 function RecentMeetings({ meetings }: { meetings: readonly Meeting[] }) {
-  const days = Map.groupBy(meetings.slice(0, MAX_MEETINGS), ({ startedAt }) =>
-    formatDay(startedAt),
-  );
+  // Its row would only repeat what the card above it says.
+  const latest = meetings.find(({ overview }) => overview != null);
+  const others = meetings.filter((meeting) => meeting !== latest).slice(0, MAX_MEETINGS);
   return (
-    <Card className="gap-0 pb-0 sm:[--card-spacing:--spacing(5)]">
-      <CardHeader className="border-b">
-        <CardTitle className="font-semibold">
-          <h2>Poslední schůzky</h2>
-        </CardTitle>
-        <CardAction>
+    <div className="flex min-w-0 flex-col gap-6 lg:gap-8">
+      {latest != null && <LatestNotes meeting={latest} />}
+      <section className="flex flex-col gap-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold">
+            {latest == null ? "Poslední schůzky" : "Další schůzky"}
+          </h2>
           <Link to="/meetings" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
             Všechny
+            <ArrowRightIcon data-icon="inline-end" />
           </Link>
-        </CardAction>
-      </CardHeader>
-      {meetings.length === 0 && (
-        <p className="p-5 text-muted-foreground">První zápis se tu objeví za chvíli.</p>
-      )}
-      {[...days].map(([day, group]) => (
-        <section key={day} className="border-b last:border-b-0">
-          <h3 className="px-4 pt-4 text-sm font-medium text-muted-foreground first-letter:uppercase sm:px-5">
-            {day}
-          </h3>
-          <ul className="divide-y">
-            {group.map((meeting) => (
-              <MeetingRow key={meeting.id} meeting={meeting} />
-            ))}
-          </ul>
-        </section>
-      ))}
-    </Card>
+        </div>
+        {others.length === 0 && (
+          <p className="text-muted-foreground">
+            {latest == null
+              ? "První zápis se tu objeví za chvíli."
+              : "Zatím žádné. Každý další nahraný hovor přibude sem."}
+          </p>
+        )}
+        <MeetingDays meetings={others} />
+      </section>
+    </div>
   );
 }
 
@@ -120,9 +103,9 @@ function OpenTasks({ finishedMeetings }: { finishedMeetings: number }) {
   if (data == null) return null;
   const { items } = data;
   return (
-    <Card className="sm:[--card-spacing:--spacing(5)]">
+    <Card>
       <CardHeader>
-        <CardTitle className="font-semibold">
+        <CardTitle>
           <h2>Otevřené úkoly</h2>
         </CardTitle>
         {items.length === 0 && (

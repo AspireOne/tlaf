@@ -23,7 +23,7 @@ export function StatusBadge({ status }: { status: Status }) {
           aria-hidden
           className={cn(
             "size-1.5 animate-pulse rounded-full",
-            status === "recording" ? "bg-live" : "bg-muted-foreground",
+            status === "recording" ? "bg-live" : "bg-primary",
           )}
         />
       )}

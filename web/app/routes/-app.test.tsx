@@ -119,10 +119,25 @@ test("a link the browser refuses to copy can be copied by hand", async () => {
   const user = userEvent.setup();
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Refused"));
 
-  await user.click(await screen.findByRole("button", { name: "Sdílet" }));
-  await user.click(await screen.findByRole("button", { name: "Zkopírovat odkaz" }));
+  await user.click(await screen.findByRole("button", { name: "Sdílené odkazem, změnit sdílení" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Zkopírovat odkaz" }));
 
   expect(await screen.findByRole("textbox", { name: /ručně/u })).toHaveValue(share.url);
+});
+
+test("the notes and the transcript are each copied from their own card", async () => {
+  renderApp("/meetings/m1");
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+
+  await user.click(await screen.findByRole("button", { name: "Zkopírovat zápis" }));
+  await user.click(screen.getByRole("button", { name: "Zkopírovat přepis" }));
+
+  expect(write.mock.calls).toEqual([
+    [expect.stringContaining("Domluvili jsme se na pátku.")],
+    [expect.stringContaining("[1:05] Boris Malý: V pátek.")],
+  ]);
 });
 
 test("a visitor of a shared link reads and plays, but changes nothing", async () => {
@@ -137,7 +152,7 @@ test("a visitor of a shared link reads and plays, but changes nothing", async ()
     "true",
   );
   expect(screen.getAllByRole("button", { name: "Přehrát od 1:05" })).not.toHaveLength(0);
-  expect(screen.queryByRole("button", { name: "Sdílet" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /sdílení/u })).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
@@ -210,8 +225,8 @@ test("search finds what was said and opens the meeting at that moment", async ()
 
 test("search finds a meeting by its title or people, without Czech accents", async () => {
   const list = [
-    { ...LISTED, id: "m1", title: "Porada týmu", speakers: ["Boris Malý"] },
-    { ...LISTED, id: "m2", title: "Školení", speakers: ["Řehoř Žák"] },
+    { ...LISTED, id: "m1", title: "Porada týmu", people: ["Boris Malý"] },
+    { ...LISTED, id: "m2", title: "Školení", people: ["Řehoř Žák"] },
   ];
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json(list)));
   renderApp("/meetings");

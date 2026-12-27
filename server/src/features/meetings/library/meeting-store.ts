@@ -47,21 +47,29 @@ export async function requireSharedMeeting(
   return meeting;
 }
 
-export async function listMeetings(db: Kysely<Database>, ownerId: number) {
+export async function listMeetings(db: Kysely<Database>, publicUrl: string, ownerId: number) {
   const meetings = await db
     .selectFrom("meeting")
     .selectAll()
     .where("ownerId", "=", ownerId)
     .orderBy("startedAt", "desc")
     .execute();
-  const speakers = await db
-    .selectFrom("segment")
-    .innerJoin("meeting", "meeting.id", "segment.meetingId")
-    .select(["segment.meetingId", "segment.speaker"])
+  const people = await db
+    .selectFrom("participant")
+    .innerJoin("meeting", "meeting.id", "participant.meetingId")
+    .select(["participant.meetingId", "participant.name"])
     .where("meeting.ownerId", "=", ownerId)
-    .where("segment.speaker", "is not", null)
-    .groupBy(["segment.meetingId", "segment.speaker"])
-    .$narrowType<{ speaker: string }>()
+    // The owner speaks under their account's name when Meet did not show who it was.
+    .union(
+      db
+        .selectFrom("segment")
+        .innerJoin("meeting", "meeting.id", "segment.meetingId")
+        .select(["segment.meetingId", "segment.speaker as name"])
+        .where("meeting.ownerId", "=", ownerId)
+        .where("segment.speaker", "is not", null)
+        .$narrowType<{ name: string }>(),
+    )
+    .orderBy("name")
     .execute();
   const openItems = await db
     .selectFrom("actionItem")
@@ -72,12 +80,14 @@ export async function listMeetings(db: Kysely<Database>, ownerId: number) {
     .groupBy("actionItem.meetingId")
     .execute();
   const { audioDays } = await readServerSettings(db);
-  const speakersOf = Map.groupBy(speakers, (row) => row.meetingId);
+  const peopleOf = Map.groupBy(people, (row) => row.meetingId);
   const openItemsOf = new Map(openItems.map((row) => [row.meetingId, row.count]));
   return meetings.map((meeting) => ({
     ...toMeeting(meeting, audioDays),
     overview: meeting.overview,
-    speakers: (speakersOf.get(meeting.id) ?? []).map((row) => row.speaker),
+    people: (peopleOf.get(meeting.id) ?? []).map((row) => row.name),
+    topics: parseTopics(meeting.topics).map(({ heading }) => heading),
+    share: toShare(meeting, publicUrl),
     openActionItems: openItemsOf.get(meeting.id) ?? 0,
   }));
 }
@@ -133,7 +143,7 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
         ? null
         : {
             overview: meeting.overview,
-            topics: TopicsSchema.parse(JSON.parse(meeting.topics)),
+            topics: parseTopics(meeting.topics),
             actionItems: actionItems.map((item) => ({ ...item, done: item.done === 1 })),
           },
     transcript: toBlocks(segments),
@@ -143,6 +153,15 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
     waitsForService: Boolean(isWaiting),
   };
 }
+
+/** For the owner only: visitors must not learn who else may open the link. */
+export const toShare = ({ shareAccess, shareToken }: MeetingRow, publicUrl: string) => ({
+  access: shareAccess,
+  url: `${publicUrl}/s/${shareToken}`,
+});
+
+const parseTopics = (stored: string | null) =>
+  stored == null ? [] : TopicsSchema.parse(JSON.parse(stored));
 
 /** Until then the transcript is incomplete, and nobody in it has a name. */
 const isTranscribed = ({ status, error }: MeetingRow) =>

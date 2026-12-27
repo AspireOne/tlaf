@@ -5,6 +5,7 @@ import { NotePreferencesCard } from "@/features/accounts/ui/note-preferences-car
 import { PeopleCard } from "@/features/accounts/ui/people-card";
 import { ServerCard } from "@/features/administration/ui/server-card";
 import { $api } from "@/shared/api/client";
+import { Page, PageHeader } from "@/shared/ui/page";
 import { SettingsSection } from "@/shared/ui/settings-section";
 import { ExtensionSection } from "@/shell/extension-section";
 import { ThemeSwitch } from "@/shell/theme-switch";
@@ -15,9 +16,9 @@ function SettingsRoute() {
   const { data: user } = $api.useQuery("get", "/api/me");
   if (user == null) return null;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-8 sm:px-6">
+    <Page>
       <title>Nastavení · Tl;Af</title>
-      <h1 className="mb-1 text-3xl font-semibold">Nastavení</h1>
+      <PageHeader title="Nastavení" />
       <NotePreferencesCard />
       <ExtensionSection />
       <SettingsSection title="Vzhled" description="Platí jen pro tento prohlížeč.">
@@ -30,6 +31,6 @@ function SettingsRoute() {
           <ServerCard />
         </>
       )}
-    </div>
+    </Page>
   );
 }

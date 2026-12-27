@@ -5,11 +5,11 @@ import { useState, type ReactNode } from "react";
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
-import { formatDay } from "@/shared/lib/format";
 import { Input } from "@/shared/ui/input";
 import { LoadError } from "@/shared/ui/load-error";
+import { Page, PageHeader } from "@/shared/ui/page";
 
-import { MeetingRow } from "./meeting-row";
+import { MeetingDays } from "./meeting-days";
 import { MeetingsSkeleton } from "./meetings-skeleton";
 import { UNTITLED } from "./title-field";
 import { TranscriptQuotes } from "./transcript-quotes";
@@ -38,14 +38,13 @@ export function MeetingList({ firstSteps }: { firstSteps: ReactNode }) {
 
   if (meetings == null) return error == null ? <MeetingsSkeleton /> : <LoadError error={error} />;
   if (meetings.length === 0) return firstSteps;
-  const found = meetings.filter(({ title, speakers }) =>
-    matches([title ?? UNTITLED, ...speakers].join(" "), search),
+  const found = meetings.filter(({ title, people }) =>
+    matches([title ?? UNTITLED, ...people].join(" "), search),
   );
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold">Schůzky</h1>
-        <div className="relative w-full sm:w-72">
+    <Page>
+      <PageHeader title="Schůzky">
+        <div className="relative w-full sm:w-80">
           <SearchIcon
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -54,33 +53,22 @@ export function MeetingList({ firstSteps }: { firstSteps: ReactNode }) {
             type="search"
             aria-label="Hledat ve schůzkách"
             placeholder="Název, účastník, co zaznělo"
-            className="h-9 bg-card pl-9"
+            className="pl-9"
             maxLength={MAX_SEARCH}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-      </div>
+      </PageHeader>
       {found.length === 0 &&
         quotes.length === 0 &&
         !quoteSearch.isFetching &&
         quoteSearch.error == null && <p className="text-muted-foreground">Nic takového tu není.</p>}
       <div className="flex flex-col gap-8">
-        {[...Map.groupBy(found, ({ startedAt }) => formatDay(startedAt))].map(([day, group]) => (
-          <section key={day}>
-            <h2 className="mb-2 text-sm font-medium text-muted-foreground first-letter:uppercase">
-              {day}
-            </h2>
-            <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-              {group.map((meeting) => (
-                <MeetingRow key={meeting.id} meeting={meeting} />
-              ))}
-            </ul>
-          </section>
-        ))}
+        <MeetingDays meetings={found} />
         {isSearchingQuotes && quoteSearch.error != null && <LoadError error={quoteSearch.error} />}
         {quotes.length > 0 && <TranscriptQuotes quotes={quotes} search={words} />}
       </div>
-    </div>
+    </Page>
   );
 }

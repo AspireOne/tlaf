@@ -42,6 +42,7 @@ The packages never import each other, except `settings/`. The API contract is ge
 - **Logging:** `logger.child({ module: "<name>" })` on the server, never `console`.
 - **API calls in web:** always through `$api`. A successful change refetches what is on screen, so mutations need no invalidation of their own.
 - **UI primitives:** add shadcn/ui components with `pnpm dlx shadcn@latest add <component>` from `web/`.
+- **Look:** colors are tokens in `web/app/app.css`, which says what each one is for. Pages stand in `Page` with a `PageHeader`, content in `Card`, messages in `Notice`, a choice of a few in `SegmentedControl`. Add a variant there before styling one place by hand.
 - **Words:** a _meeting_ is what people see; a _take_ is one uninterrupted recording of it; a _channel_ is one audio stream of a take; a _segment_ is a stretch of transcribed speech.
 - **Language:** the interface, the transcripts and the notes are Czech. Code, comments, docs and commits are English.
 

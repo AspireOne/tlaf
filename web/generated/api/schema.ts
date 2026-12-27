@@ -515,8 +515,15 @@ export interface components {
             /** Format: date-time */
             audioExpiresAt: string | null;
             overview: string | null;
-            speakers: string[];
+            people: string[];
+            topics: string[];
+            share: components["schemas"]["Share"];
             openActionItems: number;
+        };
+        Share: {
+            /** @enum {string} */
+            access: "none" | "members" | "anyone";
+            url: string;
         };
         OwnMeeting: components["schemas"]["MeetingContent"] & {
             share: components["schemas"]["Share"];
@@ -545,11 +552,6 @@ export interface components {
             endMs: number;
             text: string;
             speaker: string | null;
-        };
-        Share: {
-            /** @enum {string} */
-            access: "none" | "members" | "anyone";
-            url: string;
         };
         MeetingContent: {
             id: string;

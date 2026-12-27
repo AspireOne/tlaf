@@ -45,7 +45,7 @@ export function AccountCard({ name, email }: { name: string; email: string }) {
             defaultValue={name}
           />
         </div>
-        <Button type="submit" variant="outline" className="h-10" disabled={rename.isPending}>
+        <Button type="submit" variant="outline" disabled={rename.isPending}>
           Změnit jméno
         </Button>
       </form>

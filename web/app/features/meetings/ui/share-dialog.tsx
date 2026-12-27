@@ -1,5 +1,5 @@
-import { CheckIcon, LinkIcon, Share2Icon } from "lucide-react";
-import { useState } from "react";
+import { CheckIcon, LinkIcon } from "lucide-react";
+import { useState, type ReactElement } from "react";
 
 import { $api } from "@/shared/api/client";
 import { copyText } from "@/shared/lib/copy-text";
@@ -33,16 +33,22 @@ const ACCESS: { value: Share["access"]; label: string; description: string }[] =
   },
 ];
 
-export function ShareDialog({ meetingId, share }: { meetingId: string; share: Share }) {
+export function ShareDialog({
+  meetingId,
+  share,
+  trigger,
+}: {
+  meetingId: string;
+  share: Share;
+  /** The button that opens it. */
+  trigger: ReactElement;
+}) {
   const setAccess = $api.useMutation("put", "/api/meetings/{meetingId}/share");
   const access = setAccess.isPending ? setAccess.variables.body.access : share.access;
 
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="outline" />}>
-        <Share2Icon />
-        Sdílet
-      </DialogTrigger>
+      <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Sdílet schůzku</DialogTitle>
@@ -89,7 +95,7 @@ function CopyLinkButton({ url, disabled }: { url: string; disabled: boolean }) {
     );
   }
   return (
-    <Button size="lg" disabled={disabled} onClick={() => void copyText(url).then(setIsCopied)}>
+    <Button disabled={disabled} onClick={() => void copyText(url).then(setIsCopied)}>
       {isCopied ? <CheckIcon /> : <LinkIcon />}
       {isCopied ? "Odkaz je zkopírovaný" : "Zkopírovat odkaz"}
     </Button>

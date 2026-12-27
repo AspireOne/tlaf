@@ -66,7 +66,7 @@ export function AcceptInvitation({ token, onAccepted }: { token: string; onAccep
             {errorMessage(accept.error)}
           </p>
         )}
-        <Button type="submit" size="lg" className="h-10" disabled={accept.isPending}>
+        <Button type="submit" disabled={accept.isPending}>
           Vytvořit účet
         </Button>
       </form>
