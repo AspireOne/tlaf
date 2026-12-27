@@ -23,9 +23,13 @@ export function formatDay(instant: string, now = new Date()): string {
 /** "středa 23. prosince" */
 export const formatToday = (now = new Date()) => DAY.format(now);
 
-/** "Dobré ráno, Matěji" for "Matěj Pešl" */
+/** An academic title: "Ing.", "MUDr.", "Ph.D.", but not an initial like "J." */
+const TITLE = /^\p{L}{2,}.*\.$/u;
+
+/** "Dobré ráno, Matěji" for "Matěj Pešl" or "Ing. Matěj Pešl" */
 export function greeting(name: string, now = new Date()): string {
-  const [firstName = ""] = name.trim().split(/\s+/u);
+  const words = name.trim().split(/\s+/u);
+  const firstName = words.find((word) => !TITLE.test(word)) ?? name;
   return `${salutation(now.getHours())}, ${vocative(firstName)}`;
 }
 

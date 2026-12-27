@@ -19,6 +19,7 @@ test.each([
   ["Matěj Pešl", "Dobré ráno, Matěji"],
   ["Jana Nováková", "Dobré ráno, Jano"],
   ["Lucie", "Dobré ráno, Lucie"],
+  ["Ing. arch. Jan Novák", "Dobré ráno, Jane"],
 ])("greets %s by first name", (name, text) => expect(greeting(name, NOW)).toBe(text));
 
 test.each([
