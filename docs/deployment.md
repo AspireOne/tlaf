@@ -9,7 +9,7 @@
 
 1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, `DEEPSEEK_API_KEY`, and the two [Google keys](#google-keys). They are only needed at run time, so in Coolify make them runtime-only. For a company, also set `GOOGLE_OAUTH_ALLOWED_DOMAIN`.
 2. Point a reverse proxy with HTTPS at port 3300 of `app`. Over HTTPS the session cookie is marked secure.
-3. Start it and sign in before you tell anybody the address: the first person to do so becomes the administrator. Add people from outside the allowed domain in the settings.
+3. Start it and sign in before you tell anybody the address: the first person to do so becomes the administrator. With an allowed domain set, that has to be somebody from it. Add people from outside the allowed domain in the settings.
 
 ### Google keys
 
@@ -36,13 +36,38 @@ Audio takes about 115 MB per hour of speech while a meeting is kept in full, and
 
 The app copies its database into `backups/` in the `data` volume once a day and keeps seven copies. They survive a mistake, but not the loss of the machine: **copy the folder elsewhere** too. The audio is not in them. Copying the live `tlaf.sqlite` itself can give a broken file.
 
-To go back to a copy:
+To go back to a copy, first put the present state aside. Without that, everything newer than the copy is lost for good: the app deletes audio that its database does not know as soon as it starts.
 
 ```sh
 docker compose stop app
-docker compose run --rm --no-deps app sh -c 'rm -f /data/tlaf.sqlite-wal /data/tlaf.sqlite-shm && cp /data/backups/tlaf-2026-12-24.sqlite /data/tlaf.sqlite'
-docker compose start app
+docker compose run --rm --no-deps app sh -c 'set -e
+  cd /data
+  cp backups/tlaf-2026-12-24.sqlite restored.sqlite
+  mkdir before-restore
+  mv tlaf.sqlite* before-restore/
+  cp -al audio before-restore/audio
+  mv restored.sqlite tlaf.sqlite' &&
+  docker compose start app
 ```
+
+The audio is put aside as hard links, so that takes no time and no space. What the copy does not know is then missing from the app:
+
+- **Meetings recorded since**, with their notes and audio. Their audio is only in `before-restore`, and the app cannot add it to the restored database.
+- **Changes to people and sharing.** Somebody deactivated or removed from a meeting since has access again. Go through both before you let others in.
+
+If the copy was the wrong choice, this returns to the state before it, without what was recorded in between:
+
+```sh
+docker compose stop app
+docker compose run --rm --no-deps app sh -c 'set -e
+  cd /data/before-restore
+  rm -r ../audio ../tlaf.sqlite*
+  mv ./* ..
+  rmdir ../before-restore' &&
+  docker compose start app
+```
+
+Otherwise delete `before-restore` once all is well. The app never does, so audio in it outlives the number of days it should be kept.
 
 An update migrates the database by itself. Going back to an older version of the app needs a copy from before the update.
 
