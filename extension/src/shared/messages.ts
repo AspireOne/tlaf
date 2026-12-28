@@ -6,7 +6,13 @@
  */
 
 /** One stretch of a channel's sound. Samples are 16-bit at `settings.recording.sampleRate`. */
-export type AudioPiece = { channel: string; startMs: number; samples: Int16Array };
+export type AudioPiece = {
+  /** Its number in the take. The server ignores a piece whose number it already has. */
+  seq: number;
+  channel: string;
+  startMs: number;
+  samples: Int16Array;
+};
 
 export type Activity = {
   /** How far into the recording this reaches. */
@@ -176,6 +182,9 @@ export const RECORDER_PORT = "recorder";
 
 type Direction = "to-page" | "from-page";
 
+/** Only in Firefox's content scripts: a copy of the value that the page may read. */
+declare const cloneInto: (<Value>(value: Value, target: Window) => Value) | undefined;
+
 const eventName = (direction: Direction) => `tlaf-${direction}`;
 
 /**
@@ -186,7 +195,9 @@ const eventName = (direction: Direction) => `tlaf-${direction}`;
 export function sendAcross(direction: "to-page", message: PageCommand): void;
 export function sendAcross(direction: "from-page", message: PageEvent): void;
 export function sendAcross(direction: Direction, detail: PageCommand | PageEvent): void {
-  document.dispatchEvent(new CustomEvent(eventName(direction), { detail }));
+  // Firefox keeps the page from reading what a content script made.
+  const readable = typeof cloneInto === "undefined" ? detail : cloneInto(detail, window);
+  document.dispatchEvent(new CustomEvent(eventName(direction), { detail: readable }));
 }
 
 export function listenAcross(direction: "to-page", listener: (m: PageCommand) => void): void;

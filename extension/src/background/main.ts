@@ -1,5 +1,6 @@
 import { settings } from "@tlaf/settings";
 
+import { isFirefox } from "#/shared/browser.ts";
 import {
   RECORDER_PORT,
   type BackgroundMessage,
@@ -21,6 +22,7 @@ import {
   checkServer,
   connect,
   disconnect,
+  findServerIn,
   registerAppScript,
   releaseAccess,
   runAppScript,
@@ -184,10 +186,18 @@ chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab, origin 
   return true;
 });
 
-chrome.action.onClicked.addListener(() => void openWhatHelps());
+chrome.action.onClicked.addListener((tab) => void openWhatHelps(tab));
 
 /** The app, unless something can only be seen or solved on the extension's own page. */
-async function openWhatHelps(): Promise<void> {
+async function openWhatHelps({ id }: chrome.tabs.Tab): Promise<void> {
+  // In the app already: people want to connect to it, or to see the connection.
+  const shown = id == null ? null : await findServerIn(id);
+  if (shown != null) {
+    const query = new URLSearchParams({ server: shown }).toString();
+    const page = `${settings.extension.connectionPage}?${query}`;
+    await chrome.tabs.create({ url: chrome.runtime.getURL(page) });
+    return;
+  }
   const server = await readServer();
   const isAllowed = server != null && (await hasAccess(server));
   const isOtherInTrouble = queue.troubles().some((trouble) => trouble.server !== server);
@@ -368,7 +378,7 @@ async function endOpenTakes(): Promise<void> {
   for (const take of await notes.readOpenTakes()) await endTake(take);
 }
 
-/** Browsers only run content scripts in pages opened after the extension was installed. */
+/** Only Firefox runs content scripts in pages opened before the extension was installed. */
 async function joinOpenTabs(): Promise<void> {
   // An old copy can still connect in the moment before it is cut off. It will not say goodbye.
   for (const port of recorders.keys()) port.disconnect();
@@ -376,7 +386,7 @@ async function joinOpenTabs(): Promise<void> {
   void showState();
   for (const { matches = [], js = [] } of chrome.runtime.getManifest().content_scripts ?? []) {
     // Too late for the script that must run before Meet's own: the bar asks for a reload instead.
-    if (!js.includes("page.js")) await runInOpenTabs(matches, js);
+    if (!isFirefox && !js.includes("page.js")) await runInOpenTabs(matches, js);
   }
   const server = await readServer();
   if (server == null) return;

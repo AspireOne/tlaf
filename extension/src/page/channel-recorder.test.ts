@@ -12,7 +12,10 @@ const BLOCK = (BLOCK_MS * sampleRate) / 1000;
 /** Feeds a channel with sound and silence, block after block. */
 function arrange() {
   const pieces: AudioPiece[] = [];
-  const recorder = createChannelRecorder("remote-0", (piece) => pieces.push(piece));
+  const recorder = createChannelRecorder("remote-0", {
+    nextSeq: () => pieces.length,
+    emit: (piece) => pieces.push(piece),
+  });
   let position = 0;
   function feed(ms: number, level: number) {
     for (let fed = 0; fed < ms; fed += BLOCK_MS) {
@@ -75,9 +78,30 @@ test("audio the browser skipped does not shift what follows", () => {
 
 test("the loudest samples are not wrapped around", () => {
   const pieces: AudioPiece[] = [];
-  const recorder = createChannelRecorder("mic", (piece) => pieces.push(piece));
+  const recorder = createChannelRecorder("mic", {
+    nextSeq: () => 0,
+    emit: (piece) => pieces.push(piece),
+  });
   recorder.push({ start: 0, samples: Float32Array.of(1.5, -1.5) });
   recorder.finish();
 
   expect(pieces[0]?.samples).toEqual(Int16Array.of(32_767, -32_767));
+});
+
+test("a piece whose handing over was cut off comes again under the same number", () => {
+  const pieces: AudioPiece[] = [];
+  let seq = 0;
+  const recorder = createChannelRecorder("mic", {
+    nextSeq: () => seq++,
+    emit(piece) {
+      pieces.push(piece);
+      if (pieces.length === 1) throw new Error("The tab is closing");
+    },
+  });
+  recorder.push({ start: 0, samples: new Float32Array(BLOCK).fill(0.5) });
+  expect(() => recorder.finish()).toThrow("The tab is closing");
+  recorder.finish();
+  recorder.finish();
+  expect(pieces).toHaveLength(2);
+  expect(pieces[1]).toEqual(pieces[0]);
 });

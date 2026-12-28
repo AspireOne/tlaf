@@ -21,10 +21,12 @@
   "devDependencies": {
     "@types/chrome": "^0.1.32",
     "@types/node": "catalog:",
+    "@types/selenium-webdriver": "^4.35.7",
     "jsdom": "^31.0.1",
     "openapi-typescript": "catalog:",
     "playwright": "^1.66.1",
     "rolldown": "^1.0.0",
+    "selenium-webdriver": "^4.55.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

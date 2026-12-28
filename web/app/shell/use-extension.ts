@@ -8,8 +8,17 @@ const EXTENSION_URL = `chrome-extension://${id}`;
 /** The extension's own page, which asks people whether to connect it to this server. */
 export const CONNECT_URL = `${EXTENSION_URL}/${connectionPage}?server=${encodeURIComponent(window.location.origin)}`;
 
-/** The build puts it into the web app, the same file for every server. */
-export const DOWNLOAD_URL = "/tlaf-extension.zip";
+/** Firefox gives the extension another address in every browser, so nothing here can find it or
+ * lead to its page. People get there by the extension's button in the toolbar. */
+export const isFirefox = navigator.userAgent.includes("Firefox/");
+
+/** The build puts them into the web app, the same files for every server. */
+const DOWNLOADS = {
+  chromium: "/tlaf-extension.zip",
+  firefox: "/tlaf-extension-firefox.zip",
+};
+export const DOWNLOAD_URL = isFirefox ? DOWNLOADS.firefox : DOWNLOADS.chromium;
+export const OTHER_DOWNLOAD_URL = isFirefox ? DOWNLOADS.chromium : DOWNLOADS.firefox;
 
 /** The extension writes its version here on the pages of the server it is connected to. */
 const ATTRIBUTE = "data-tlaf-extension";
@@ -23,6 +32,8 @@ function subscribe(listener: () => void) {
 
 export type Extension =
   | { state: "missing" }
+  /** Not connected to this server, and Firefox does not tell whether it is there. */
+  | { state: "unknown" }
   /** `disconnected`: it records to another server, or to none yet. */
   | { state: "disconnected" | "connected"; version: string; isOutdated: boolean };
 
@@ -34,11 +45,12 @@ export function useExtension(): Extension | null {
   const { data: installed } = useQuery({
     queryKey: ["extension"],
     queryFn: readInstalledVersion,
-    enabled: connected == null,
+    enabled: connected == null && !isFirefox,
     // People come back from installing it.
     refetchOnWindowFocus: "always",
   });
   if (connected != null) return describe("connected", connected);
+  if (isFirefox) return { state: "unknown" };
   if (installed === undefined) return null;
   return installed == null ? { state: "missing" } : describe("disconnected", installed);
 }

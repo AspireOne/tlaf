@@ -13,8 +13,6 @@ const { callEndGraceSeconds } = settings.recording;
 
 const emit = (event: PageEvent) => sendAcross("from-page", event);
 
-watchMeetAudio();
-
 let recorder: Recorder | null = null;
 let isStarting = false;
 /** The call this tab is in. */
@@ -22,20 +20,6 @@ let meetCode: string | null = null;
 let lastInCallAt = -Infinity;
 /** Until a call that has vanished counts as over. */
 let secondsLeft: number | null = null;
-
-listenAcross("to-page", ({ type }) => {
-  switch (type) {
-    case "hello":
-      emit({ type: "hello", version: settings.extension.version });
-      emit({ type: "call", meetCode });
-      return;
-    case "start":
-      void start();
-      return;
-    case "stop":
-      stop();
-  }
-});
 
 async function start(): Promise<void> {
   if (recorder != null || isStarting) return;
@@ -60,10 +44,7 @@ function stop(): void {
   emit({ type: "stopped" });
 }
 
-// Closing the tab is the usual way to end a recording.
-window.addEventListener("pagehide", stop);
-
-setInterval(() => {
+function checkCall(): void {
   const now = performance.now();
   let next = isInCall() ? readMeetCode(window.location) : null;
   const isHere = next != null;
@@ -79,4 +60,32 @@ setInterval(() => {
   stop();
   meetCode = next;
   emit({ type: "call", meetCode });
-}, CALL_CHECK_MS);
+}
+
+/** Marks the page that a copy of this script has. */
+const PRESENT = "tlafRecorder";
+
+// Firefox also runs this in pages that were open before the extension. Too late to have seen the
+// call's audio, or next to an older copy that has: without an answer, the bar asks for a reload.
+if (document.readyState === "loading" && !(PRESENT in window)) {
+  Object.defineProperty(window, PRESENT, { value: true });
+  watchMeetAudio();
+  listenAcross("to-page", ({ type }) => {
+    switch (type) {
+      case "hello":
+        emit({ type: "hello", version: settings.extension.version });
+        emit({ type: "call", meetCode });
+        return;
+      case "start":
+        void start();
+        return;
+      case "stop":
+        stop();
+    }
+  });
+  // Closing the tab is the usual way to end a recording. Firefox cuts off the script that runs at
+  // that moment, but only one: what the first of these did not finish, the second does.
+  window.addEventListener("pagehide", () => stop());
+  window.addEventListener("pagehide", () => stop());
+  setInterval(checkCall, CALL_CHECK_MS);
+}

@@ -1,7 +1,8 @@
-// Builds the extension, the same for every server: into dist/, ready for "Load unpacked", and as
-// the archive the web app offers for download.
+// Builds the extension, the same for every server: for Chromium browsers into dist/, ready for
+// "Load unpacked", for Firefox into dist-firefox/, and both as archives that the web app offers for
+// download. Only the manifests differ.
 //
-//   node scripts/build.ts [FOLDER]    builds into another folder, without the archive
+//   node scripts/build.ts [FOLDER]    builds into FOLDER and FOLDER-firefox, without the archives
 import { createHash } from "node:crypto";
 import { cp, glob, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -14,7 +15,8 @@ import { build, type Plugin } from "rolldown";
 const PROJECT = join(import.meta.dirname, "..");
 const customOutput = process.argv[2];
 const OUTPUT = customOutput ?? join(PROJECT, "dist");
-const ARCHIVE = join(PROJECT, "../web/public/tlaf-extension.zip");
+const FIREFOX_OUTPUT = `${OUTPUT}-firefox`;
+const DOWNLOADS = join(PROJECT, "../web/public");
 /** The web app's fonts. */
 const FONTS = [
   import.meta.resolve("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2"),
@@ -29,7 +31,7 @@ const MEET = "https://meet.google.com/*";
 /** People choose their server later, and the browser asks them for access to that one only. */
 const ANY_SERVER = ["https://*/*", "http://*/*"];
 
-const { id, key, version, connectionPage } = settings.extension;
+const { id, firefoxId, key, version, connectionPage } = settings.extension;
 if (deriveId(key) !== id) throw new Error(`The extension's key belongs to ${deriveId(key)}`);
 
 /** As browsers do it: half of the key's hash, with the letters a to p for its digits. */
@@ -40,16 +42,16 @@ function deriveId(publicKey: string): string {
     .replaceAll(/./gu, (digit) => "abcdefghijklmnop"[parseInt(digit, 16)] ?? "");
 }
 
-const manifest = {
+/** What all browsers understand the same way. */
+const common = {
   manifest_version: 3,
   name: "Tl;Af",
   description: "Nahraje hovor v Google Meet a připraví z něj přepis a zápis.",
   version,
-  key,
-  // Content scripts in the page's own world, and long-lived background connections.
-  minimum_chrome_version: "120",
   icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
   permissions: [
+    // Lets a click on the toolbar button see whether the tab shows the web app, to connect to it.
+    "activeTab",
     // Wakes the background up when uploads or notes wait for the server.
     "alarms",
     // Tells that the notes are ready, when the Meet tab is long closed.
@@ -62,14 +64,9 @@ const manifest = {
     // Keeps the browser from deleting recordings that wait, however long they are.
     "unlimitedStorage",
   ],
-  action: { default_title: "Otevřít Tl;Af" },
-  background: { service_worker: "background.js" },
   host_permissions: [MEET],
   optional_host_permissions: ANY_SERVER,
   options_ui: { page: connectionPage, open_in_tab: true },
-  // The web app of any server may look whether the extension is there, and lead people to the page
-  // that connects it. The price: so can every other website. The page asks before it does anything.
-  web_accessible_resources: [{ resources: ["manifest.json", connectionPage], matches: ANY_SERVER }],
   content_security_policy: {
     // No website may put the page into a frame, where people would not see what they click.
     extension_pages: "script-src 'self'; object-src 'none'; frame-ancestors 'none'",
@@ -79,6 +76,39 @@ const manifest = {
     { matches: [MEET], js: ["page.js"], run_at: "document_start", world: "MAIN" },
     { matches: [MEET], js: ["content.js"], run_at: "document_idle" },
   ],
+};
+const action = { default_title: "Otevřít Tl;Af" };
+
+const chromiumManifest = {
+  ...common,
+  key,
+  // Content scripts in the page's own world, and long-lived background connections.
+  minimum_chrome_version: "120",
+  action,
+  background: { service_worker: "background.js" },
+  // The web app of any server may look whether the extension is there, and lead people to the page
+  // that connects it. The price: so can every other website. The page asks before it does anything.
+  web_accessible_resources: [{ resources: ["manifest.json", connectionPage], matches: ANY_SERVER }],
+};
+
+const firefoxManifest = {
+  ...common,
+  // Otherwise Firefox hides the button in a menu, and it is the only way from the web app to the
+  // page that connects it: Firefox gives the extension another address in every browser.
+  action: { ...action, default_area: "navbar" },
+  // Firefox has no service workers for extensions.
+  background: { scripts: ["background.js"] },
+  browser_specific_settings: {
+    gecko: {
+      id: firefoxId,
+      // The oldest that understands the declaration below.
+      strict_min_version: "140.0",
+      // The calls, and the names of the people in them. They go to the chosen server only.
+      data_collection_permissions: {
+        required: ["personalCommunications", "personallyIdentifyingInfo"],
+      },
+    },
+  },
 };
 
 const cssAsText: Plugin = {
@@ -94,7 +124,7 @@ const cssAsText: Plugin = {
       : null,
 };
 
-await rm(OUTPUT, { recursive: true, force: true });
+for (const folder of [OUTPUT, FIREFOX_OUTPUT]) await rm(folder, { recursive: true, force: true });
 for (const part of ["page", "content", "background", "app", "connection"]) {
   await build({
     input: join(PROJECT, "src", part, "main.ts"),
@@ -110,12 +140,23 @@ await cp(join(connection, "connection.html"), join(OUTPUT, connectionPage));
 await cp(join(connection, "connection.css"), join(OUTPUT, "connection.css"));
 for (const font of FONTS) await cp(font, join(OUTPUT, "fonts", basename(font)));
 await cp(join(PROJECT, "icons"), join(OUTPUT, "icons"), { recursive: true });
-await writeFile(join(OUTPUT, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+await cp(OUTPUT, FIREFOX_OUTPUT, { recursive: true });
+await writeManifest(OUTPUT, chromiumManifest);
+await writeManifest(FIREFOX_OUTPUT, firefoxManifest);
 if (customOutput == null) {
-  const files: Record<string, Uint8Array> = {};
-  for await (const path of glob("**/*.*", { cwd: OUTPUT })) {
-    files[path] = await readFile(join(OUTPUT, path));
-  }
-  await writeFile(ARCHIVE, zipSync(files));
+  await pack(OUTPUT, "tlaf-extension.zip");
+  await pack(FIREFOX_OUTPUT, "tlaf-extension-firefox.zip");
 }
-process.stdout.write(`Extension built in ${OUTPUT}\n`);
+process.stdout.write(`Extension built in ${OUTPUT} and ${FIREFOX_OUTPUT}\n`);
+
+async function writeManifest(folder: string, manifest: object): Promise<void> {
+  await writeFile(join(folder, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+async function pack(folder: string, name: string): Promise<void> {
+  const files: Record<string, Uint8Array> = {};
+  for await (const path of glob("**/*.*", { cwd: folder })) {
+    files[path] = await readFile(join(folder, path));
+  }
+  await writeFile(join(DOWNLOADS, name), zipSync(files));
+}

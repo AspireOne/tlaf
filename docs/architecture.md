@@ -60,13 +60,25 @@ The extension uses the session cookie of the web app. Browsers attach it to the 
 
 ## Connecting the extension
 
-**One build works with every server.** People choose theirs once, and the browser asks them for access to that address only. The extension is connected to one server at a time.
+**One build per browser family works with every server.** People choose theirs once, and the browser asks them for access to that address only. The extension is connected to one server at a time.
 
 **Every recording keeps the address of the server it was started on.** Its uploads carry it in the browser's storage, and nothing looks at the connected server when sending them. After a change of server, the rest of an older recording still goes where it began, and access to that server is given back once nothing waits for it. Each server has its own upload queue, so one that is down does not hold up another.
 
-**The web app finds the extension by its id**, which is the same in every browser because the build contains a fixed key. That lets the app tell "not installed" from "not connected", and link to the extension's own page, so nobody has to type an address. The price: any website can find out that somebody has the extension, although not which server it uses.
+**The web app finds the extension by its id**, which is the same in every Chromium browser because the build contains a fixed key. That lets the app tell "not installed" from "not connected", and link to the extension's own page, so nobody has to type an address. The price: any website can find out that somebody has the extension, although not which server it uses.
+
+**In Firefox, the web app cannot find the extension**, because every installation gets a random address. The app only knows when the extension is connected to it. People connect it by clicking its toolbar button on the app's page, which works in Chromium too.
 
 **Only the extension's own page changes the server**, after a click there. A website can propose itself by a link, but the page shows the full address first, cannot be put into a frame, and checks that Tl;Af answers. Uploads never follow a redirect, because it could lead to an address nobody confirmed. Plain http to another computer needs an extra yes, because others on the network could listen in.
+
+## Firefox
+
+The extension's code is the same; only the manifests differ. What Firefox does its own way:
+
+- **It keeps only signed extensions.** Until Mozilla signs ours, people load it as a temporary one, which is gone when Firefox closes.
+- **A page cannot read what a content script made**, so commands to Meet's page are cloned into it (`sendAcross`).
+- **It runs our scripts in pages that were open before the extension**, too late for the one that has to be there before Meet. That copy stays silent, and the bar asks for a reload.
+- **An update cuts the old content script off without a goodbye.** The new one clears up after it, but what the page had not handed over yet, up to `uploadEverySeconds`, is lost.
+- **It cancels the script that is running when a tab closes**, which is just when the end of a recording is sent. The page therefore ends the recording twice, and a piece handed over twice keeps its number.
 
 ## Where a setting lives
 

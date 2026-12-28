@@ -1,3 +1,4 @@
+import { isFirefox } from "#/shared/browser.ts";
 import { button, element, icon } from "#/shared/elements.ts";
 import { isUnencrypted } from "#/shared/server-address.ts";
 import { UPLOAD_PROBLEMS } from "#/shared/texts.ts";
@@ -36,6 +37,9 @@ export type Handlers = {
   onDisconnect: () => void;
   onDiscard: (server: string) => void;
 };
+
+/** Where the web app's page leads here. In Firefox it cannot. */
+const START = isFirefox ? "na ikonu Tl;Af v liště prohlížeče" : "na „Připojit rozšíření“";
 
 const FAILURES: Record<ConnectFailure, string> = {
   "no-access":
@@ -106,7 +110,7 @@ function addressForm(
     element(
       "p",
       "",
-      "Nahrávky se ukládají na server, na kterém Tl;Af používáte. Nejsnazší je otevřít na něm Tl;Af a kliknout na „Připojit rozšíření“. Nebo sem napište jeho adresu.",
+      `Nahrávky se ukládají na server, na kterém Tl;Af používáte. Nejsnazší je otevřít na něm Tl;Af a kliknout ${START}. Nebo sem napište jeho adresu.`,
     ),
     form,
   ];

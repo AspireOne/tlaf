@@ -54,10 +54,11 @@ const isAllowed = async (context: BrowserContext, pattern: string) =>
 /** Returns the extension's page that this opens, or brings back. */
 async function clickToolbar(context: BrowserContext): Promise<Page> {
   const worker = await background(context);
-  await worker.evaluate(() => {
+  await worker.evaluate(async () => {
     // Only the browser can click the button; this is what it does then.
-    const { onClicked } = chrome.action as unknown as { onClicked: { dispatch: () => void } };
-    onClicked.dispatch();
+    type Clicked = { onClicked: { dispatch: (tab: chrome.tabs.Tab | undefined) => void } };
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    (chrome.action as unknown as Clicked).onClicked.dispatch(tab);
   });
   const isOwnPage = (page: Page) => page.url().includes(settings.extension.connectionPage);
   await eventually(() => expect(context.pages().some((page) => isOwnPage(page))).toBe(true));
@@ -268,4 +269,14 @@ test("signed out, down or disconnected, the page and the web app say so", async 
   await page.getByLabel("Adresa serveru").waitFor();
   await eventually(async () => expect(await readVersion(app)).toBeUndefined());
   expect(await isAllowed(context, SERVER_PATTERN)).toBe(false);
+});
+
+test("a click in the toolbar on the web app of another server offers to connect to it", async () => {
+  const context = await openBrowser();
+  const app = await context.newPage();
+  await app.goto(server.otherUrl);
+  await app.bringToFront();
+  const page = await clickToolbar(context);
+  await page.getByText("Nahradí server").waitFor();
+  expect(page.url()).toBe(connectionUrl(server.otherUrl));
 });

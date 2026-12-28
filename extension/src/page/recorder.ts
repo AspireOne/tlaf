@@ -47,6 +47,7 @@ export async function startRecorder(emit: (event: PageEvent) => void): Promise<R
   const remotes = new Map<object, Channel>();
   const unusable = new WeakSet<object>();
   let remoteCount = 0;
+  let pieceCount = 0;
   let microphone: { track: MediaStreamTrack; channel: Channel } | null = null;
   const tracker = createSpeakingTracker();
   const hearing = createHearingWatch();
@@ -56,7 +57,10 @@ export async function startRecorder(emit: (event: PageEvent) => void): Promise<R
   let trouble: Pulse["trouble"] = null;
 
   function openChannel(name: string, stream: MediaStream): Channel {
-    const recorder = createChannelRecorder(name, (piece) => emit({ type: "audio", piece }));
+    const recorder = createChannelRecorder(name, {
+      nextSeq: () => pieceCount++,
+      emit: (piece) => emit({ type: "audio", piece }),
+    });
     const source = new MediaStreamAudioSourceNode(context, { mediaStream: stream });
     const capture = createCaptureNode(context, ({ start, samples }) => {
       // Blocks that began before the recording did.

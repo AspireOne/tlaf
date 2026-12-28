@@ -31,7 +31,6 @@ import type { View } from "./views.ts";
 type Recording = {
   take: Take;
   link: BackgroundLink;
-  nextSeq: number;
   uploadProblem: UploadProblem | null;
   soundTrouble: SoundTrouble | null;
   isCallVanished: boolean;
@@ -133,7 +132,7 @@ function follow(code: string, { server, takeId }: Take) {
     { onMessage: (message) => onNews(recording, message), onLost: () => onLost(recording) },
   );
   const recording: Recording = {
-    ...{ take, link, nextSeq: 0, uploadsAtEnd: 0 },
+    ...{ take, link, uploadsAtEnd: 0 },
     ...{ uploadProblem: null, soundTrouble: null, isCallVanished: false },
   };
   return recording;
@@ -271,11 +270,9 @@ function onPageEvent(event: PageEvent): void {
       return;
     case "audio": {
       if (running == null) return;
-      const { channel, startMs, samples } = event.piece;
-      const { take } = running;
-      const seq = running.nextSeq++;
+      const { seq, channel, startMs, samples } = event.piece;
       running.link.upload({
-        ...{ type: "audio", ...take, seq, channel, startMs },
+        ...{ type: "audio", ...running.take, seq, channel, startMs },
         samples: samplesToBase64(samples),
       });
       return;
@@ -296,6 +293,9 @@ function onPageEvent(event: PageEvent): void {
   }
 }
 
+// In Firefox, the old copy is gone without a goodbye: its bar stays, and the page still records.
+sendAcross("to-page", { type: "stop" });
+document.querySelector("tlaf-widget")?.remove();
 listenAcross("from-page", onPageEvent, listening.signal);
 sendAcross("to-page", { type: "hello" });
 if (!isPageCurrent()) {

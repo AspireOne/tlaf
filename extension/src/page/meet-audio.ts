@@ -2,9 +2,9 @@
  * Finds the sound of a Meet call. Loaded before Meet's own scripts, it notes what they create
  * and changes nothing.
  *
- * Meet mixes remote people into a few outputs (three, at the time of writing). It decodes them
- * itself and plays them through Web Audio; until late 2026 it used `<audio>` elements, and some
- * calls may still. Either way, whatever goes to the speakers is what we want.
+ * Meet mixes remote people into a few outputs (three, at the time of writing). In Chromium it
+ * decodes them itself and plays them through Web Audio; in Firefox it uses `<audio>` elements.
+ * Either way, whatever goes to the speakers is what we want.
  */
 
 /** Something that makes a stream of one output's sound. */

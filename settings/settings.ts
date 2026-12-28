@@ -48,12 +48,15 @@ export const settings = {
 
   extension: {
     /** Raise it with every change of the extension: the app tells people to update an older one. */
-    version: "2.4.0",
+    version: "2.5.0",
     /** The public key browsers derive the extension's id from, and that id. It must be the same in
-     * every browser, because the web app finds the extension by it. The Chrome Web Store hands out
+     * every Chromium browser, because the web app finds the extension by it. The Chrome Web Store hands out
      * a key of its own, which then belongs here. */
     key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2I2Dvlx5WqciUOf26vmK1Drw2UBUNJGCFg86oewG7lytaegl5krQRz2kVq8vX/1VSyBL0vQKnvffwX0B0RSutu8WK4dWTWz0Uuv7vCLccz3qKFE58DsoUBhrASogiYWMkSrOlTNktNNHiw6wgkMhE0lG4fF5LwGMRHRjPnf7Uz6bf7iunhCOSAQAj8ArvSVkJiuknDAN0HvGiYUvO/LXAWu0FPaVi9yyNKit5r+A2fLBVoMD+XV95m2Ao+VW0BQTPzC5fDzSsb2OaSD0mXZdPaR8L8iWRP1Z3anWlSZ0i7V7cU3Oa/3JQpgJ6PUh39U+RLOdRi3OV8MjT39ZBsjniQIDAQAB",
     id: "bdbnemgkmdonbecenkmjhekjeoddndpl",
+    /** Its id in Firefox, which signs it under this name and keeps its data by it. Never change it:
+     * people would get a second extension. */
+    firefoxId: "recorder@tlaf",
     /** The extension's own page, which connects it to a server. The web app links to it. */
     connectionPage: "connection.html",
     /** People wait this long to hear whether an address leads to a Tl;Af server. */

@@ -11,13 +11,13 @@ pnpm dev          # Extension build, then server (3300), web app (http://localho
 pnpm test         # All Vitest projects (server, web, extension). Pass file filters while working.
 pnpm check        # Regenerates derived files, then Oxlint, tsc, Ruff, ty, pytest and Knip.
 pnpm check --fix  # Same, after applying Oxlint's safe fixes.
-pnpm --filter extension build     # Into extension/dist, for "Load unpacked". Reload it in the browser afterwards.
+pnpm --filter extension build     # Into extension/dist ("Load unpacked") and extension/dist-firefox (about:debugging). Reload it in the browser afterwards.
 ```
 
 - Use pnpm only.
 - Do not run formatters yourself. The pre-commit hook formats and lints staged files, then runs `pnpm check`.
 - The extension records to the server it is connected to. The web app's settings lead to its page, where you switch between development and Docker. Both are `localhost`, so they share the session cookie: signing in to one signs you out of the other.
-- The extension's browser tests need Playwright's Chromium: `pnpm --filter extension exec playwright install chromium`.
+- The extension's browser tests need Playwright's Chromium: `pnpm --filter extension exec playwright install chromium`. Selenium downloads Firefox by itself on the first run.
 
 ## Layout
 
@@ -49,7 +49,7 @@ The packages never import each other, except `settings/`. The API contract is ge
 - Co-locate tests: `foo.ts` and `foo.test.ts`. Add a case only when you can name the realistic regression it catches.
 - **Server:** `createTestApp()` from `#/test/test-app.ts` runs the whole API on an in-memory database with a clock you move.
 - **Web:** `renderApp(url)` from `@/test/test-utils`, with typed MSW handlers from `@/test/api-mock-server`.
-- **Extension:** `e2e/` loads the built extension into Chromium on `fake-meet.html`. It shows that our side works, not that Meet still behaves like the fake; [Google Meet](docs/google-meet.md) tells how to check that.
+- **Extension:** `e2e/` loads the built extension into Chromium on `fake-meet.html`. Only what Firefox does its own way is tested again there, in `firefox-*.test.ts`. It shows that our side works, not that Meet still behaves like the fake; [Google Meet](docs/google-meet.md) tells how to check that.
 
 ## Private data
 

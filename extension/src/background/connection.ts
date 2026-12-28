@@ -55,6 +55,21 @@ export async function disconnect(): Promise<void> {
   await chrome.scripting.unregisterContentScripts();
 }
 
+/** The server whose web app the tab shows, or null. A click on the toolbar button lets us look. */
+export async function findServerIn(tabId: number): Promise<string | null> {
+  const readOrigin = () =>
+    document.querySelector('meta[name="application-name"][content="Tl;Af"]') == null
+      ? null
+      : location.origin;
+  try {
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: readOrigin });
+    return frame?.result ?? null;
+  } catch {
+    // One of the browser's own pages.
+    return null;
+  }
+}
+
 const APP_SCRIPT = "app.js";
 
 /** Lets the server's web app know that the extension is connected to it, on every page it opens.

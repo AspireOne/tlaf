@@ -6,13 +6,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/sha
 import { Page } from "@/shared/ui/page";
 
 import { ConnectButton } from "./connect-button";
-import { InstallGuide } from "./install-guide";
+import { InstallGuide, ToolbarHint } from "./install-guide";
 import { useExtension } from "./use-extension";
 
 /** Leads a new person to their first recording. Notices by itself when the extension is there. */
 export function FirstSteps() {
   const extension = useExtension();
-  const isInstalled = extension != null && extension.state !== "missing";
+  const isUnknown = extension?.state === "unknown";
+  const isInstalled = extension != null && !isUnknown && extension.state !== "missing";
   const isConnected = extension?.state === "connected";
   return (
     <Page className="max-w-3xl">
@@ -33,7 +34,7 @@ export function FirstSteps() {
           title={isInstalled ? "Rozšíření je nainstalované" : "Nainstalujte rozšíření"}
           isDone={isInstalled}
         >
-          {extension?.state === "missing" && <InstallGuide />}
+          {(isUnknown || extension?.state === "missing") && <InstallGuide />}
         </Step>
         <Step
           number={2}
@@ -43,6 +44,7 @@ export function FirstSteps() {
           {!isConnected && (
             <>
               <p>Aby vědělo, kam nahrávky ukládat. Prohlížeč se vás zeptá, jestli to povolíte.</p>
+              {isUnknown && <ToolbarHint />}
               {isInstalled && (
                 <div className="mt-3">
                   <ConnectButton />

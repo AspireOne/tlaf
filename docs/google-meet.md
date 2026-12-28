@@ -6,7 +6,7 @@ What the extension relies on inside Meet's page. None of it is an official inter
 
 Meet mixes the remote people into **three audio channels** and reuses them: a channel carries whoever is among the loudest at the moment. A channel is not a person.
 
-Meet decodes the audio itself: encoded frames go to an `AudioWorkletNode` (`neteq-processor`) with three outputs, and each output through a gain node to the speakers. There are no `<audio>` elements with the call's sound, and WebRTC's statistics for the audio stay at zero. `meet-audio.ts` therefore notes every node that is connected to the speakers. It also takes sound from media elements, which Meet used before late 2026.
+Meet decodes the audio itself: encoded frames go to an `AudioWorkletNode` (`neteq-processor`) with three outputs, and each output through a gain node to the speakers. There are no `<audio>` elements with the call's sound, and WebRTC's statistics for the audio stay at zero. `meet-audio.ts` therefore notes every node that is connected to the speakers. It also takes sound from media elements: in Firefox, Meet plays the same three channels through three `<audio>` elements (checked with a real call on 28 December 2026).
 
 The microphone is the audio track Meet sends to the call. While muted in Meet, the track is silent.
 

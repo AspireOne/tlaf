@@ -7,6 +7,7 @@ const LABELS: Record<Extension["state"], string> = {
   connected: "Připraveno nahrávat",
   disconnected: "Rozšíření nepřipojeno",
   missing: "Chybí rozšíření",
+  unknown: "Rozšíření nepřipojeno",
 };
 
 /** Whether the next call can be recorded in this browser, on every page. */

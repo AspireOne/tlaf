@@ -9,6 +9,8 @@ import { Notice } from "@/shared/ui/notice";
 import { ConnectButton } from "./connect-button";
 import { useExtension, type Extension } from "./use-extension";
 
+const ACTIONS = { missing: "Nainstalovat", unknown: "Jak na to", connected: "Aktualizovat" };
+
 /** Reminds people to install, connect or update the extension. Not on phones, which cannot run it. */
 export function ExtensionNotice() {
   const extension = useExtension();
@@ -26,7 +28,7 @@ export function ExtensionNotice() {
           <ConnectButton variant="inverse" />
         ) : (
           <Link to="/settings/extension" className={cn(buttonVariants({ variant: "inverse" }))}>
-            {extension.state === "missing" ? "Nainstalovat" : "Aktualizovat"}
+            {ACTIONS[extension.state]}
           </Link>
         )
       }
@@ -42,6 +44,11 @@ function describe(extension: Extension): { title: string; text: string } {
       return {
         title: "Nainstalujte si rozšíření",
         text: "Hovory nahrává rozšíření a v tomto prohlížeči zatím není.",
+      };
+    case "unknown":
+      return {
+        title: "Připojte rozšíření",
+        text: "Hovory nahrává rozšíření a v tomto prohlížeči zatím není připojené k tomuto serveru.",
       };
     case "disconnected":
       return {
