@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { settings } from "@tlaf/settings";
 import { useSyncExternalStore } from "react";
 
-const { id, connectionPage, version: latestVersion } = settings.extension;
+const { id, connectionPage, minimumVersion, site } = settings.extension;
 const EXTENSION_URL = `chrome-extension://${id}`;
 
 /** The extension's own page, which asks people whether to connect it to this server. */
@@ -12,13 +12,10 @@ export const CONNECT_URL = `${EXTENSION_URL}/${connectionPage}?server=${encodeUR
  * lead to its page. People get there by the extension's button in the toolbar. */
 export const isFirefox = navigator.userAgent.includes("Firefox/");
 
-/** The build puts them into the web app, the same files for every server. */
-const DOWNLOADS = {
-  chromium: "/tlaf-extension.zip",
-  firefox: "/tlaf-extension-firefox.zip",
-};
-export const DOWNLOAD_URL = isFirefox ? DOWNLOADS.firefox : DOWNLOADS.chromium;
-export const OTHER_DOWNLOAD_URL = isFirefox ? DOWNLOADS.chromium : DOWNLOADS.firefox;
+/** The same extension for every server. Firefox offers to install the file it finds there. */
+export const INSTALL_URL = isFirefox
+  ? `${site}/tlaf.xpi`
+  : `https://chromewebstore.google.com/detail/${id}`;
 
 /** The extension writes its version here on the pages of the server it is connected to. */
 const ATTRIBUTE = "data-tlaf-extension";
@@ -67,8 +64,8 @@ async function readInstalledVersion(): Promise<string | null> {
   }
 }
 
-/** The same extension works with every server, so it can also be newer than this one. */
+/** Browsers update the extension by themselves, so only one that is too old is worth a word. */
 const describe = (state: "disconnected" | "connected", version: string): Extension => ({
   ...{ state, version },
-  isOutdated: version.localeCompare(latestVersion, undefined, { numeric: true }) < 0,
+  isOutdated: version.localeCompare(minimumVersion, undefined, { numeric: true }) < 0,
 });

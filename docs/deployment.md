@@ -2,7 +2,7 @@
 
 `docker-compose.yaml` runs the whole app on one machine:
 
-- **`app`**: the server, with the web app and the extension to download. The database and the audio are in the `data` volume.
+- **`app`**: the server, with the web app. The database and the audio are in the `data` volume.
 - **`stt`**: the speech worker. It keeps nothing but the downloaded model, in the `models` volume. It must not be reachable from outside; only `app` calls it.
 
 ## On a server
@@ -36,7 +36,7 @@ When a change of the app makes the text wrong, change it in `web/app/shell/priva
 
 ### The extension
 
-Everybody installs the extension from the app itself and connects it there. It is the same for every server, so after changing `PUBLIC_URL` nobody downloads it again: they open the app at its new address and click "Připojit rozšíření", or in Firefox the extension's toolbar button. Keep the old address working until everybody's last recordings have arrived, because they still go there. After an update of the extension, they replace the files in its folder and reload it in `chrome://extensions`. Firefox forgets the extension whenever it closes, until [Mozilla signs it](architecture.md#firefox), so there they load it again each time. In both, recordings made with the older one still work as long as the API does.
+The app leads everybody to the extension in the Chrome Web Store, or for Firefox on GitHub Pages, and connects it. Browsers keep it up to date. It is the same for every server, so after changing `PUBLIC_URL` nobody installs it again: they open the app at its new address and click "Připojit rozšíření", or in Firefox the extension's toolbar button. Keep the old address working until everybody's last recordings have arrived, because they still go there. A fork that changes the extension has to [publish its own](releasing-the-extension.md#a-fork).
 
 ## Size
 

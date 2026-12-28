@@ -20,9 +20,9 @@ afterEach(() => document.documentElement.removeAttribute(EXTENSION));
 test("the first steps offer Firefox its own extension, and the toolbar instead of a dead link", async () => {
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([])));
   renderApp("/");
-  expect(await screen.findByRole("link", { name: "Stáhněte rozšíření" })).toHaveAttribute(
+  expect(await screen.findByRole("link", { name: "Přidat do Firefoxu" })).toHaveAttribute(
     "href",
-    "/tlaf-extension-firefox.zip",
+    `${settings.extension.site}/tlaf.xpi`,
   );
   expect(screen.getByText(/na ikonu Tl;Af v liště/u)).toBeVisible();
   expect(screen.queryByRole("link", { name: "Připojit rozšíření" })).not.toBeInTheDocument();

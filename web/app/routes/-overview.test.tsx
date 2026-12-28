@@ -109,7 +109,9 @@ test("one's own tasks are found although Meet and the account write the name dif
 test("the first steps lead from installing the extension to connecting it", async () => {
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([])));
   renderApp("/");
-  expect(await screen.findByRole("link", { name: "Stáhněte rozšíření" })).toBeVisible();
+  expect(
+    await screen.findByRole("link", { name: /Internetového obchodu Chrome/u }),
+  ).toHaveAttribute("href", `https://chromewebstore.google.com/detail/${settings.extension.id}`);
   expect(screen.queryByRole("link", { name: "Připojit rozšíření" })).not.toBeInTheDocument();
 
   installExtension();
@@ -117,7 +119,9 @@ test("the first steps lead from installing the extension to connecting it", asyn
   fireEvent(window, new Event("visibilitychange"));
 
   expect(await screen.findByText("Rozšíření je nainstalované")).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Stáhněte rozšíření" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: /Internetového obchodu Chrome/u }),
+  ).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Připojit rozšíření" })).toHaveAttribute(
     "href",
     `chrome-extension://${settings.extension.id}/connection.html?server=http%3A%2F%2Flocalhost%3A3000`,
@@ -135,12 +139,13 @@ test("the overview asks to connect an extension that records elsewhere", async (
   expect(await screen.findByRole("link", { name: "Připojit rozšíření" })).toBeVisible();
 });
 
-test("the overview asks to update an old extension and is silent about the current one", async () => {
+test("the overview asks to replace an extension that is too old, and is silent about others", async () => {
   document.documentElement.setAttribute(EXTENSION, "0.0.1");
   renderApp("/");
   expect(await screen.findByRole("link", { name: "Aktualizovat" })).toBeVisible();
 
-  document.documentElement.setAttribute(EXTENSION, settings.extension.version);
+  // Not the newest one, which the store may still be reviewing.
+  document.documentElement.setAttribute(EXTENSION, settings.extension.minimumVersion);
 
   await waitFor(() =>
     expect(screen.queryByRole("link", { name: "Aktualizovat" })).not.toBeInTheDocument(),

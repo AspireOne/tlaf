@@ -1,3 +1,5 @@
+import { settings } from "@tlaf/settings";
+
 import { isFirefox } from "#/shared/browser.ts";
 import { button, element, icon } from "#/shared/elements.ts";
 import { isUnencrypted } from "#/shared/server-address.ts";
@@ -134,8 +136,15 @@ function confirmation(
     element(
       "p",
       "",
-      "Budou se na něj ukládat hovory, které nahrajete, připojte proto jen server, který znáte. Prohlížeč se pak zeptá, jestli rozšíření pustit na jeho adresu.",
+      "Když v hovoru kliknete na Nahrávat, pošle na něj rozšíření zvuk celého hovoru, jeho název a kód, jména účastníků a kdy kdo mluvil. Na žádný jiný server je neposílá.",
     ),
+    element(
+      "p",
+      "",
+      "Server z toho udělá přepis a pošle ho se jmény jazykovému modelu (DeepSeek), který napíše zápis. Vidí ho ten, kdo server provozuje, připojte proto jen server, který znáte. ",
+      privacyLink(),
+    ),
+    element("p", "", "Prohlížeč se pak zeptá, jestli rozšíření pustit na jeho adresu."),
     ...(replaces == null
       ? []
       : [
@@ -273,6 +282,17 @@ function askToDiscard(server: string, onDiscard: (server: string) => void): void
 
 const address = (server: string) => element("p", "address", server);
 
+/** The extension's own policy, which holds for every server. */
+function privacyLink(): HTMLAnchorElement {
+  const node = document.createElement("a");
+  // In a new tab, or people would lose their way back here.
+  return Object.assign(node, {
+    href: `${settings.extension.site}/privacy.html`,
+    target: "_blank",
+    textContent: "Zásady ochrany soukromí",
+  });
+}
+
 function alert(text: string): HTMLElement {
   const node = element("p", "error", text);
   node.role = "alert";
@@ -294,6 +314,6 @@ function draw(area: HTMLElement, nodes: Node[]): void {
   const wording = focused?.textContent;
   area.replaceChildren(...nodes);
   if (!hadFocus) return;
-  const buttons = [...area.querySelectorAll<HTMLElement>("input, button, a")];
+  const buttons = [...area.querySelectorAll<HTMLElement>("input, button, .button")];
   (buttons.find((b) => b.textContent === wording) ?? buttons[0])?.focus();
 }

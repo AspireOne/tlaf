@@ -1,19 +1,11 @@
-import { settings } from "@tlaf/settings";
 import { cn } from "cn";
 
 import { buttonVariants } from "@/shared/ui/button";
 import { SettingsSection } from "@/shared/ui/settings-section";
-import { textLink } from "@/shared/ui/text-link";
 
 import { ConnectButton } from "./connect-button";
 import { InstallGuide, ToolbarHint } from "./install-guide";
-import {
-  CONNECT_URL,
-  isFirefox,
-  OTHER_DOWNLOAD_URL,
-  useExtension,
-  type Extension,
-} from "./use-extension";
+import { CONNECT_URL, isFirefox, useExtension, type Extension } from "./use-extension";
 
 /** Everything about the extension: how to get, connect and update it. */
 export function ExtensionSection() {
@@ -43,11 +35,6 @@ export function ExtensionSection() {
             <InstallGuide isUpdate={isOutdated} />
           </div>
         )}
-        {extension != null && !needsGuide && (
-          <a href={OTHER_DOWNLOAD_URL} download className={cn("text-sm", textLink)}>
-            {isFirefox ? "Stáhnout pro Chrome a Brave" : "Stáhnout pro Firefox"}
-          </a>
-        )}
       </div>
     </SettingsSection>
   );
@@ -62,7 +49,7 @@ function describe(extension: Extension): string {
   }
   const { state, version, isOutdated } = extension;
   const age = isOutdated
-    ? `Máte verzi ${version}. Nová je ${settings.extension.version}.`
+    ? `Máte verzi ${version}, která už je na tento server příliš stará.`
     : `Máte verzi ${version}.`;
   const change = isFirefox ? " Připojení změníte kliknutím na ikonu Tl;Af v liště." : "";
   return state === "connected"

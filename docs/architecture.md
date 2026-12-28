@@ -78,7 +78,7 @@ The extension uses the session cookie of the web app. Browsers attach it to the 
 
 The extension's code is the same; only the manifests differ. What Firefox does its own way:
 
-- **It keeps only signed extensions.** Until Mozilla signs ours, people load it as a temporary one, which is gone when Firefox closes.
+- **It keeps only signed extensions.** Mozilla signs ours without listing it, and we host the file: [releasing the extension](releasing-the-extension.md). One loaded by hand is gone when Firefox closes.
 - **A page cannot read what a content script made**, so commands to Meet's page are cloned into it (`sendAcross`).
 - **It runs our scripts in pages that were open before the extension**, too late for the one that has to be there before Meet. That copy stays silent, and the bar asks for a reload.
 - **An update cuts the old content script off without a goodbye.** The new one clears up after it, but what the page had not handed over yet, up to `uploadEverySeconds`, is lost.

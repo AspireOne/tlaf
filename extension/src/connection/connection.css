@@ -166,6 +166,11 @@ strong {
   overflow-wrap: anywhere;
 }
 
+p > a:not(.button) {
+  color: inherit;
+  font-weight: 500;
+}
+
 .status {
   display: flex;
   gap: 0.625rem;

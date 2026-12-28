@@ -1,0 +1,48 @@
+name: Site
+
+# GitHub Pages: the extension's privacy policy, and what Firefox installs and asks for updates.
+on:
+  push:
+    branches: [main]
+    paths: [extension/site/**, extension/scripts/build-site.ts, .github/workflows/site.yml]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build, with the newest signed extension
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(startswith("extension-v"))][0] // ""')
+          if [ -z "$tag" ]; then
+            node extension/scripts/build-site.ts _site
+          else
+            gh release download "$tag" --pattern tlaf.xpi --dir "$RUNNER_TEMP"
+            node extension/scripts/build-site.ts _site "$RUNNER_TEMP/tlaf.xpi" "${tag#extension-v}"
+          fi
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -56,8 +56,11 @@ export const settings = {
   },
 
   extension: {
-    /** Raise it with every change of the extension: the app tells people to update an older one. */
-    version: "2.5.3",
+    /** Raise it to release the extension: docs/releasing-the-extension.md. */
+    version: "2.6.0",
+    /** The app asks people to replace anything older. Raise it only when an older one stops working
+     * and the new one is in both stores, or people are told to get what is not there yet. */
+    minimumVersion: "2.6.0",
     /** The public key browsers derive the extension's id from, and that id. It must be the same in
      * every Chromium browser, because the web app finds the extension by it. The Chrome Web Store hands out
      * a key of its own, which then belongs here. */
@@ -66,6 +69,9 @@ export const settings = {
     /** Its id in Firefox, which signs it under this name and keeps its data by it. Never change it:
      * people would get a second extension. */
     firefoxId: "recorder@tlaf",
+    /** GitHub Pages, with what Firefox installs and asks for updates, and the extension's privacy
+     * policy. Never change it: every Firefox keeps asking the address it was installed with. */
+    site: "https://aspireone.github.io/tlaf",
     /** The extension's own page, which connects it to a server. The web app links to it. */
     connectionPage: "connection.html",
     /** People wait this long to hear whether an address leads to a Tl;Af server. */

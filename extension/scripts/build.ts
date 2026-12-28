@@ -1,22 +1,23 @@
 // Builds the extension, the same for every server: for Chromium browsers into dist/, ready for
-// "Load unpacked", for Firefox into dist-firefox/, and both as archives that the web app offers for
-// download. Only the manifests differ.
+// "Load unpacked", for Firefox into dist-firefox/, and both as archives for the stores into
+// dist-stores/. Only the manifests differ.
 //
 //   node scripts/build.ts [FOLDER]    builds into FOLDER and FOLDER-firefox, without the archives
 import { createHash } from "node:crypto";
-import { cp, glob, readFile, rm, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { cp, glob, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { settings } from "@tlaf/settings";
 import { zipSync } from "fflate";
 import { build, type Plugin } from "rolldown";
 
+import { CHROME_ARCHIVE, FIREFOX_ARCHIVE, FIREFOX_UPDATES_URL, MANUAL_ARCHIVE } from "./release.ts";
+
 const PROJECT = join(import.meta.dirname, "..");
 const customOutput = process.argv[2];
 const OUTPUT = customOutput ?? join(PROJECT, "dist");
 const FIREFOX_OUTPUT = `${OUTPUT}-firefox`;
-const DOWNLOADS = join(PROJECT, "../web/public");
 /** The web app's fonts. */
 const FONTS = [
   import.meta.resolve("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2"),
@@ -101,6 +102,7 @@ const firefoxManifest = {
   browser_specific_settings: {
     gecko: {
       id: firefoxId,
+      update_url: FIREFOX_UPDATES_URL,
       // The oldest that understands the declaration below.
       strict_min_version: "140.0",
       // The calls, and the names of the people in them. They go to the chosen server only.
@@ -144,19 +146,28 @@ await cp(OUTPUT, FIREFOX_OUTPUT, { recursive: true });
 await writeManifest(OUTPUT, chromiumManifest);
 await writeManifest(FIREFOX_OUTPUT, firefoxManifest);
 if (customOutput == null) {
-  await pack(OUTPUT, "tlaf-extension.zip");
-  await pack(FIREFOX_OUTPUT, "tlaf-extension-firefox.zip");
+  // The Chrome Web Store knows the key already, and refuses it in a manifest.
+  const { key: _, ...storeManifest } = chromiumManifest;
+  await pack(OUTPUT, CHROME_ARCHIVE, storeManifest);
+  await pack(OUTPUT, MANUAL_ARCHIVE, chromiumManifest);
+  await pack(FIREFOX_OUTPUT, FIREFOX_ARCHIVE, firefoxManifest);
 }
 process.stdout.write(`Extension built in ${OUTPUT} and ${FIREFOX_OUTPUT}\n`);
 
 async function writeManifest(folder: string, manifest: object): Promise<void> {
-  await writeFile(join(folder, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  await writeFile(join(folder, "manifest.json"), toJson(manifest));
 }
 
-async function pack(folder: string, name: string): Promise<void> {
+function toJson(manifest: object): string {
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+async function pack(folder: string, archive: string, manifest: object): Promise<void> {
   const files: Record<string, Uint8Array> = {};
   for await (const path of glob("**/*.*", { cwd: folder })) {
     files[path] = await readFile(join(folder, path));
   }
-  await writeFile(join(DOWNLOADS, name), zipSync(files));
+  files["manifest.json"] = Buffer.from(toJson(manifest));
+  await mkdir(dirname(archive), { recursive: true });
+  await writeFile(archive, zipSync(files));
 }

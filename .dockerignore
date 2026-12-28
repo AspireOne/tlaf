@@ -1,7 +1,7 @@
 # Only what the images copy. Never recordings, local databases or secrets.
 **/node_modules
 **/dist
-**/dist-firefox
+**/dist-*
 **/.env*
 **/.venv
 **/__pycache__
@@ -11,4 +11,3 @@ data
 samples
 artifacts
 docs
-web/public/tlaf-extension*.zip

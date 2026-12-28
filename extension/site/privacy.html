@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Zásady ochrany soukromí rozšíření Tl;Af</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        max-width: 42rem;
+        margin: 3rem auto;
+        padding: 0 1.25rem;
+        font:
+          1.0625rem/1.65 system-ui,
+          sans-serif;
+      }
+      h1,
+      h2 {
+        line-height: 1.25;
+      }
+      h2 {
+        margin-top: 2rem;
+        font-size: 1.25rem;
+      }
+      hr {
+        margin: 3.5rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="#english">English</a></p>
+      <h1>Zásady ochrany soukromí rozšíření Tl;Af</h1>
+      <p>Platí pro rozšíření do prohlížeče od 28. prosince 2026.</p>
+      <p>
+        Rozšíření nahrává hovory v Google Meet na server Tl;Af, který si sami vyberete. Autor
+        rozšíření žádný společný server neprovozuje a z rozšíření nic nedostává. K nahrávkám se
+        dostane jen tehdy, když provozuje server, který jste si vybrali.
+      </p>
+
+      <h2>Co rozšíření odesílá</h2>
+      <p>Až když v hovoru kliknete na Nahrávat, a jen na server, ke kterému jste ho připojili:</p>
+      <ul>
+        <li>zvuk celého hovoru, tedy i ostatních účastníků,</li>
+        <li>název a kód hovoru a dobu nahrávání,</li>
+        <li>jména účastníků, označení jejich zařízení z Google Meet a kdy kdo mluvil.</li>
+      </ul>
+      <p>
+        Spolu s tím prohlížeč posílá cookie, kterou jste na server přihlášení, a rozšíření někdy i
+        číslo vašeho účtu na něm. Obraz, sdílenou obrazovku, chat ani jiné navštívené stránky
+        rozšíření nezaznamenává.
+      </p>
+
+      <h2>Co se s tím děje na serveru</h2>
+      <p>
+        Server udělá z nahrávky přepis. Ten pošle i se jmény mluvčích jazykovému modelu společnosti
+        DeepSeek, který napíše zápis. Za údaje na serveru odpovídá ten, kdo ho provozuje. Jeho
+        zásady najdete přímo na serveru, na stránce <code>/privacy</code>. Píše se tam i o tom, jak
+        dlouho údaje zůstávají a jak žádat o jejich smazání.
+      </p>
+
+      <h2>Co zůstává v prohlížeči</h2>
+      <p>
+        Adresa serveru, číslo vašeho účtu na něm, umístění lišty a schůzky, na jejichž zápis se
+        čeká. Části nahrávky jen do chvíle, než je server převezme. Když rozšíření odeberete,
+        prohlížeč všechno smaže.
+      </p>
+
+      <h2>K čemu se údaje používají</h2>
+      <p>
+        Jen k nahrání hovoru a k přípravě přepisu a zápisu. Neprodávají se, nepoužívají se k reklamě
+        ani k posuzování, jestli někomu půjčit peníze, a nikdo další je nedostane. Použití údajů
+        získaných rozšířením se řídí zásadami
+        <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use"
+          >Chrome Web Store User Data Policy</a
+        >
+        včetně požadavků Limited Use.
+      </p>
+
+      <h2>Kontakt</h2>
+      <p>
+        Na rozšíření se ptejte
+        <a href="https://github.com/AspireOne/tlaf/issues">na GitHubu</a>, veřejně a bez osobních
+        údajů. S údaji na serveru se obraťte na jeho provozovatele.
+      </p>
+
+      <hr />
+
+      <article id="english" lang="en">
+        <h1>Privacy policy of the Tl;Af extension</h1>
+        <p>For the browser extension, from 28 December 2026.</p>
+        <p>
+          The extension records Google Meet calls to a Tl;Af server that you choose yourself. Its
+          author runs no common server and receives nothing from the extension. They can only reach
+          recordings if they run the server you chose.
+        </p>
+
+        <h2>What the extension sends</h2>
+        <p>Only after you click Record in a call, and only to the server you connected it to:</p>
+        <ul>
+          <li>the sound of the whole call, including the other participants,</li>
+          <li>the title and code of the call, and how long it was recorded,</li>
+          <li>
+            the names of the participants, Google Meet's identifiers of their devices, and who spoke
+            when.
+          </li>
+        </ul>
+        <p>
+          With it, the browser sends the cookie that keeps you signed in to the server, and the
+          extension sometimes sends the number of your account there. It does not capture video,
+          shared screens, chat, or other pages you visit.
+        </p>
+
+        <h2>What happens on the server</h2>
+        <p>
+          The server turns the recording into a transcript. It sends that, with the names of the
+          speakers, to a language model of the company DeepSeek, which writes the notes. Whoever
+          runs the server is responsible for the data on it. Their policy is on the server itself,
+          on the page <code>/privacy</code>. It also says how long data is kept and how to ask for
+          its deletion.
+        </p>
+
+        <h2>What stays in the browser</h2>
+        <p>
+          The address of the server, the number of your account there, where you put the bar, and
+          the meetings whose notes are awaited. Parts of a recording, only until the server has
+          taken them. When you remove the extension, the browser deletes all of it.
+        </p>
+
+        <h2>What the data is used for</h2>
+        <p>
+          Only to record the call and to prepare its transcript and notes. It is not sold, not used
+          for advertising or to decide about loans, and not given to anybody else. The use of
+          information received by the extension adheres to the
+          <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use"
+            >Chrome Web Store User Data Policy</a
+          >, including the Limited Use requirements.
+        </p>
+
+        <h2>Contact</h2>
+        <p>
+          Ask about the extension
+          <a href="https://github.com/AspireOne/tlaf/issues">on GitHub</a>, publicly and without
+          personal data. For data on a server, contact whoever runs it.
+        </p>
+      </article>
+    </main>
+  </body>
+</html>

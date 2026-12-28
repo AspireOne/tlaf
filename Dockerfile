@@ -1,5 +1,5 @@
-# The app: the server (TypeScript, run directly by Node) and the built web app it serves, with
-# the browser extension to download. The speech worker has an image of its own in stt/.
+# The app: the server (TypeScript, run directly by Node) and the built web app it serves. The
+# speech worker has an image of its own in stt/.
 
 FROM node:26.15.1-slim AS base
 WORKDIR /app
@@ -15,9 +15,8 @@ COPY stt/package.json stt/
 FROM base AS build
 # No install scripts: the only one is the Git hook installer, and there is no Git here.
 RUN pnpm install --frozen-lockfile --ignore-scripts
-COPY extension extension
 COPY web web
-RUN pnpm --filter extension build && pnpm --filter web build
+RUN pnpm --filter web build
 
 FROM base AS server-dependencies
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter server...

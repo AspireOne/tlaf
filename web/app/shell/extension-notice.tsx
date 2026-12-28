@@ -57,8 +57,8 @@ function describe(extension: Extension): { title: string; text: string } {
       };
     case "connected":
       return {
-        title: "Je tu nová verze rozšíření",
-        text: `Nová je ${settings.extension.version}, vy máte ${extension.version}.`,
+        title: "Rozšíření je příliš staré",
+        text: `Tento server potřebuje aspoň verzi ${settings.extension.minimumVersion}, vy máte ${extension.version}.`,
       };
   }
 }
