@@ -73,6 +73,8 @@ const FAILURES: Record<RecordingFailure, string> = {
   "signed-out": "Nejdřív se přihlaste do Tl;Af.",
   "already-recording": "Hovor už nahrává někdo jiný. Požádejte ho o odkaz na zápis.",
   "already-recording-here": "Tento hovor už nahráváte v jiné kartě.",
+  "unknown-account":
+    "Server neodpovídá a rozšíření neví, komu by nahrávka patřila. Až bude server zpátky, přihlaste se do Tl;Af.",
   failed: "Nahrávání se nepodařilo spustit.",
   interrupted: "Rozšíření Tl;Af se vypnulo, takže se nenahrává. Obnovte stránku.",
   "outdated-page":
@@ -101,6 +103,7 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
     "no-access": [allow],
     "unheard-speech": [reload],
     offline: [],
+    refused: [],
     storage: [],
     silence: [],
   };
@@ -164,6 +167,7 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
         "signed-out": [signIn, retry],
         "already-recording": [retry],
         "already-recording-here": [retry],
+        "unknown-account": [retry],
         failed: [retry],
         "meeting-deleted": [],
         interrupted: [reload],

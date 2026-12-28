@@ -147,6 +147,9 @@ chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab, origin 
     case "open-connection":
       void chrome.runtime.openOptionsPage();
       return false;
+    case "check-account":
+      void checkAccount();
+      return false;
     case "start-recording":
       void startRecording(request, tab?.id).then(reply);
       break;
@@ -234,6 +237,11 @@ async function readConnection(): Promise<ConnectionState> {
   };
 }
 
+async function checkAccount(): Promise<void> {
+  const server = await readServer();
+  if (server != null) await checkServer(server);
+}
+
 const isRecordingTo = (server: string) =>
   [...recorders.values()].some((recorder) => recorder.isRecording && recorder.server === server);
 
@@ -294,8 +302,13 @@ async function startRecording(
       console.error("Could not start recording", error);
       return { ok: false, reason };
     }
-    console.warn("Recording without the server, which does not answer", error);
     const userId = await readUserId(server);
+    if (userId == null) {
+      release();
+      console.error("Not recording: the server does not answer, and nobody is signed in", error);
+      return { ok: false, reason: "unknown-account" };
+    }
+    console.warn("Recording without the server, which does not answer", error);
     start = { type: "start", ...take, meetCode, title, startedAt: Date.now(), userId };
   }
   await notes.begin({ take, meetingId }).catch(reportNoNotes);
@@ -347,5 +360,5 @@ async function joinOpenTabs(): Promise<void> {
   await registerAppScript(server);
   await runAppScript(server);
   // Finds out who is signed in, which an earlier version did not remember.
-  await checkServer(server);
+  await checkAccount();
 }

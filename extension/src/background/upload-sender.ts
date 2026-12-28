@@ -28,8 +28,11 @@ export type UploadEvents = {
 /** What keeps everything from being sent, whatever take it belongs to. */
 type Blockage = "offline" | "signed-out" | "no-access";
 
-/** `settled`: the server has it, or will never take it. */
-type Outcome = "settled" | "deleted" | "discarded" | "other-account" | Blockage;
+/** What keeps one take from being sent, while others go on. */
+type Hold = "other-account" | "refused";
+
+/** `settled`: the server has it. */
+type Outcome = "settled" | "deleted" | "discarded" | Hold | Blockage;
 
 type Options = UploadEvents & {
   server: string;
@@ -43,8 +46,8 @@ export type UploadSender = ReturnType<typeof createUploadSender>;
 /** Sends the uploads for one server one by one, in order, for as long as it takes. */
 export function createUploadSender(options: Options) {
   const { server, store, retryAlarm, onChange, onDelivered, onDeleted, onDiscarded } = options;
-  /** Takes recorded while another account was signed in. They wait until that one is back. */
-  let waitingTakes = new Set<number>();
+  /** Takes that wait until their account is back, or until the server takes them. */
+  let waitingTakes = new Map<number, Hold>();
   let isSending = false;
   let failedAttempts = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -57,18 +60,16 @@ export function createUploadSender(options: Options) {
     void chrome.alarms.create(retryAlarm, { delayInMinutes: RETRY_ALARM_MINUTES });
     try {
       let skippedUntil = 0;
-      const skippedTakes = new Set<number>();
+      const skippedTakes = new Map<number, Hold>();
       for (;;) {
         const next = await store.findNext(server, skippedUntil, skippedTakes);
         if (next == null) break;
         const { key, upload, remove } = next;
         // Once one piece waits, so does the rest of its take: the server needs them in order.
-        const outcome = skippedTakes.has(upload.takeId)
-          ? "other-account"
-          : await trySend(upload, options);
-        if (outcome === "other-account") {
-          skippedTakes.add(upload.takeId);
-          waitingTakes.add(upload.takeId);
+        const outcome = skippedTakes.get(upload.takeId) ?? (await trySend(upload, options));
+        if (outcome === "other-account" || outcome === "refused") {
+          skippedTakes.set(upload.takeId, outcome);
+          waitingTakes.set(upload.takeId, outcome);
           skippedUntil = key;
           continue;
         }
@@ -114,10 +115,10 @@ export function createUploadSender(options: Options) {
     },
     /** What stands in the way of one take, or of anything. */
     problem(takeId?: number): UploadProblem | null {
-      const isWaiting = takeId == null ? waitingTakes.size > 0 : waitingTakes.has(takeId);
-      if (store.hasUnsaved(server) && (problem != null || isWaiting)) return "storage";
-      if (problem != null) return problem;
-      return isWaiting ? "other-account" : null;
+      const [firstHold] = waitingTakes.values();
+      const hold = takeId == null ? firstHold : waitingTakes.get(takeId);
+      const obstacle = problem ?? hold ?? null;
+      return obstacle != null && store.hasUnsaved(server) ? "storage" : obstacle;
     },
   };
 }
@@ -135,9 +136,9 @@ async function trySend(upload: Upload, options: Options): Promise<Outcome> {
       return "deleted";
     }
     if (error.code === "invalid_request") {
-      // Sending it again cannot help.
+      // It may take it after an update, of itself or of this extension.
       console.error("The server refused an upload", upload.type, error);
-      return "settled";
+      return "refused";
     }
     // Something else answered, such as a proxy.
     return "offline";

@@ -16,6 +16,7 @@ import {
   takeOf,
   unbroken,
   uploads,
+  USER,
   useServer,
 } from "./harness.ts";
 
@@ -120,6 +121,36 @@ test("it survives a reload, a closed tab and a stopped background, for the accou
       `${server.url}/meetings/m2`,
     ),
   );
+});
+
+test("without the server, only a known account records, and the web app says whose it is", async () => {
+  const context = await openBrowser();
+  const { bar } = await openCall(context);
+  const app = await context.newPage();
+  await app.goto(server.url);
+  const readAccount = async () =>
+    (await background(context)).evaluate(async () => {
+      const { account } = await chrome.storage.local.get<{ account?: { userId: number } }>();
+      return account?.userId;
+    });
+
+  server.intercept = (path) => (path === "/api/me" ? refusal(401, "signed_out") : null);
+  await app.evaluate(() => new BroadcastChannel("account").postMessage(null));
+  await eventually(async () => expect(await readAccount()).toBeUndefined());
+  server.intercept = () => ({ status: 502 });
+  await bar.press("Nahrávat");
+  await bar.waitFor("neví, komu by nahrávka patřila");
+
+  // Somebody else signs in, which ends with a page of the app.
+  server.intercept = (path) =>
+    path === "/api/me" ? { status: 200, json: { ...USER, id: 2 } } : null;
+  await app.reload();
+  await eventually(async () => expect(await readAccount()).toBe(2));
+  server.intercept = () => ({ status: 502 });
+  await bar.press("Zkusit znovu");
+  await bar.waitFor("Ukončit nahrávání");
+  server.intercept = () => null;
+  await eventually(() => expect(starts()).toMatchObject([{ late: { userId: 2 } }]));
 });
 
 test("a server that hangs delays the start only a little, and hears of one recording", async () => {

@@ -58,7 +58,7 @@ type UploadContent =
       title: string | null;
       /** By this browser's clock, in milliseconds since 1970. */
       startedAt: number;
-      /** Who was signed in, as far as the extension knows. */
+      /** Who was signed in. Null only in what a version before 2.3.0 has left waiting. */
       userId: number | null;
     }
   | {
@@ -86,6 +86,8 @@ export type UploadProblem =
   | "no-access"
   /** Another account is signed in than the one that recorded. */
   | "other-account"
+  /** The server refused a part, probably because it is older or newer than the extension. */
+  | "refused"
   /** The server cannot be reached and the disk is full, so there is nowhere to keep the audio. */
   | "storage";
 
@@ -108,6 +110,9 @@ type StartFailure =
   | "signed-out"
   | "already-recording"
   | "already-recording-here"
+  /** The server does not answer, and nobody is known to be signed in to it: whoever signs in next
+   * would get the recording. */
+  | "unknown-account"
   | "failed";
 
 export type RecordingFailure =
@@ -139,6 +144,8 @@ export type BackgroundRequest =
   | StartRequest
   | OpenAppRequest
   | { type: "open-connection" }
+  /** From the web app: it was opened, or somebody signed in or out. */
+  | { type: "check-account" }
   | ConnectionRequest;
 
 /** What an address answers with. */

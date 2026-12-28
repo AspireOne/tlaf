@@ -44,7 +44,9 @@ type Account = { server: string; userId: number };
 /** Remembers who is signed in, for recordings that begin while the server cannot tell. */
 export const saveAccount = (account: Account) => chrome.storage.local.set({ [ACCOUNT]: account });
 
-/** Who was signed in to the server when it last told, or null when it never did. */
+export const forgetAccount = () => chrome.storage.local.remove(ACCOUNT);
+
+/** Who was signed in to the server when it last told. Null when nobody was, or it never did. */
 export async function readUserId(server: string): Promise<number | null> {
   const { account } = await chrome.storage.local.get<{ [ACCOUNT]?: Account }>(ACCOUNT);
   return account?.server === server ? account.userId : null;

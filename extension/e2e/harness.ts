@@ -26,7 +26,7 @@ export const refusal = (status: number, code: string): Answer => ({
   json: { code, message: "" },
 });
 
-const USER = { id: 1, name: "Anna Nová", email: "anna@example.com", isAdmin: false };
+export const USER = { id: 1, name: "Anna Nová", email: "anna@example.com", isAdmin: false };
 
 /** Stands in for the server, and for what is between it and the browser. */
 export const server = {

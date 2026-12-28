@@ -11,6 +11,7 @@ import {
   ring,
   sent,
   server,
+  takeOf,
   unbroken,
   uploads,
   useServer,
@@ -130,5 +131,31 @@ test("audio waits for the account that recorded it, and then arrives in order", 
     await ring(context, "retry-uploads");
     expect(finished()).toHaveLength(1);
   });
+  expect(paths()).toEqual(unbroken());
+});
+
+test("a recording the server refuses is kept until it takes it, and holds up no other", async () => {
+  const context = await openBrowser();
+  const { meet, bar } = await recordCall(context);
+  const refused = `/takes/${takeOf(0)}/`;
+  server.intercept = (path) => (path.includes(refused) ? refusal(400, "invalid_request") : null);
+  await bar.waitFor("Server nahrávku odmítl");
+  await meet.waitForTimeout(2000);
+  await meet.close();
+
+  const other = await recordCall(context, "https://meet.google.com/xyz-xyzx-xyz");
+  await other.meet.waitForTimeout(1000);
+  await other.meet.close();
+  await eventually(() =>
+    expect(finished().map(({ url }) => url.pathname)).toEqual([`/api/takes/${takeOf(1)}/finish`]),
+  );
+
+  server.requests = server.requests.filter(({ url }) => !url.pathname.includes("/takes/"));
+  server.intercept = () => null;
+  await eventually(async () => {
+    await ring(context, "retry-uploads");
+    expect(finished()).toHaveLength(1);
+  });
+  expect(uploads().length).toBeGreaterThanOrEqual(1);
   expect(paths()).toEqual(unbroken());
 });

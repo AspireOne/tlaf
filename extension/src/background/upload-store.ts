@@ -74,7 +74,7 @@ export function createUploadStore() {
     async findNext(
       server: string,
       after: number,
-      skippedTakes: ReadonlySet<number>,
+      skippedTakes: ReadonlyMap<number, unknown>,
     ): Promise<Stored | null> {
       try {
         const db = await openDatabase();
