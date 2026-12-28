@@ -1,18 +1,65 @@
-# Tl;Af
+<h1 align="center"><img src="docs/images/banner.webp" alt="Tl;Af. Too long; already forgot." width="100%"></h1>
 
-_Too long; already forgot._ Records Google Meet calls from the browser, writes them down in Czech, and turns them into notes that link to the moment something was said. Self-hosted; speech is transcribed on your own machine.
+<p align="center">
+  <b>Your Google Meet calls, turned into notes you can check.</b><br>
+  Click once to record. Get decisions, tasks and a transcript, each linked to the moment it was said.<br>
+  Runs on your own server.
+</p>
 
-- **No bot.** A browser extension records the call you are in, once you click. Tell the others yourself.
-- **Notes you can check.** Every point has a timestamp that plays the recording from there.
-- **Nothing forgotten.** The overview collects the open tasks from all meetings.
-- **Search what was said.** Every quote it finds opens the recording at that moment.
+<p align="center">
+  <a href="#run-it-on-your-computer">Run it</a> ·
+  <a href="docs/deployment.md">Deploy it for a team</a> ·
+  <a href="docs/architecture.md">How it works</a>
+</p>
+
+<img src="docs/images/demo.webp" alt="Demo: one click records a call. Afterwards the notes list decisions and tasks, a timestamp plays the recording from that moment, and a search finds a sentence somebody said." width="100%">
+
+> [!NOTE]
+> Tl;Af currently speaks Czech: the interface, the transcripts and the notes. The people and meetings in the pictures are invented.
+
+## Why Tl;Af
+
+- **No bot in the call.** A browser extension records the call you are already in. Nobody has to let a stranger named "Notetaker" in. It does not announce itself, so tell the others that you are recording.
+- **Notes you can check.** AI notes are only useful if you can trust them. Every point has a timestamp that plays the recording from there.
+- **It knows who said what.** The transcript names the speakers, and you see how much each of them talked.
+- **Your recordings stay with you.** Speech is transcribed on your own machine, without a graphics card. [DeepSeek](https://platform.deepseek.com) writes the notes and gets only text: the transcript with the speakers' names, the meeting's name, and your own glossary and instructions.
 - **Private until shared.** Pick the people who should see a meeting, or open it by a link to everybody with an account, or to anyone.
+
+## A look inside
+
+### The meeting, on one page
+
+Notes and tasks on the left, the transcript on the right, and a player that shows who spoke when.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/notes-dark.webp">
+  <img src="docs/images/notes-light.webp" alt="A meeting: its notes and tasks beside the transcript, with the player at the bottom" width="100%">
+</picture>
+
+### Nothing forgotten
+
+The overview collects the open tasks from all your meetings, so nobody has to remember who promised what.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">
+  <img src="docs/images/overview-light.webp" alt="The overview: the latest notes, earlier meetings, and the open tasks from all of them" width="100%">
+</picture>
+
+### "Who said that, and when?"
+
+Search for a word, and every quote it finds opens the recording at that moment.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-dark.webp">
+  <img src="docs/images/search-light.webp" alt="A search for a word, with the sentences in which it was said in two meetings" width="100%">
+</picture>
 
 ## Run it on your computer
 
 You need Docker, a [DeepSeek API key](https://platform.deepseek.com/api_keys), which writes the notes, and [Google keys](docs/deployment.md#google-keys), because people sign in with Google.
 
 ```sh
+git clone https://github.com/AspireOne/tlaf.git && cd tlaf
 cp .env.example .env      # fill in the keys
 docker compose up --build --detach
 ```
