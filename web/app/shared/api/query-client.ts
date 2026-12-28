@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { ApiError } from "@/shared/api/client";
+import { ApiError, isRefusal } from "@/shared/api/client";
 import { errorMessage } from "@/shared/api/error-message";
 
 const MAX_RETRIES = 2;
@@ -15,7 +15,8 @@ const ME = "/api/me";
 
 /**
  * The app's query client. After any successful change it refetches what is on screen. Failed
- * changes show why, unless the form shows it itself (`meta.inlineError`).
+ * changes show why, unless the form shows it itself (`meta.inlineError`). What was read stays on
+ * screen while the server cannot be reached, but not once it refuses to give it out.
  */
 export function createQueryClient(config: QueryClientConfig = {}): QueryClient {
   let userId: unknown = null;
@@ -37,6 +38,16 @@ export function createQueryClient(config: QueryClientConfig = {}): QueryClient {
           client.removeQueries({ predicate: (query) => query.queryKey[1] !== ME });
         }
         userId = data.id;
+      },
+      onError(error, query) {
+        if (!isRefusal(error)) return;
+        // Forgotten for good: during a later outage it would otherwise come back.
+        query.setState({ data: undefined });
+        // Somebody was signed out, or is no administrator anymore. The whole app should know.
+        const isAboutThem = error.code === "signed_out" || error.code === "forbidden";
+        if (isAboutThem && query.queryKey[1] !== ME) {
+          void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[1] === ME });
+        }
       },
     }),
     mutationCache: new MutationCache({

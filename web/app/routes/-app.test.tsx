@@ -168,21 +168,29 @@ test("a visitor of a shared link reads and plays, but changes nothing", async ()
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
-test("a page that is not ours anymore is not shown from memory", async () => {
-  let isAllowed = true;
+test("a page that is not ours anymore is not shown from memory, not even in an outage", async () => {
+  let answer: "meeting" | "refusal" | "failure" = "meeting";
   apiMockServer.use(
-    http.get("/api/shared/{shareToken}", ({ response }) =>
-      isAllowed ? response(200).json(MEETING) : response.untyped(error(404, "not_found")()),
-    ),
+    http.get("/api/shared/{shareToken}", ({ response }) => {
+      if (answer === "meeting") return response(200).json(MEETING);
+      if (answer === "refusal") return response.untyped(error(404, "not_found")());
+      return response.untyped(
+        HttpResponse.json({ code: "internal", message: "" }, { status: 500 }),
+      );
+    }),
   );
   renderApp("/s/token");
   expect(await screen.findByText("Domluvili jsme se na pátku.")).toBeVisible();
 
-  isAllowed = false;
+  answer = "refusal";
   // Coming back to the tab reads the meeting again.
   fireEvent(window, new Event("visibilitychange"));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("nemáte přístup");
+  answer = "failure";
+  fireEvent(window, new Event("visibilitychange"));
+
+  await waitFor(() => expect(screen.getByRole("alert")).not.toHaveTextContent("nemáte přístup"));
   expect(screen.queryByText("Domluvili jsme se na pátku.")).not.toBeInTheDocument();
 });
 

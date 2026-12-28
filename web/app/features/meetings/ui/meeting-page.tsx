@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 
-import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
-import { $api, isRefusal } from "@/shared/api/client";
+import { CHECK_ACCESS_MS, isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
+import { $api } from "@/shared/api/client";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -35,14 +35,20 @@ export function MeetingPage({
     "get",
     "/api/meetings/{meetingId}",
     { params },
-    { refetchInterval: ({ state: { data } }) => data != null && isProcessing(data) && POLL_MS },
+    {
+      refetchInterval({ state: { data } }) {
+        if (data == null) return false;
+        if (isProcessing(data)) return POLL_MS;
+        return data.share == null && CHECK_ACCESS_MS;
+      },
+    },
   );
   const setActionItem = $api.useMutation(
     "put",
     "/api/meetings/{meetingId}/action-items/{actionItemId}",
   );
 
-  if (meeting == null || isRefusal(error)) {
+  if (meeting == null) {
     return error == null ? <PageSpinner /> : <LoadError error={error} />;
   }
   const { share, ownerName } = meeting;

@@ -8,6 +8,9 @@ type Meeting = Pick<components["schemas"]["MeetingContent"], "status"> & {
 /** How often a meeting still being processed is read again. */
 export const POLL_MS = 3000;
 
+/** How often somebody else's open meeting is read again: its owner may have closed it to others. */
+export const CHECK_ACCESS_MS = 60_000;
+
 /** Whether the server is still about to add something. */
 export function isProcessing({ status, audioPending = false }: Meeting): boolean {
   return (

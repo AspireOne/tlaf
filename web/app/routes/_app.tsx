@@ -9,11 +9,16 @@ import { AppHeader } from "@/shell/app-header";
 import { ConnectionBanner } from "@/shell/connection-banner";
 import { SignInRedirect } from "@/shell/sign-in-redirect";
 
+/** A page left open notices this soon that its account was locked, or its role changed. */
+const CHECK_ACCOUNT_MS = 60_000;
+
 /** Everything that needs an account. */
 export const Route = createFileRoute("/_app")({ component: AppLayout });
 
 function AppLayout() {
-  const { data: user, error } = $api.useQuery("get", "/api/me");
+  const { data: user, error } = $api.useQuery("get", "/api/me", undefined, {
+    refetchInterval: CHECK_ACCOUNT_MS,
+  });
   const signOut = $api.useMutation("delete", "/api/session");
   const queryClient = useQueryClient();
   const navigate = useNavigate();

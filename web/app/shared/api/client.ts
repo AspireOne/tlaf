@@ -16,8 +16,8 @@ export class ApiError extends Error {
   }
 }
 
-/** Whether the server answered with a no. What was read before must then not be shown anymore. */
-export function isRefusal(error: unknown): boolean {
+/** Whether the server answered with a no, and did not merely fail. */
+export function isRefusal(error: unknown): error is ApiError {
   return error instanceof ApiError && error.code !== "unreachable" && error.code !== "internal";
 }
 

@@ -1,5 +1,5 @@
-import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
-import { $api, isRefusal } from "@/shared/api/client";
+import { CHECK_ACCESS_MS, isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
+import { $api } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 
@@ -13,10 +13,13 @@ export function SharedMeetingPage({ shareToken }: { shareToken: string }) {
     "get",
     "/api/shared/{shareToken}",
     { params: { path: { shareToken } } },
-    { refetchInterval: ({ state: { data } }) => data != null && isProcessing(data) && POLL_MS },
+    {
+      refetchInterval: ({ state: { data } }) =>
+        data != null && (isProcessing(data) ? POLL_MS : CHECK_ACCESS_MS),
+    },
   );
 
-  if (meeting == null || isRefusal(error)) {
+  if (meeting == null) {
     return error == null ? <PageSpinner /> : <LoadError error={error} />;
   }
   const title = meeting.title ?? UNTITLED;
