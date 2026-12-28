@@ -6,6 +6,7 @@ import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Label } from "@/shared/ui/label";
+import { LoadError } from "@/shared/ui/load-error";
 import { SettingsSection } from "@/shared/ui/settings-section";
 import { Textarea } from "@/shared/ui/textarea";
 
@@ -15,7 +16,7 @@ type NotePreferences = components["schemas"]["NotePreferences"];
 
 /** What the notes of one's meetings follow: spelling and style. */
 export function NotePreferencesCard() {
-  const { data } = $api.useQuery("get", "/api/me/note-preferences");
+  const { data, error } = $api.useQuery("get", "/api/me/note-preferences");
   const [draft, setDraft] = useState<Partial<NotePreferences>>({});
   // Saving ends by dropping the draft, so nothing may be typed into it meanwhile.
   const save = $api.useMutation("put", "/api/me/note-preferences", {
@@ -49,8 +50,10 @@ export function NotePreferencesCard() {
         </>
       }
     >
+      {data == null && error != null && <LoadError error={error} />}
       <form
         id={id}
+        hidden={data == null && error != null}
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();

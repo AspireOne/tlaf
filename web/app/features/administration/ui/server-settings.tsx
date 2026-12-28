@@ -9,6 +9,7 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { LoadError } from "@/shared/ui/load-error";
 import { SegmentedControl } from "@/shared/ui/segmented-control";
 import { SettingsSection } from "@/shared/ui/settings-section";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -21,6 +22,7 @@ const BACKUP_OVERDUE_MS = 2 * 24 * 60 * 60 * 1000;
 
 /** Whether the server has all it needs, and what administrators can change about it. */
 export function ServerSettings() {
+  const { data, error } = useServerSettings();
   return (
     <>
       <SettingsSection
@@ -29,18 +31,26 @@ export function ServerSettings() {
       >
         <ServerStatus />
       </SettingsSection>
-      <TranscriptionModel />
-      {NOTES_MODELS.length > 1 && <NotesModel />}
-      <AudioDays />
+      {data == null && error != null ? (
+        <LoadError error={error} />
+      ) : (
+        <>
+          <TranscriptionModel />
+          {NOTES_MODELS.length > 1 && <NotesModel />}
+          <AudioDays />
+        </>
+      )}
     </>
   );
 }
 
 function ServerStatus() {
-  const { data } = $api.useQuery("get", "/api/server/status", undefined, {
+  const { data, error } = $api.useQuery("get", "/api/server/status", undefined, {
     refetchInterval: REFRESH_MS,
   });
-  if (data == null) return <Skeleton className="h-44" />;
+  if (data == null) {
+    return error == null ? <Skeleton className="h-44" /> : <LoadError error={error} />;
+  }
   const { speechWorkerReady, languageModelReady, languageModelBalance, lastBackup } = data;
   return (
     <ul className="divide-y">
@@ -135,11 +145,12 @@ function NotesModel() {
 
 /** The settings, already with the change that is being saved. */
 function useServerSettings() {
-  const { data } = $api.useQuery("get", "/api/server/settings");
+  const { data, error } = $api.useQuery("get", "/api/server/settings");
   const save = $api.useMutation("patch", "/api/server/settings", {
     onSuccess: () => toast.success("Uloženo"),
   });
-  return { data: data && { ...data, ...(save.isPending && save.variables.body) }, save };
+  const shown = data && { ...data, ...(save.isPending && save.variables.body) };
+  return { data: shown, error, save };
 }
 
 function AudioDays() {

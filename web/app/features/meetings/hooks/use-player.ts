@@ -77,7 +77,8 @@ export function usePlayer(startMs: number, version: number | null) {
   const readTime: ComponentProps<"audio">["onTimeUpdate"] = ({ currentTarget }) => {
     // Loading again starts at zero, which is not where the listener was.
     if (currentTarget.readyState === HTMLMediaElement.HAVE_NOTHING) return;
-    positionMs.current = currentTarget.currentTime * 1000;
+    // Rounded, because browsers may say 32.512999 after a jump to 32.513.
+    positionMs.current = Math.round(currentTarget.currentTime * 1000);
     setCurrentMs(positionMs.current);
   };
   const audioProps: ComponentProps<"audio"> = {

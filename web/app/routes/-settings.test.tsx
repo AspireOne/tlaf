@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
@@ -222,4 +223,20 @@ test("an account can be deleted only once it is deactivated", async () => {
   expect(await screen.findByText("deaktivovaný")).toBeVisible();
   await openMenu();
   expect(await screen.findByRole("menuitem", { name: "Smazat účet" })).toBeVisible();
+});
+
+test.each([
+  ["/settings/notes", "/api/me/note-preferences"],
+  ["/settings/server", "/api/server/settings"],
+  ["/settings/server", "/api/server/status"],
+] as const)("%s says when %s could not be read, and offers another try", async (page, path) => {
+  signInAsAdmin();
+  const crash = { code: "internal", message: "" } as const;
+  apiMockServer.use(
+    http.get(path, ({ response }) => response.untyped(HttpResponse.json(crash, { status: 500 }))),
+  );
+  renderApp(page);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Něco se pokazilo");
+  expect(screen.getByRole("button", { name: "Zkusit znovu" })).toBeVisible();
 });

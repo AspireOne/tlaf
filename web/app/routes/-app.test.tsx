@@ -161,6 +161,19 @@ test("requests fail instead of waiting when the browser says that it is offline"
   expect(await screen.findByRole("button", { name: "Zkusit znovu" })).toBeVisible();
 });
 
+test("a jump that ends a hair early still shows the paragraph it was meant for", async () => {
+  renderApp("/meetings/m1");
+  const transcript = await screen.findByRole("region", { name: "Přepis" });
+  await userEvent.click(within(transcript).getByRole("button", { name: "Přehrát od 1:05" }));
+  const audio = playedAudio();
+  Object.defineProperty(audio, "readyState", { value: HTMLMediaElement.HAVE_METADATA });
+
+  audio.currentTime = 64.999_999;
+  fireEvent.timeUpdate(audio);
+
+  expect(screen.getByRole("slider", { name: "Pozice v nahrávce" })).toHaveValue("65000");
+});
+
 test("the owner checks an action item off", async () => {
   const saved = vi.fn();
   apiMockServer.use(
