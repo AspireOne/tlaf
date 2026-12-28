@@ -57,7 +57,7 @@ export const settings = {
 
   extension: {
     /** Raise it to release the extension: docs/releasing-the-extension.md. */
-    version: "2.6.0",
+    version: "2.6.1",
     /** The app asks people to replace anything older. Raise it only when an older one stops working
      * and the new one is in both stores, or people are told to get what is not there yet. */
     minimumVersion: "2.6.0",

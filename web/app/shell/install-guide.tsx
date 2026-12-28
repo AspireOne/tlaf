@@ -24,7 +24,7 @@ export function InstallGuide({ isUpdate = false }: { isUpdate?: boolean }) {
       </a>
       <p className="text-sm text-muted-foreground">
         {isFirefox
-          ? "Firefox se zeptá, jestli instalaci povolíte."
+          ? "Firefox se zeptá, jestli ho tato stránka smí nainstalovat a co smí dělat. Obojí potvrďte."
           : "Funguje i v Brave, Edge a dalších prohlížečích postavených na Chromiu."}{" "}
         Kartu s hovorem, pokud ji máte otevřenou, potom obnovte.
       </p>
