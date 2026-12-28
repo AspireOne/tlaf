@@ -24,7 +24,7 @@
 ## Why Tl;Af
 
 - **No bot in the call.** A browser extension records the call you are already in. Nobody has to let a stranger named "Notetaker" in. It does not announce itself, so tell the others that you are recording.
-- **Notes you can check.** AI notes are only useful if you can trust them. Every point has a timestamp that plays the recording from there.
+- **Notes you can check.** AI notes are only useful if you can trust them. Every point has a timestamp that plays the recording from there, for as long as you keep the audio (a year, unless you change it).
 - **It knows who said what.** The transcript names the speakers, and you see how much each of them talked.
 - **Your recordings stay with you.** Speech is transcribed on your own machine, without a graphics card. [DeepSeek](https://platform.deepseek.com) writes the notes and gets only text: the transcript with the speakers' names, the meeting's name, and your own glossary and instructions.
 - **Private until shared.** Pick the people who should see a meeting, or open it by a link to everybody with an account, or to anyone.
@@ -42,7 +42,7 @@ Notes and tasks on the left, the transcript on the right, and a player that show
 
 ### Nothing forgotten
 
-The overview collects the open tasks from all your meetings, so nobody has to remember who promised what.
+The overview collects the open tasks from the meetings you recorded, so nobody has to remember who promised what.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">

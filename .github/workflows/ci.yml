@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new push replaces the run of its pull request. On main, every push is tested to the end.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -25,7 +26,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm check
       - name: Generated files are committed
-        run: git diff --exit-code
+        # Without the first command, the diff leaves out files that are missing from the commit.
+        run: git add --intent-to-add . && git diff --exit-code
       - run: pnpm exec oxfmt --check .
       - run: uv run --directory stt ruff format --check .
 

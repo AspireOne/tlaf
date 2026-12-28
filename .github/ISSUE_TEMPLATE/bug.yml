@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **This page is public.** Do not attach recordings, transcripts or notes of real meetings. Remove names, email addresses and keys from logs and screenshots.
+        **This page is public.** Do not attach recordings, transcripts or notes of real meetings. Remove names, email addresses, keys and share links from logs and screenshots.
   - type: textarea
     id: problem
     attributes:
@@ -44,5 +44,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: From `docker compose logs --tail 200 app stt`. Remove personal data first.
+      description: From `docker compose logs --tail 200 app stt`. Remove personal data and share links first.
       render: text
