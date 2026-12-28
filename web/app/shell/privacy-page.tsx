@@ -10,7 +10,7 @@ export function PrivacyPage() {
   return (
     <Page className="max-w-3xl">
       <PageHeader
-        title="Soukromí"
+        title="Zásady ochrany soukromí"
         description="Co Tl;Af nahrává, kam to ukládá a komu co posílá. Platí pro tento server."
       />
       <Section title="Co se nahrává">

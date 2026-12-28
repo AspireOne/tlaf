@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
+import { ChevronDownIcon, LogOutIcon, SettingsIcon, ShieldIcon } from "lucide-react";
 
 import { $api } from "@/shared/api/client";
 import { initials } from "@/shared/lib/initials";
@@ -108,6 +108,10 @@ function AccountMenu({
         <DropdownMenuItem render={<Link to="/settings" />}>
           <SettingsIcon />
           Nastavení
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link to="/privacy" />}>
+          <ShieldIcon />
+          Zásady ochrany soukromí
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onSignOut}>
           <LogOutIcon />

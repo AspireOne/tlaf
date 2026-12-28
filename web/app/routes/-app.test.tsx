@@ -38,7 +38,7 @@ test("somebody without an account can read what happens to recordings", async ()
   );
   renderApp("/sign-in");
 
-  await userEvent.click(await screen.findByRole("link", { name: "Co se děje s nahrávkami" }));
+  await userEvent.click(await screen.findByRole("link", { name: "Zásady ochrany soukromí" }));
 
   expect(await screen.findByRole("heading", { name: "Co se posílá do DeepSeeku" })).toBeVisible();
 });

@@ -58,8 +58,9 @@
 }
 
 /*
- * Near-black ink, indigo and coral, on almost neutral greys. Indigo marks what people can do, and what jumps to a moment.
- * Coral only marks recording, and the dot in the logo. `ink` is the frame around the content (navbar, player): it is dark
+ * Near-black ink, indigo and coral, on almost neutral greys. Indigo marks what people can do, and
+ * what jumps to a moment. Coral only marks recording, and the name: the logo's dot, and the
+ * initials on the sign-in page. `ink` is the frame around the content (navbar, player): it is dark
  * in both themes, so those elements also carry `data-theme="dark"`, which turns every other token.
  * Hence the tokens are declared again there, not only on the root: a variable is resolved where it
  * is declared.

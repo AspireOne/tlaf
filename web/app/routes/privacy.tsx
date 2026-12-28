@@ -9,7 +9,7 @@ export const Route = createFileRoute("/privacy")({ component: PrivacyRoute });
 function PrivacyRoute() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <title>Soukromí · Tl;Af</title>
+      <title>Zásady ochrany soukromí · Tl;Af</title>
       <VisitorHeader />
       <main className="flex flex-1 flex-col">
         <PrivacyPage />
