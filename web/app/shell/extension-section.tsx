@@ -16,18 +16,21 @@ export function ExtensionSection() {
   const needsGuide = isMissing || isOutdated;
   return (
     <SettingsSection
-      id="extension"
       title="Rozšíření do prohlížeče"
       description={extension == null ? "Zjišťuji, jestli ho máte…" : describe(extension)}
+      action={
+        <>
+          {extension?.state === "disconnected" && <ConnectButton />}
+          {extension?.state === "connected" && (
+            <a href={CONNECT_URL} className={cn(buttonVariants({ variant: "outline" }))}>
+              Spravovat připojení
+            </a>
+          )}
+        </>
+      }
     >
       <div className="flex flex-col items-start gap-4">
         {needsGuide && <InstallGuide isUpdate={isOutdated} />}
-        {extension?.state === "disconnected" && <ConnectButton />}
-        {extension?.state === "connected" && (
-          <a href={CONNECT_URL} className={cn(buttonVariants({ variant: "outline" }))}>
-            Spravovat připojení
-          </a>
-        )}
         {extension != null && !needsGuide && (
           <a
             href={DOWNLOAD_URL}

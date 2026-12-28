@@ -65,6 +65,12 @@
           "name": {
             "type": "string"
           },
+          "pictureUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "isAdmin": {
             "type": "boolean"
           }
@@ -73,6 +79,7 @@
           "id",
           "email",
           "name",
+          "pictureUrl",
           "isAdmin"
         ]
       },
@@ -130,6 +137,43 @@
         "required": [
           "domain",
           "waiting"
+        ]
+      },
+      "PrivacyFacts": {
+        "type": "object",
+        "properties": {
+          "operator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Operator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audioDays": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "operator",
+          "audioDays"
+        ]
+      },
+      "Operator": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
         ]
       },
       "ServerSettings": {
@@ -322,12 +366,19 @@
           },
           "email": {
             "type": "string"
+          },
+          "pictureUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "id",
           "name",
-          "email"
+          "email",
+          "pictureUrl"
         ]
       },
       "Meeting": {
@@ -1097,10 +1148,38 @@
         }
       }
     },
+    "/api/privacy": {
+      "get": {
+        "operationId": "getPrivacyFacts",
+        "summary": "What the privacy policy says about this server. For anybody, so it needs no account.",
+        "responses": {
+          "200": {
+            "description": "The facts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyFacts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/server/settings": {
       "get": {
         "operationId": "getServerSettings",
-        "summary": "Administrators only, like everything about the server.",
+        "summary": "Administrators only, like everything under /server.",
         "responses": {
           "200": {
             "description": "The settings.",

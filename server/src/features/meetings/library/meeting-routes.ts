@@ -51,7 +51,12 @@ const MeetingSchema = z.object({
 });
 
 const ColleagueSchema = z
-  .object({ id: z.int(), name: z.string(), email: z.string() })
+  .object({
+    id: z.int(),
+    name: z.string(),
+    email: z.string(),
+    pictureUrl: z.string().nullable(),
+  })
   .openapi("Colleague");
 
 const ShareSchema = z

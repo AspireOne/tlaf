@@ -8,6 +8,7 @@ export const USER: Schemas["User"] = {
   id: 1,
   name: "Anna Nová",
   email: "anna@example.com",
+  pictureUrl: null,
   isAdmin: false,
 };
 
@@ -69,6 +70,12 @@ export const apiDefaults = () => [
   http.get("/api/me", ({ response }) => response(200).json(USER)),
   http.get("/api/access/newcomers", ({ response }) =>
     response(200).json({ domain: null, isEmpty: false }),
+  ),
+  http.get("/api/privacy", ({ response }) =>
+    response(200).json({
+      operator: { name: "Firma s.r.o.", email: "soukromi@example.com" },
+      audioDays: 30,
+    }),
   ),
   http.get("/api/meetings", ({ response }) => response(200).json([LISTED])),
   http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(MEETING)),

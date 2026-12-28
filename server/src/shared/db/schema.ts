@@ -32,6 +32,8 @@ export interface UserTable {
   name: string;
   /** Google's permanent ID of the person. Null until an account older than it signs in. */
   googleId: string | null;
+  /** Their picture at Google, as of the last sign-in. */
+  pictureUrl: string | null;
   isAdmin: number;
   /** Names and terms the owner wants spelled right, one per line. */
   glossary: Generated<string>;

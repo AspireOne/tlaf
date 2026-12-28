@@ -52,7 +52,10 @@ const jobRunner = await startJobRunner({
 const sweeper = startSweeper(db, audioFiles, now);
 const backups = startBackups(db, config.dataDir, now);
 
-const { publicUrl, webDistDir, dataDir, allowedDomain } = config;
+const { publicUrl, webDistDir, dataDir, allowedDomain, operator } = config;
+if (operator == null) {
+  log.warn("The privacy policy names no operator. Set OPERATOR_NAME and OPERATOR_EMAIL");
+}
 const serviceChecks = createServiceChecks(config.sttUrl, config.deepseekApiKey);
 const server = serve(
   {
@@ -60,6 +63,7 @@ const server = serve(
       ...{ db, audioFiles, dataDir, serviceChecks, publicUrl, webDistDir, now },
       google: createGoogleClient(config),
       allowedDomain,
+      operator,
     }).fetch,
     hostname: config.host ?? undefined,
     port: config.port,

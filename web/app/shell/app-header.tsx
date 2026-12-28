@@ -2,8 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDownIcon, LogOutIcon, SettingsIcon, ShieldIcon } from "lucide-react";
 
 import { $api } from "@/shared/api/client";
-import { initials } from "@/shared/lib/initials";
-import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu,
@@ -12,21 +10,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
+import { UserAvatar } from "@/shared/ui/user-avatar";
 
 import { Brand } from "./brand";
 import { ExtensionStatus } from "./extension-status";
 import { ThemeSwitch } from "./theme-switch";
 
+import type { components } from "@generated/api/schema";
 import type { ReactNode } from "react";
 
+type User = components["schemas"]["User"];
+
 /** The bar at the top of every page. */
-export function AppHeader({
-  user,
-  onSignOut,
-}: {
-  user: { name: string; email: string };
-  onSignOut: () => void;
-}) {
+export function AppHeader({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   return (
     <header data-theme="dark" className="bg-ink text-foreground [view-transition-name:header]">
       <div className="mx-auto flex h-16 max-w-page items-center gap-3 px-4 sm:gap-8 sm:px-6 lg:px-10">
@@ -73,24 +69,14 @@ function OpenTaskCount() {
   );
 }
 
-function AccountMenu({
-  user,
-  onSignOut,
-}: {
-  user: { name: string; email: string };
-  onSignOut: () => void;
-}) {
+function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="ghost" className="-mr-1.5 h-10 gap-2.5 px-1.5" />}
         aria-label={`Účet: ${user.name}`}
       >
-        <Avatar size="sm" className="size-7">
-          <AvatarFallback className="bg-primary text-primary-foreground">
-            {initials(user.name)}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar user={user} tone="own" size="sm" className="size-7" />
         <span className="max-md:hidden">{user.name}</span>
         <ChevronDownIcon className="text-muted-foreground max-sm:hidden" />
       </DropdownMenuTrigger>

@@ -1,7 +1,7 @@
 import { settings } from "@tlaf/settings";
 import { expect, test } from "vitest";
 
-import { createTestApp } from "#/test/test-app.ts";
+import { createTestApp, OPERATOR } from "#/test/test-app.ts";
 
 const notesModel = settings.summary.models[0].id;
 
@@ -29,6 +29,14 @@ test("only administrators see and change the server", async () => {
   await admin.ok("PATCH", "/server/settings", { audioDays: 30 });
   await admin.ok("PATCH", "/server/settings", { notesModel });
   expect(await admin.ok("GET", "/server/settings")).toEqual({ audioDays: 30, notesModel });
+});
+
+test("anybody can read who runs the server and how long it keeps audio", async () => {
+  const { signUp, createClient } = await createTestApp();
+  const admin = await signUp("Anna", { isAdmin: true });
+  await admin.ok("PATCH", "/server/settings", { audioDays: 30 });
+
+  expect(await createClient().ok("GET", "/privacy")).toEqual({ operator: OPERATOR, audioDays: 30 });
 });
 
 test("a model taken off the list is replaced by the first one", async () => {

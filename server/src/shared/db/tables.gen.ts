@@ -103,5 +103,6 @@ export interface MigratedDatabase {
     noteInstructions: Generated<string>;
     googleId: string | null;
     deactivatedAt: string | null;
+    pictureUrl: string | null;
   };
 }

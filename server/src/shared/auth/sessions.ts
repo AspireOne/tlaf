@@ -12,7 +12,13 @@ import type { Kysely } from "kysely";
 const COOKIE = "tlaf_session";
 const SESSION = Temporal.Duration.from({ hours: settings.accounts.sessionDays * 24 });
 
-export type SignedInUser = { id: number; email: string; name: string; isAdmin: boolean };
+export type SignedInUser = {
+  id: number;
+  email: string;
+  name: string;
+  pictureUrl: string | null;
+  isAdmin: boolean;
+};
 
 export type Sessions = ReturnType<typeof createSessions>;
 
@@ -56,7 +62,7 @@ export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clo
     const row = await db
       .selectFrom("session")
       .innerJoin("user", "user.id", "session.userId")
-      .select(["user.id", "user.email", "user.name", "user.isAdmin"])
+      .select(["user.id", "user.email", "user.name", "user.pictureUrl", "user.isAdmin"])
       .where("session.tokenHash", "=", hashToken(token))
       .where("session.expiresAt", ">", formatInstant(now()))
       .where("user.deactivatedAt", "is", null)

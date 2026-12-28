@@ -3,8 +3,6 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
 import { errorMessage } from "@/shared/api/error-message";
-import { initials } from "@/shared/lib/initials";
-import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import {
   Combobox,
@@ -14,6 +12,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/shared/ui/combobox";
+import { UserAvatar } from "@/shared/ui/user-avatar";
 
 import type { components } from "@generated/api/schema";
 
@@ -118,15 +117,13 @@ export function ShareReaders({
   );
 }
 
-function Person({ person: { name, email } }: { person: Colleague }) {
+function Person({ person }: { person: Colleague }) {
   return (
     <>
-      <Avatar size="sm">
-        <AvatarFallback>{initials(name)}</AvatarFallback>
-      </Avatar>
+      <UserAvatar user={person} size="sm" />
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate font-medium">{name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{email}</span>
+        <span className="block truncate font-medium">{person.name}</span>
+        <span className="block truncate text-xs text-muted-foreground">{person.email}</span>
       </span>
     </>
   );

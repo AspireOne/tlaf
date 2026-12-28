@@ -28,7 +28,7 @@ export async function admit(
   person: GoogleIdentity,
   allowedDomain: string | null,
 ): Promise<{ userId: number } | { refusal: Refusal }> {
-  const { googleId, email, name, domain } = person;
+  const { googleId, email, name, pictureUrl, domain } = person;
   if (!person.isEmailVerified) return { refusal: "no_access" };
   const isFromDomain = allowedDomain != null && domain === allowedDomain;
   // A personal Google account can keep the company address of somebody who has left. It gets
@@ -49,7 +49,11 @@ export async function admit(
       }
       if (known.googleId == null && !ownsEmail) return { refusal: "no_access" };
       if (known.deactivatedAt != null) return { refusal: "deactivated" };
-      await trx.updateTable("user").set({ googleId }).where("id", "=", known.id).execute();
+      await trx
+        .updateTable("user")
+        .set({ googleId, pictureUrl })
+        .where("id", "=", known.id)
+        .execute();
       if (ownsEmail) await followEmail(trx, known.id, email);
       return { userId: known.id };
     }
@@ -69,6 +73,7 @@ export async function admit(
         googleId,
         email,
         name: name.slice(0, MAX_NAME_LENGTH),
+        pictureUrl,
         isAdmin: isFirst ? 1 : 0,
         createdAt: formatInstant(now),
       })

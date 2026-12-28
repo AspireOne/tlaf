@@ -219,11 +219,11 @@ export async function readSharing(
 const toShare = (
   { shareAccess, shareToken }: MeetingRow,
   publicUrl: string,
-  readers: readonly { id: number; name: string; email: string }[],
+  readers: readonly { id: number; name: string; email: string; pictureUrl: string | null }[],
 ) => ({
   access: shareAccess,
   url: `${publicUrl}/s/${shareToken}`,
-  readers: readers.map(({ id, name, email }) => ({ id, name, email })),
+  readers: readers.map(({ id, name, email, pictureUrl }) => ({ id, name, email, pictureUrl })),
 });
 
 const parseTopics = (stored: string | null) =>

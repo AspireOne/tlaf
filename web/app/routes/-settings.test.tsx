@@ -10,6 +10,7 @@ const COLLEAGUE = {
   id: 2,
   name: "Boris Malý",
   email: "boris@example.com",
+  pictureUrl: null,
   isAdmin: false,
   isActive: true,
 };
@@ -46,7 +47,7 @@ function signInAsAdmin() {
 }
 
 test("a chosen theme is kept, and following the system forgets it", async () => {
-  renderApp("/settings");
+  renderApp("/settings/account");
 
   await userEvent.click(await screen.findByRole("button", { name: "Tmavý" }));
   expect(document.documentElement).toHaveAttribute("data-theme", "dark");
@@ -68,7 +69,7 @@ test("saving one note preference keeps the other", async () => {
       return response(204).empty();
     }),
   );
-  renderApp("/settings");
+  renderApp("/settings/notes");
   const instructions = await screen.findByLabelText("Vlastní pokyny");
   await waitFor(() => expect(instructions).toBeEnabled());
 
@@ -83,16 +84,42 @@ test("saving one note preference keeps the other", async () => {
   );
 });
 
+test("leaving with unsaved note preferences asks first", async () => {
+  const { history } = renderApp("/settings/notes");
+  const instructions = await screen.findByLabelText("Vlastní pokyny");
+  await waitFor(() => expect(instructions).toBeEnabled());
+  await userEvent.type(instructions, "Piš stručně.");
+  const leave = async () => userEvent.click(screen.getByRole("link", { name: "Účet" }));
+
+  await leave();
+  const dialog = await screen.findByRole("dialog", { name: "Zahodit neuložené změny?" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Zrušit" }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(instructions).toHaveValue("Piš stručně.");
+
+  await leave();
+  await userEvent.click(await screen.findByRole("button", { name: "Zahodit změny" }));
+  await waitFor(() => expect(history.location.pathname).toBe("/settings/account"));
+});
+
+test("settings for everybody are only for administrators", async () => {
+  const { history } = renderApp("/settings/people");
+
+  expect(await screen.findByLabelText("Jméno a příjmení")).toBeVisible();
+  expect(history.location.pathname).toBe("/settings/account");
+  expect(screen.queryByRole("link", { name: "Lidé" })).not.toBeInTheDocument();
+});
+
 test("a backup that stopped being made is pointed out", async () => {
   signInAsAdmin();
   const overdue = /^poslední .*, měla by být/u;
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-03T12:00:00Z") });
-  const { unmount } = renderApp("/settings");
+  const { unmount } = renderApp("/settings/server");
   expect(await screen.findByText(/^poslední /u)).not.toHaveTextContent(overdue);
   unmount();
 
   vi.setSystemTime(new Date("2026-11-06T12:00:00Z"));
-  renderApp("/settings");
+  renderApp("/settings/server");
   expect(await screen.findByText(overdue)).toBeVisible();
 });
 
@@ -105,7 +132,7 @@ test("keeping audio for a shorter time deletes some now, so it asks first", asyn
       return response(204).empty();
     }),
   );
-  renderApp("/settings");
+  renderApp("/settings/server");
   const days = await screen.findByLabelText("Kolik dní uchovávat zvuk");
   await waitFor(() => expect(days).toHaveValue(30));
 
@@ -134,11 +161,13 @@ test("an administrator adds a person and takes them back, but cannot delete them
       return response(204).empty();
     }),
   );
-  renderApp("/settings");
+  renderApp("/settings/people");
   expect(await screen.findAllByRole("button", { name: /^Možnosti/u })).toHaveLength(1);
 
   await userEvent.type(screen.getByLabelText("E-mail účtu Google"), "cyril@example.com{Enter}");
-  await userEvent.click(await screen.findByRole("button", { name: "Odebrat cyril@example.com" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Odebrat přístup: cyril@example.com" }),
+  );
 
   await waitFor(() => expect(screen.queryByText("cyril@example.com")).not.toBeInTheDocument());
   expect(waiting.size).toBe(0);
@@ -155,7 +184,7 @@ test("an account can be deleted only once it is deactivated", async () => {
       return response(204).empty();
     }),
   );
-  renderApp("/settings");
+  renderApp("/settings/people");
   const openMenu = async () =>
     userEvent.click(await screen.findByRole("button", { name: "Možnosti: Boris Malý" }));
 

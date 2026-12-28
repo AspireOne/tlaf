@@ -13,6 +13,7 @@ import { createTestDatabase } from "./test-database.ts";
 import type { GoogleIdentity } from "#/features/accounts/google-client.ts";
 
 const PUBLIC_URL = "http://tlaf.test";
+export const OPERATOR = { name: "Firma s.r.o.", email: "soukromi@example.com" };
 
 /** The whole API on an empty database and a clock the test moves. Cleans up after the test. */
 export async function createTestApp({
@@ -34,6 +35,7 @@ export async function createTestApp({
     webDistDir: null,
     google,
     allowedDomain,
+    operator: OPERATOR,
     serviceChecks: {
       isSpeechWorkerReady: () => Promise.resolve(true),
       checkLanguageModel: () => Promise.resolve({ isReady: false, balance: null }),

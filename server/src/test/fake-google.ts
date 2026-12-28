@@ -24,6 +24,7 @@ export function createFakeGoogle(): GoogleClient & {
       const code = `code-${people.size}`;
       people.set(code, {
         ...{ googleId: person.email, isEmailVerified: true, name: person.email, domain: null },
+        ...{ pictureUrl: null },
         ...person,
       });
       return code;

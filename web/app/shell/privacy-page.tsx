@@ -1,73 +1,216 @@
 import { settings } from "@tlaf/settings";
+import { CircleAlertIcon } from "lucide-react";
 
+import { $api } from "@/shared/api/client";
+import { formatDate } from "@/shared/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { LoadError } from "@/shared/ui/load-error";
+import { Notice } from "@/shared/ui/notice";
 import { Page, PageHeader } from "@/shared/ui/page";
+import { PageSpinner } from "@/shared/ui/page-spinner";
 
+import type { components } from "@generated/api/schema";
 import type { ReactNode } from "react";
 
-/** What becomes of a recorded call. Everything here has to agree with what the app does. */
+/** Change it with every change of what the text says. */
+const LAST_CHANGED = "2026-12-28";
+
+const DEEPSEEK_POLICY_URL = "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html";
+const GOOGLE_POLICY_URL = "https://policies.google.com/privacy?hl=cs";
+const CZECH_AUTHORITY_URL = "https://uoou.gov.cz";
+
+/**
+ * The privacy policy of every Tl;Af server. The text says what the software does, so it has to
+ * agree with it; who runs the server and how long audio is kept come from the server.
+ */
 export function PrivacyPage() {
+  const { data: facts, error } = $api.useQuery("get", "/api/privacy");
+  if (facts == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  const { operator, audioDays } = facts;
   return (
     <Page className="max-w-3xl">
       <PageHeader
         title="Zásady ochrany soukromí"
-        description="Co Tl;Af nahrává, kam to ukládá a komu co posílá. Platí pro tento server."
+        description={`Jak se na tomto serveru Tl;Af zachází s osobními údaji. Poslední změna ${formatDate(LAST_CHANGED)}.`}
       />
-      <Section title="Co se nahrává">
+      <OperatorSection operator={operator} />
+      <Section title="Jaké údaje se zpracovávají">
         <p>
-          Zvuk celého hovoru, tedy i ostatních účastníků. K tomu název a kód hovoru, jména, která
-          Meet ukazuje, a kdy kdo mluvil. Obraz, sdílená obrazovka ani chat se nenahrávají.
+          <strong>O účastnících nahraného hovoru:</strong> zvuk celého hovoru, jména a označení
+          zařízení z Google Meet, kdy kdo mluvil, název, kód a čas hovoru. Z toho vzniká přepis a
+          zápis s úkoly. Obsahují všechno, co v hovoru zaznělo, tedy i údaje o lidech, kteří v něm
+          nebyli. Obraz, sdílená obrazovka ani chat se nenahrávají.
         </p>
         <p>
-          Nahrávání spouští kliknutím někdo z účastníků. Ostatním se v hovoru nic neukáže, proto jim
-          to má říct ten, kdo nahrává.
+          <strong>O lidech s účtem:</strong> jméno, e-mail, číslo účtu Google, adresa profilové
+          fotky, doba platnosti přihlášení, slovníček a vlastní pokyny k zápisům. Než se člověk
+          poprvé přihlásí, může tu být uložený jeho e-mail, který přidal správce.
+        </p>
+        <p>
+          <strong>V provozních záznamech serveru:</strong> čísla účtů a schůzek, co se s nimi dělo,
+          a e-maily lidí, kterým správce přidal nebo odebral přístup nebo které server odmítl
+          přihlásit.
+        </p>
+        <p>
+          Mluvčí se poznávají podle toho, koho Meet zrovna ukazuje jako mluvícího. Otisky hlasu se
+          nevytvářejí.
         </p>
       </Section>
-      <Section title="Kde to je">
+      <Section title="Odkud údaje jsou">
         <p>
-          Na tomto serveru. Na text zvuk přepisuje program, který k němu patří a který provozuje
-          tentýž správce, ne cizí služba. Když server neodpovídá, nahrávka čeká v prohlížeči toho,
-          kdo nahrával.
+          Z hovoru v Google Meet. Nahrávání spouští kliknutím někdo z účastníků a záznam pořizuje
+          rozšíření v jeho prohlížeči. Meet to ostatním neukáže, proto jim to má předem říct ten,
+          kdo nahrává. Nechcete-li být nahráváni, řekněte mu to.
         </p>
         <p>
-          O každém, kdo se přihlásil, server ukládá jméno, e-mail a číslo účtu Google. Přihlášení
-          ověřuje Google.
+          Údaje o účtu předává při přihlášení Google. Bez nich se přihlásit nejde. Zbytek o sobě
+          vyplňují lidé sami.
+        </p>
+      </Section>
+      <Section title="Proč a na jakém základě">
+        <p>
+          Nahrávky, přepisy a zápisy slouží k tomu, aby se dalo dohledat, na čem se lidé v hovoru
+          domluvili. Údaje o účtech a provozní záznamy jsou potřeba k tomu, aby aplikace fungovala a
+          k datům se dostal jen ten, kdo má.
+        </p>
+        <p>
+          Právním základem je v obou případech oprávněný zájem provozovatele a uživatelů na těchto
+          účelech (čl. 6 odst. 1 písm. f GDPR). Pokud provozovatel pro některé hovory potřebuje
+          souhlas, vyžádá si ho předem. Udělený souhlas můžete kdykoli odvolat.
+        </p>
+        <p>
+          Zápis píše umělá inteligence a může se mýlit. Tl;Af podle něj o nikom nerozhoduje a údaje
+          nepoužívá k reklamě ani ke sledování.
+        </p>
+      </Section>
+      <Section title="Kdo údaje vidí">
+        <p>
+          Schůzku vidí ten, kdo ji nahrál, a lidé, které k ní přidal. Může ji také zpřístupnit
+          odkazem, a to buď všem s účtem na tomto serveru, nebo komukoli. Kdo schůzku vidí, může si
+          přečíst zápis i přepis a pustit zvuk.
+        </p>
+        <p>
+          Správci v aplikaci cizí schůzky neotevřou. Kdo se stará o samotný server, má ale přístup k
+          uloženým souborům, a to včetně firmy, u které server případně běží.
+        </p>
+        <p>
+          Autoři Tl;Af k datům na tomto serveru přístup nemají a aplikace jim nic neposílá. To
+          neplatí, pokud server sami provozují.
         </p>
       </Section>
       <Section title="Co se posílá do DeepSeeku">
         <p>
-          Zápis píše jazykový model služby DeepSeek, která běží mimo tento server. Dostane název
-          schůzky, celý přepis se jmény mluvčích, slovníček a vlastní pokyny k zápisům toho, kdo
-          nahrával. Zvuk ne.
+          Zvuk na text přepisuje program na straně provozovatele. Zápis ale píše jazykový model
+          společnosti Hangzhou DeepSeek Artificial Intelligence Co., Ltd. Dostane název schůzky,
+          její délku, celý přepis se jmény mluvčích a slovníček a pokyny toho, kdo nahrával. Zvuk
+          ani e-maily z účtů nedostane.
+        </p>
+        <p>
+          DeepSeek podle <ExternalLink href={DEEPSEEK_POLICY_URL}>svých zásad</ExternalLink> ukládá
+          a zpracovává údaje v Číně. Evropská komise neuznala, že by Čína chránila osobní údaje
+          srovnatelně s Evropskou unií. Podmínky DeepSeeku navíc nevylučují, že zaslaný text použije
+          ke zlepšování svých modelů. Jaké záruky pro předání platí, vám na požádání sdělí
+          provozovatel.
         </p>
       </Section>
-      <Section title="Kdo to vidí">
+      <Section title="Co se dozví Google">
         <p>
-          Kdo nahrával, lidé, které ke schůzce přidal, a podle nastavení odkazu i ti, kdo odkaz
-          mají. Správci v aplikaci cizí schůzky neotevřou. Kdo se stará o samotný server, má ale
-          přístup k uloženým souborům.
+          Že se přihlašujete do této aplikace. Profilové fotky načítá váš prohlížeč přímo z Googlu,
+          který přitom vidí vaši IP adresu. Nahrávky, přepisy ani zápisy Tl;Af Googlu neposílá. Jak
+          Google s údaji zachází, píše ve{" "}
+          <ExternalLink href={GOOGLE_POLICY_URL}>svých zásadách</ExternalLink>. Platí i pro samotný
+          hovor v Meet.
         </p>
       </Section>
-      <Section title="Jak dlouho">
+      <Section title="Jak dlouho se údaje uchovávají">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong>Zvuk</strong> se smaže sám po {audioDays} {audioDays === 1 ? "dni" : "dnech"} od
+            chvíle, kdy na server dorazila jeho poslední část. Co ještě není přepsané, na přepis
+            počká.
+          </li>
+          <li>
+            <strong>Přepis a zápis</strong> zůstávají, dokud schůzku nesmaže ten, kdo ji nahrál,
+            nebo dokud správce nesmaže jeho účet.
+          </li>
+          <li>
+            <strong>Účet</strong> zůstává, dokud ho správce nesmaže. S ním zmizí i všechny schůzky,
+            které jeho majitel nahrál. Deaktivovaný účet se jen nedá použít, údaje v něm zůstávají.
+          </li>
+          <li>
+            <strong>Zálohy databáze</strong> vznikají jednou denně a server drží posledních{" "}
+            {settings.backup.keep}. Smazaný přepis, zápis nebo účet v nich proto ještě několik dní
+            zůstane. Zvuk v nich není.
+          </li>
+          <li>
+            <strong>Provozní záznamy a kopie záloh jinde</strong> uchovává provozovatel. Jak dlouho,
+            vám řekne on.
+          </li>
+        </ul>
+        <p>Co už dostal DeepSeek, Tl;Af smazat neumí. Požádat o to může provozovatel.</p>
+      </Section>
+      <Section title="Co zůstává v prohlížeči">
         <p>
-          Zvuk se smaže sám po počtu dní, který nastavil správce. Bez jeho zásahu je to rok. Počítá
-          se od chvíle, kdy na server dorazil poslední zvuk, a co ještě není přepsané, na přepis
-          počká. Přepis a zápis zůstávají, dokud schůzku ten, kdo ji nahrál, nesmaže.
+          Aplikace používá jen cookies nutné k přihlášení: <code>tlaf_session</code> platí{" "}
+          {settings.accounts.sessionDays} dní a <code>tlaf_sign_in_…</code> nejvýš{" "}
+          {settings.accounts.signInMinutes} minut během přihlašování. Prohlížeč si také pamatuje
+          zvolený vzhled a rychlost přehrávání.
+        </p>
+        <p>
+          Rozšíření si pamatuje adresu serveru, číslo účtu, umístění své lišty a schůzky, na jejichž
+          zápis se čeká. Části nahrávky ukládá v prohlížeči do chvíle, než je server převezme.
+          Posílá je jen na server, ke kterému jste ho připojili.
         </p>
       </Section>
-      <Section title="Co udělá smazání">
+      <Section title="Jaká máte práva">
         <p>
-          Smazanou schůzku hned nikdo neotevře, ani odkazem. S účtem, který správce smaže, zmizí i
-          všechny schůzky, které jsou v něm. Soubory se zvukem server maže vzápětí, a když se mu to
-          nepodaří, zkouší to znovu.
+          Můžete chtít vědět, jaké údaje o vás provozovatel má, a dostat jejich kopii. Můžete žádat
+          o jejich opravu, výmaz nebo omezení zpracování a v případech, které stanoví GDPR, i o
+          jejich přenos jinam.
         </p>
         <p>
-          Přepis a zápis zůstanou ještě v denních zálohách databáze, kterých server drží posledních{" "}
-          {settings.backup.keep}, a ve všech kopiích, které si správce uložil jinam. Co už dostal
-          DeepSeek, Tl;Af smazat neumí.
+          <strong>
+            Proti zpracování založenému na oprávněném zájmu můžete kdykoli vznést námitku.
+          </strong>
+        </p>
+        <p>
+          Napište provozovateli. Odpovědět má do měsíce; ve složitých případech může lhůtu o dva
+          měsíce prodloužit, ale musí vám to říct. Účet mít nemusíte. Pomůže, když uvedete, kdy
+          hovor byl a kdo ho nahrával. Schůzku může rovnou smazat i ten, kdo ji nahrál.
+        </p>
+        <p>
+          Stěžovat si můžete u úřadu pro ochranu osobních údajů v zemi, kde žijete, pracujete nebo
+          kde k porušení došlo. V Česku je to{" "}
+          <ExternalLink href={CZECH_AUTHORITY_URL}>Úřad pro ochranu osobních údajů</ExternalLink>,
+          Pplk. Sochora 27, 170 00 Praha 7.
         </p>
       </Section>
     </Page>
+  );
+}
+
+function OperatorSection({
+  operator,
+}: {
+  operator: components["schemas"]["PrivacyFacts"]["operator"];
+}) {
+  if (operator == null) {
+    return (
+      <Notice variant="destructive" icon={<CircleAlertIcon />} title="Provozovatel není uvedený">
+        Bez něj tyto zásady nejsou úplné. Správce serveru ho doplní v jeho nastavení (OPERATOR_NAME
+        a OPERATOR_EMAIL).
+      </Notice>
+    );
+  }
+  const { name, email } = operator;
+  return (
+    <Section title="Kdo za údaje odpovídá">
+      <p>
+        Správcem osobních údajů je provozovatel tohoto serveru: <strong>{name}</strong>. S dotazy a
+        žádostmi pište na <ExternalLink href={`mailto:${email}`}>{email}</ExternalLink>.
+      </p>
+      <p>Tl;Af je program, který si každý provozuje sám. Tyto zásady platí jen pro tento server.</p>
+    </Section>
   );
 }
 
@@ -81,5 +224,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </CardHeader>
       <CardContent className="space-y-3 leading-relaxed">{children}</CardContent>
     </Card>
+  );
+}
+
+function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="font-medium text-link underline-offset-4 hover:underline"
+    >
+      {children}
+    </a>
   );
 }

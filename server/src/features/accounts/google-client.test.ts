@@ -35,6 +35,7 @@ function mockGoogle(claims: () => object) {
       const payload = {
         ...{ iss: ISSUER, aud: CLIENT_ID, sub: "42", iat: now, exp: now + 3600 },
         ...{ email: "Anna@Firma.cz", email_verified: true, name: "Anna Nová", hd: "firma.cz" },
+        picture: "https://lh3.googleusercontent.com/anna",
         ...claims(),
       };
       // Read straight from Google over TLS, so the signature is not checked.
@@ -71,6 +72,7 @@ test("goes to Google and reads who came back", async () => {
   expect(person).toEqual({
     ...{ googleId: "42", email: "anna@firma.cz", isEmailVerified: true },
     ...{ name: "Anna Nová", domain: "firma.cz" },
+    pictureUrl: "https://lh3.googleusercontent.com/anna",
   });
 });
 

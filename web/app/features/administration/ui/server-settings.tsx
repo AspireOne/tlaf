@@ -20,16 +20,18 @@ const LOW_DISK_BYTES = 5_000_000_000;
 const BACKUP_OVERDUE_MS = 2 * 24 * 60 * 60 * 1000;
 
 /** Whether the server has all it needs, and what administrators can change about it. */
-export function ServerCard() {
+export function ServerSettings() {
   return (
-    <SettingsSection
-      title="Server"
-      description="Když některá služba neodpovídá, nahrávky počkají a zpracují se samy, až bude zpátky."
-    >
-      <ServerStatus />
-      <NotesModel />
-      <AudioDaysForm />
-    </SettingsSection>
+    <>
+      <SettingsSection
+        title="Stav služeb"
+        description="Když některá služba neodpovídá, nahrávky počkají a zpracují se samy, až bude zpátky."
+      >
+        <ServerStatus />
+      </SettingsSection>
+      {NOTES_MODELS.length > 1 && <NotesModel />}
+      <AudioDays />
+    </>
   );
 }
 
@@ -40,7 +42,7 @@ function ServerStatus() {
   if (data == null) return <Skeleton className="h-44" />;
   const { speechWorkerReady, languageModelReady, languageModelBalance, lastBackup } = data;
   return (
-    <ul className="divide-y rounded-lg border">
+    <ul className="divide-y">
       <StatusRow label="Přepis řeči" isOk={speechWorkerReady}>
         {speechWorkerReady ? "běží" : "neodpovídá"}
       </StatusRow>
@@ -73,7 +75,7 @@ function StatusRow({
 }) {
   const Icon = isOk ? CircleCheckIcon : CircleAlertIcon;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 first:pt-0 last:pb-0">
       <Icon
         aria-label={isOk ? "v pořádku" : "problém"}
         className={isOk ? "size-4 text-success" : "size-4 text-destructive"}
@@ -91,31 +93,26 @@ function NotesModel() {
   const save = $api.useMutation("patch", "/api/server/settings", {
     onSuccess: () => toast.success("Uloženo"),
   });
-  const model = NOTES_MODELS.find(({ value }) => value === data?.notesModel);
   return (
-    <div className="mt-5">
-      <p className="text-sm font-medium">Model, který píše zápisy</p>
-      {NOTES_MODELS.length === 1 || model == null ? (
-        <p className="mt-1.5">{model?.label ?? "…"}</p>
-      ) : (
-        <>
-          <SegmentedControl
-            label="Model, který píše zápisy"
-            className="mt-1.5"
-            options={NOTES_MODELS}
-            value={save.isPending ? (save.variables.body.notesModel ?? model.value) : model.value}
-            onValueChange={(notesModel) => save.mutate({ body: { notesModel } })}
-          />
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Platí pro nové a přegenerované zápisy.
-          </p>
-        </>
+    <SettingsSection
+      title="Model, který píše zápisy"
+      description="Platí pro nové a přegenerované zápisy všech lidí."
+    >
+      {data != null && (
+        <SegmentedControl
+          label="Model, který píše zápisy"
+          options={NOTES_MODELS}
+          value={
+            save.isPending ? (save.variables.body.notesModel ?? data.notesModel) : data.notesModel
+          }
+          onValueChange={(notesModel) => save.mutate({ body: { notesModel } })}
+        />
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
-function AudioDaysForm() {
+function AudioDays() {
   const { data } = $api.useQuery("get", "/api/server/settings");
   const [draft, setDraft] = useState<number | null>(null);
   const [shortening, setShortening] = useState<number | null>(null);
@@ -130,36 +127,44 @@ function AudioDaysForm() {
     await save.mutateAsync({ body: { audioDays } });
   };
   return (
-    <form
-      className="mt-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (draft == null || data == null) return;
-        if (draft < data.audioDays) setShortening(draft);
-        else void saveDays(draft).catch(() => undefined);
-      }}
-    >
-      <Label htmlFor={id}>Kolik dní uchovávat zvuk</Label>
-      <div className="mt-1.5 flex gap-3">
-        <Input
-          id={id}
-          type="number"
-          required
-          min={1}
-          max={3650}
-          className="w-28 tabular-nums"
-          aria-describedby={`${id}-hint`}
-          disabled={data == null}
-          value={Number.isNaN(draft) ? "" : (draft ?? data?.audioDays ?? "")}
-          onChange={(event) => setDraft(event.target.valueAsNumber)}
-        />
-        <Button type="submit" variant="outline" disabled={draft == null || save.isPending}>
-          Uložit
-        </Button>
-      </div>
-      <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted-foreground">
-        Přepisy a zápisy zůstávají napořád.
-      </p>
+    <>
+      <SettingsSection
+        title="Uchovávání zvuku"
+        description="Starší zvuk se smaže všem. Přepisy a zápisy zůstávají napořád."
+        action={
+          <form
+            className="flex items-center gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (draft == null || data == null) return;
+              if (draft < data.audioDays) setShortening(draft);
+              else void saveDays(draft).catch(() => undefined);
+            }}
+          >
+            <Label htmlFor={id} className="sr-only">
+              Kolik dní uchovávat zvuk
+            </Label>
+            <Input
+              id={id}
+              type="number"
+              required
+              min={1}
+              max={3650}
+              className="w-24 tabular-nums"
+              disabled={data == null}
+              value={Number.isNaN(draft) ? "" : (draft ?? data?.audioDays ?? "")}
+              onChange={(event) => setDraft(event.target.valueAsNumber)}
+            />
+            <span className="text-sm text-muted-foreground">dní</span>
+            <Button
+              type="submit"
+              disabled={draft == null || draft === data?.audioDays || save.isPending}
+            >
+              Uložit
+            </Button>
+          </form>
+        }
+      />
       <ConfirmDialog
         target={shortening}
         onClose={() => setShortening(null)}
@@ -168,6 +173,6 @@ function AudioDaysForm() {
         confirmLabel="Zkrátit a smazat"
         onConfirm={saveDays}
       />
-    </form>
+    </>
   );
 }

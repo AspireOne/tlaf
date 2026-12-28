@@ -25,11 +25,7 @@ export function ExtensionNotice() {
         extension.state === "disconnected" ? (
           <ConnectButton variant="inverse" />
         ) : (
-          <Link
-            to="/settings"
-            hash="extension"
-            className={cn(buttonVariants({ variant: "inverse" }))}
-          >
+          <Link to="/settings/extension" className={cn(buttonVariants({ variant: "inverse" }))}>
             {extension.state === "missing" ? "Nainstalovat" : "Aktualizovat"}
           </Link>
         )

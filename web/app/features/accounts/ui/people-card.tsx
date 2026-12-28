@@ -1,14 +1,15 @@
-import { MailIcon, UserPlusIcon, XIcon } from "lucide-react";
+import { ClockIcon, MailIcon, UserPlusIcon, UserXIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { readField } from "@/features/accounts/lib/read-field";
 import { $api } from "@/shared/api/client";
-import { initials } from "@/shared/lib/initials";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { LoadError } from "@/shared/ui/load-error";
 import { SettingsSection } from "@/shared/ui/settings-section";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { UserAvatar } from "@/shared/ui/user-avatar";
 
 import { FormField } from "./form-field";
 import { PersonMenu } from "./person-menu";
@@ -26,14 +27,17 @@ export function PeopleCard({ ownId }: { ownId: number }) {
       title="Lidé"
       description={`${access == null ? "" : describeAccess(access.domain)} Každý vidí jen své schůzky a ty, které s ním někdo sdílí.`}
     >
+      <AddPerson />
       {error != null && <LoadError error={error} />}
       {users != null && access != null && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="mt-6 divide-y border-t">
           {users.map((user) => (
             <Person
               key={user.id}
-              picture={initials(user.name)}
-              name={user.name}
+              avatar={
+                <UserAvatar user={user} size="lg" tone={user.isActive ? "default" : "muted"} />
+              }
+              name={user.id === ownId ? `${user.name} (vy)` : user.name}
               detail={user.email}
               badges={
                 <>
@@ -48,24 +52,41 @@ export function PeopleCard({ ownId }: { ownId: number }) {
           {access.waiting.map((email) => (
             <Person
               key={email}
-              picture={<MailIcon className="size-3.5" />}
+              avatar={
+                <Avatar size="lg">
+                  <AvatarFallback>
+                    <MailIcon className="size-4" />
+                  </AvatarFallback>
+                </Avatar>
+              }
               name={email}
-              detail="Čeká na první přihlášení"
+              detail={
+                <Badge variant="warning">
+                  <ClockIcon />
+                  Má přístup, čeká na první přihlášení
+                </Badge>
+              }
             >
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Odebrat ${email}`}
-                disabled={disallow.isPending}
-                onClick={() => disallow.mutate({ params: { path: { email } } })}
-              >
-                <XIcon />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost-destructive"
+                      size="icon-lg"
+                      aria-label={`Odebrat přístup: ${email}`}
+                      disabled={disallow.isPending}
+                      onClick={() => disallow.mutate({ params: { path: { email } } })}
+                    />
+                  }
+                >
+                  <UserXIcon />
+                </TooltipTrigger>
+                <TooltipContent>Odebrat přístup</TooltipContent>
+              </Tooltip>
             </Person>
           ))}
         </ul>
       )}
-      <AddPerson />
     </SettingsSection>
   );
 }
@@ -76,26 +97,24 @@ const describeAccess = (domain: string | null) =>
     : `Přihlásit se můžou lidé z tohoto seznamu a každý z ${domain}.`;
 
 function Person({
-  picture,
+  avatar,
   name,
   detail,
   badges,
   children,
 }: {
-  picture: ReactNode;
+  avatar: ReactNode;
   name: string;
-  detail: string;
+  detail: ReactNode;
   badges?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <li className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
-      <Avatar size="sm">
-        <AvatarFallback>{picture}</AvatarFallback>
-      </Avatar>
+    <li className="flex items-center gap-3.5 py-3 last:pb-0">
+      {avatar}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{name}</p>
-        <p className="truncate text-sm text-muted-foreground">{detail}</p>
+        <div className="mt-0.5 truncate text-sm text-muted-foreground">{detail}</div>
       </div>
       {badges}
       {children}
@@ -107,7 +126,6 @@ function AddPerson() {
   const allow = $api.useMutation("post", "/api/access/emails");
   return (
     <form
-      className="mt-4 flex flex-wrap items-end gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -123,13 +141,19 @@ function AddPerson() {
         );
       }}
     >
-      <div className="min-w-0 flex-1 basis-60">
-        <FormField label="E-mail účtu Google" name="email" type="email" autoComplete="off" />
-      </div>
-      <Button type="submit" variant="outline" disabled={allow.isPending}>
-        <UserPlusIcon />
-        Přidat člověka
-      </Button>
+      <FormField
+        label="E-mail účtu Google"
+        name="email"
+        type="email"
+        autoComplete="off"
+        placeholder="jmeno@gmail.com"
+        action={
+          <Button type="submit" disabled={allow.isPending}>
+            <UserPlusIcon />
+            Přidat
+          </Button>
+        }
+      />
     </form>
   );
 }

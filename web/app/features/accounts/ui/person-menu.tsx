@@ -35,7 +35,7 @@ export function PersonMenu({ person }: { person: Person }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label={`Možnosti: ${name}`} />}
+          render={<Button variant="ghost" size="icon-lg" aria-label={`Možnosti: ${name}`} />}
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>

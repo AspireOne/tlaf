@@ -221,6 +221,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the privacy policy says about this server. For anybody, so it needs no account. */
+        get: operations["getPrivacyFacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/server/settings": {
         parameters: {
             query?: never;
@@ -228,7 +245,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Administrators only, like everything about the server. */
+        /** Administrators only, like everything under /server. */
         get: operations["getServerSettings"];
         put?: never;
         post?: never;
@@ -539,6 +556,7 @@ export interface components {
             id: number;
             email: string;
             name: string;
+            pictureUrl: string | null;
             isAdmin: boolean;
         };
         NotePreferences: {
@@ -551,6 +569,14 @@ export interface components {
         Access: {
             domain: string | null;
             waiting: string[];
+        };
+        PrivacyFacts: {
+            operator: components["schemas"]["Operator"] | null;
+            audioDays: number;
+        };
+        Operator: {
+            name: string;
+            email: string;
         };
         ServerSettings: {
             audioDays: number;
@@ -595,6 +621,7 @@ export interface components {
             id: number;
             name: string;
             email: string;
+            pictureUrl: string | null;
         };
         Meeting: components["schemas"]["MeetingContent"] & {
             ownerName: string;
@@ -1076,6 +1103,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPrivacyFacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyFacts"];
+                };
             };
             /** @description The request failed. `code` says why. */
             default: {

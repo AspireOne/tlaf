@@ -10,11 +10,13 @@ import {
   jsonBody,
   jsonResponse,
   noContent,
+  nullable,
 } from "#/shared/http/openapi-helpers.ts";
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
+import type { Operator } from "#/shared/config.ts";
 import type { Database } from "#/shared/db/schema.ts";
 import type { ServiceChecks } from "./service-checks.ts";
 import type { Kysely } from "kysely";
@@ -42,11 +44,27 @@ const ServerStatusSchema = z
   })
   .openapi("ServerStatus");
 
+const PrivacyFactsSchema = z
+  .object({
+    /** Who answers for the data. Null while the server's environment does not say. */
+    operator: nullable(z.object({ name: z.string(), email: z.string() }).openapi("Operator")),
+    audioDays: z.int(),
+  })
+  .openapi("PrivacyFacts");
+
+const getPrivacyFactsRoute = createRoute({
+  method: "get",
+  path: "/privacy",
+  operationId: "getPrivacyFacts",
+  summary: "What the privacy policy says about this server. For anybody, so it needs no account.",
+  responses: { 200: jsonResponse(PrivacyFactsSchema, "The facts."), ...errorResponses },
+});
+
 const getServerSettingsRoute = createRoute({
   method: "get",
   path: "/server/settings",
   operationId: "getServerSettings",
-  summary: "Administrators only, like everything about the server.",
+  summary: "Administrators only, like everything under /server.",
   responses: { 200: jsonResponse(ServerSettingsSchema, "The settings."), ...errorResponses },
 });
 
@@ -81,13 +99,19 @@ export function createAdministrationRoutes({
   dataDir,
   sessions,
   serviceChecks,
+  operator,
 }: {
   db: Kysely<Database>;
   dataDir: string;
   sessions: Sessions;
   serviceChecks: ServiceChecks;
+  operator: Operator | null;
 }) {
   return createRouter()
+    .openapi(getPrivacyFactsRoute, async (c) => {
+      const { audioDays } = await readServerSettings(db);
+      return c.json({ operator, audioDays }, 200);
+    })
     .openapi(getServerSettingsRoute, async (c) => {
       await sessions.requireAdmin(c);
       const { audioDays, notesModel } = await readServerSettings(db);

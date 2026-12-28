@@ -29,7 +29,13 @@ const Email = z.string().trim().toLowerCase().pipe(z.email());
 const Name = z.string().trim().min(1).max(MAX_NAME_LENGTH);
 
 const UserSchema = z
-  .object({ id: z.int(), email: z.string(), name: z.string(), isAdmin: z.boolean() })
+  .object({
+    id: z.int(),
+    email: z.string(),
+    name: z.string(),
+    pictureUrl: z.string().nullable(),
+    isAdmin: z.boolean(),
+  })
   .openapi("User");
 
 const PersonSchema = UserSchema.extend({
@@ -215,7 +221,7 @@ export function createAccountsRoutes({ db, sessions, allowedDomain, now }: Accou
       await sessions.requireAdmin(c);
       const users = await db
         .selectFrom("user")
-        .select(["id", "email", "name", "isAdmin", "deactivatedAt"])
+        .select(["id", "email", "name", "pictureUrl", "isAdmin", "deactivatedAt"])
         .orderBy((eb) => eb("deactivatedAt", "is not", null))
         .orderBy("name")
         .execute();

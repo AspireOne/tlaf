@@ -16,6 +16,7 @@ import { logger } from "#/shared/logger.ts";
 import type { GoogleClient } from "#/features/accounts/google-client.ts";
 import type { ServiceChecks } from "#/features/administration/service-checks.ts";
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
+import type { Operator } from "#/shared/config.ts";
 import type { Database } from "#/shared/db/schema.ts";
 import type { Clock } from "#/shared/time.ts";
 import type { ErrorHandler, MiddlewareHandler } from "hono";
@@ -28,11 +29,12 @@ const API_PREFIX = "/api";
 const WEB_ASSETS_PATH = "/assets/*";
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
-/** Everything comes from this server. Only styles may be inline: the UI components need that. */
+/** Everything comes from this server, except people's pictures, which come from Google. Only styles
+ * may be inline: the UI components need that. */
 const CONTENT_SECURITY_POLICY = {
   defaultSrc: ["'self'"],
   styleSrc: ["'self'", "'unsafe-inline'"],
-  imgSrc: ["'self'", "data:"],
+  imgSrc: ["'self'", "data:", "https://*.googleusercontent.com"],
   fontSrc: ["'self'", "data:"],
   objectSrc: ["'none'"],
   baseUri: ["'none'"],
@@ -53,6 +55,8 @@ export type AppDependencies = {
   google: GoogleClient;
   /** Everybody from this Google Workspace domain may sign in; null for nobody. */
   allowedDomain: string | null;
+  /** Who the privacy policy names; null while nobody is set. */
+  operator: Operator | null;
   now: Clock;
 };
 

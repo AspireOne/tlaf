@@ -15,8 +15,7 @@ export function ExtensionStatus() {
   if (extension == null) return null;
   return (
     <Link
-      to="/settings"
-      hash="extension"
+      to="/settings/extension"
       className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-lg:hidden"
     >
       <span

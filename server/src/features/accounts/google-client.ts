@@ -15,6 +15,8 @@ export type GoogleIdentity = {
   email: string;
   isEmailVerified: boolean;
   name: string;
+  /** Where their browser and those of colleagues load their picture from. */
+  pictureUrl: string | null;
   /** The Google Workspace that manages the account. Null for a personal account, even one with a
    * company's email address. */
   domain: string | null;
@@ -40,6 +42,7 @@ const ClaimsSchema = z.object({
   email: z.string().toLowerCase(),
   email_verified: z.boolean(),
   name: z.string().optional(),
+  picture: z.string().optional(),
   hd: z.string().toLowerCase().optional(),
 });
 
@@ -91,6 +94,7 @@ export function createGoogleClient({
         email: claims.email,
         isEmailVerified: claims.email_verified,
         name: claims.name ?? claims.email,
+        pictureUrl: claims.picture ?? null,
         domain: claims.hd ?? null,
       };
     },

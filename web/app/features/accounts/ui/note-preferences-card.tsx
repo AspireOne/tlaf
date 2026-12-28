@@ -1,8 +1,10 @@
+import { useBlocker } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Label } from "@/shared/ui/label";
 import { SettingsSection } from "@/shared/ui/settings-section";
 import { Textarea } from "@/shared/ui/textarea";
@@ -18,14 +20,36 @@ export function NotePreferencesCard() {
   const save = $api.useMutation("put", "/api/me/note-preferences", {
     onSuccess: () => {
       setDraft({});
-      toast.success("Uloženo. Platí pro všechny další zápisy.");
+      toast.success("Uloženo");
     },
   });
   const id = useId();
+  const isChanged =
+    data != null &&
+    ((draft.glossary ?? data.glossary) !== data.glossary ||
+      (draft.noteInstructions ?? data.noteInstructions) !== data.noteInstructions);
+  const leaving = useBlocker({
+    // Signing out has already happened by the time it changes the page.
+    shouldBlockFn: ({ next }) => isChanged && next.routeId !== "/sign-in",
+    enableBeforeUnload: isChanged,
+    withResolver: true,
+  });
   const change = (changed: Partial<NotePreferences>) => setDraft({ ...draft, ...changed });
   return (
-    <SettingsSection title="Zápisy" description="Podle toho se píšou zápisy z vašich schůzek.">
+    <SettingsSection
+      title="Zápisy"
+      description="Podle toho se píšou zápisy z vašich schůzek."
+      footer={
+        <>
+          Platí pro nové a přegenerované zápisy.
+          <Button type="submit" form={id} disabled={!isChanged || save.isPending}>
+            Uložit
+          </Button>
+        </>
+      }
+    >
       <form
+        id={id}
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
@@ -66,14 +90,15 @@ export function NotePreferencesCard() {
             Jak podrobně, jakým stylem a na co se zaměřit. Nemusíte vyplňovat nic.
           </p>
         </div>
-        <Button
-          type="submit"
-          className="self-start"
-          disabled={Object.keys(draft).length === 0 || save.isPending}
-        >
-          Uložit
-        </Button>
       </form>
+      <ConfirmDialog
+        target={leaving.status === "blocked" ? leaving : null}
+        onClose={() => leaving.reset?.()}
+        title={() => "Zahodit neuložené změny?"}
+        description="Slovník nebo pokyny jste změnili, ale neuložili."
+        confirmLabel="Zahodit změny"
+        onConfirm={async ({ proceed }) => Promise.resolve(proceed())}
+      />
     </SettingsSection>
   );
 }

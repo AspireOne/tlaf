@@ -1,40 +1,58 @@
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { readField } from "@/features/accounts/lib/read-field";
 import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { SettingsSection } from "@/shared/ui/settings-section";
+import { UserAvatar } from "@/shared/ui/user-avatar";
 
 import { FormField } from "./form-field";
+import { GoogleLogo } from "./google-logo";
+
+import type { components } from "@generated/api/schema";
 
 /** One's own name. */
-export function AccountCard({ name, email }: { name: string; email: string }) {
+export function AccountCard({ user }: { user: components["schemas"]["User"] }) {
+  const { name, email } = user;
+  const [draft, setDraft] = useState(name);
   const rename = $api.useMutation("put", "/api/me/name", {
-    onSuccess: () => toast.success("Jméno je změněné"),
+    onSuccess: () => toast.success("Uloženo"),
   });
   return (
-    <SettingsSection title="Účet" description={`Přihlašujete se účtem Google ${email}.`}>
+    <SettingsSection
+      title="Účet"
+      description="Takhle vás uvidí ostatní."
+      action={
+        <div className="flex h-9 min-w-0 items-center gap-2.5 rounded-lg border px-3 text-sm [&>svg]:size-4 [&>svg]:shrink-0">
+          <GoogleLogo />
+          <span className="sr-only">Přihlášeno účtem Google</span>
+          <span className="truncate">{email}</span>
+        </div>
+      }
+    >
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex items-start gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          rename.mutate({ body: { name: readField(new FormData(event.currentTarget), "name") } });
+          rename.mutate({ body: { name: draft } });
         }}
       >
-        <div className="min-w-0 flex-1 basis-60">
+        <UserAvatar user={user} tone="own" size="xl" className="max-sm:hidden" />
+        <div className="min-w-0 flex-1">
           <FormField
-            // Starts over with the saved name.
-            key={name}
             label="Jméno a příjmení"
-            name="name"
+            hint="Mějte ho stejné jako v Google Meet. Podle něj se poznají vaše úkoly."
             autoComplete="name"
             maxLength={100}
-            defaultValue={name}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            action={
+              <Button type="submit" disabled={draft.trim() === name || rename.isPending}>
+                Uložit
+              </Button>
+            }
           />
         </div>
-        <Button type="submit" variant="outline" disabled={rename.isPending}>
-          Změnit jméno
-        </Button>
       </form>
     </SettingsSection>
   );

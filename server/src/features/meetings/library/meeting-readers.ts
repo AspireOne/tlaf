@@ -22,7 +22,7 @@ export async function readersOf(db: Kysely<Database>, meetingIds: readonly strin
   const readers = await db
     .selectFrom("meetingReader")
     .innerJoin("user", "user.id", "meetingReader.userId")
-    .select(["meetingReader.meetingId", "user.id", "user.name", "user.email"])
+    .select(["meetingReader.meetingId", "user.id", "user.name", "user.email", "user.pictureUrl"])
     .where("meetingReader.meetingId", "in", meetingIds)
     .orderBy("user.name")
     .execute();
@@ -33,7 +33,7 @@ export async function readersOf(db: Kysely<Database>, meetingIds: readonly strin
 export async function listColleagues(db: Kysely<Database>, ownerId: number, meetingId: string) {
   const people = await db
     .selectFrom("user")
-    .select(["id", "name", "email", "deactivatedAt"])
+    .select(["id", "name", "email", "pictureUrl", "deactivatedAt"])
     .orderBy("name")
     .execute();
   const participants = await db
@@ -45,11 +45,12 @@ export async function listColleagues(db: Kysely<Database>, ownerId: number, meet
   const namesakes = Map.groupBy(people, ({ name }) => nameKey(name));
   return people
     .filter(({ id, deactivatedAt }) => id !== ownerId && deactivatedAt == null)
-    .map(({ id, name, email }) => {
+    .map(({ id, name, email, pictureUrl }) => {
       const key = nameKey(name);
       // Of two people with the same name, nobody can tell which one it was. One of them may well
       // be the owner, whom Meet shows too.
-      return { id, name, email, wasInCall: inCall.has(key) && namesakes.get(key)?.length === 1 };
+      const wasInCall = inCall.has(key) && namesakes.get(key)?.length === 1;
+      return { id, name, email, pictureUrl, wasInCall };
     });
 }
 

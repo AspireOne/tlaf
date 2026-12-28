@@ -7,27 +7,37 @@ import { z } from "zod";
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
 
-const envSchema = z.object({
-  // Unset, the server listens on every interface, as the container needs.
-  HOST: optional(z.union([z.ipv4(), z.ipv6(), z.hostname()])),
-  PORT: z.coerce.number().int().positive().default(3300),
-  DATA_DIR: z
-    .string()
-    .min(1)
-    .default(join(import.meta.dirname, "../../../data")),
-  // The built web app (`web/dist`). In development Vite serves it instead.
-  WEB_DIST_DIR: optional(
-    z
+const envSchema = z
+  .object({
+    // Unset, the server listens on every interface, as the container needs.
+    HOST: optional(z.union([z.ipv4(), z.ipv6(), z.hostname()])),
+    PORT: z.coerce.number().int().positive().default(3300),
+    DATA_DIR: z
       .string()
-      .refine((dir) => existsSync(join(dir, "index.html")), "No index.html in WEB_DIST_DIR"),
-  ),
-  PUBLIC_URL: z.url({ protocol: /^https?$/u }).default("http://localhost:5300"),
-  STT_URL: z.url({ protocol: /^https?$/u }).default("http://127.0.0.1:8100"),
-  DEEPSEEK_API_KEY: z.string().min(1, "Summaries need a DeepSeek API key"),
-  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1, "Signing in needs a Google OAuth client"),
-  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1, "Signing in needs a Google OAuth client"),
-  GOOGLE_OAUTH_ALLOWED_DOMAIN: optional(z.hostname().toLowerCase()),
-});
+      .min(1)
+      .default(join(import.meta.dirname, "../../../data")),
+    // The built web app (`web/dist`). In development Vite serves it instead.
+    WEB_DIST_DIR: optional(
+      z
+        .string()
+        .refine((dir) => existsSync(join(dir, "index.html")), "No index.html in WEB_DIST_DIR"),
+    ),
+    PUBLIC_URL: z.url({ protocol: /^https?$/u }).default("http://localhost:5300"),
+    STT_URL: z.url({ protocol: /^https?$/u }).default("http://127.0.0.1:8100"),
+    DEEPSEEK_API_KEY: z.string().min(1, "Summaries need a DeepSeek API key"),
+    GOOGLE_OAUTH_CLIENT_ID: z.string().min(1, "Signing in needs a Google OAuth client"),
+    GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1, "Signing in needs a Google OAuth client"),
+    GOOGLE_OAUTH_ALLOWED_DOMAIN: optional(z.hostname().toLowerCase()),
+    OPERATOR_NAME: optional(z.string().trim().min(1)),
+    OPERATOR_EMAIL: optional(z.email()),
+  })
+  .refine(
+    (env) => (env.OPERATOR_NAME == null) === (env.OPERATOR_EMAIL == null),
+    "Set both OPERATOR_NAME and OPERATOR_EMAIL, or neither",
+  );
+
+/** Who answers for the personal data on this server. The privacy policy names them. */
+export type Operator = { name: string; email: string };
 
 /** What differs per machine, and secrets. Everything tunable lives in `settings/settings.ts`. */
 export type Config = {
@@ -47,11 +57,14 @@ export type Config = {
   /** Everybody from this Google Workspace domain may sign in. Null lets in only people added in
    * the app. */
   allowedDomain: string | null;
+  /** Null until somebody fills it in. The privacy policy is incomplete without it. */
+  operator: Operator | null;
 };
 
 /** Reads the configuration from the environment and fails fast on invalid values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = envSchema.parse(env);
+  const { OPERATOR_NAME: name, OPERATOR_EMAIL: email } = parsed;
   return {
     host: parsed.HOST ?? null,
     port: parsed.PORT,
@@ -63,5 +76,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleClientId: parsed.GOOGLE_OAUTH_CLIENT_ID,
     googleClientSecret: parsed.GOOGLE_OAUTH_CLIENT_SECRET,
     allowedDomain: parsed.GOOGLE_OAUTH_ALLOWED_DOMAIN ?? null,
+    operator: name != null && email != null ? { name, email } : null,
   };
 }

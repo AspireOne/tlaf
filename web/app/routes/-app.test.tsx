@@ -40,7 +40,19 @@ test("somebody without an account can read what happens to recordings", async ()
 
   await userEvent.click(await screen.findByRole("link", { name: "Zásady ochrany soukromí" }));
 
-  expect(await screen.findByRole("heading", { name: "Co se posílá do DeepSeeku" })).toBeVisible();
+  expect(await screen.findByText(/Firma s\.r\.o\./u)).toBeVisible();
+  expect(screen.getByText(/po 30 dnech/u)).toBeVisible();
+});
+
+test("the privacy policy admits that nobody has filled in who runs the server", async () => {
+  apiMockServer.use(
+    http.get("/api/privacy", ({ response }) =>
+      response(200).json({ operator: null, audioDays: 365 }),
+    ),
+  );
+  renderApp("/privacy");
+
+  expect(await screen.findByText("Provozovatel není uvedený")).toBeVisible();
 });
 
 test("coming back from Google leads on to the page somebody wanted", async () => {
@@ -367,8 +379,8 @@ test("the access of a link changes again only once the last change is confirmed"
 });
 
 test("the owner adds somebody from the call, picks another by name, and removes them", async () => {
-  const radim = { id: 2, name: "Radim Novotný", email: "radim@example.com" };
-  const marek = { id: 3, name: "Marek Kazda", email: "marek@example.com" };
+  const radim = { id: 2, name: "Radim Novotný", email: "radim@example.com", pictureUrl: null };
+  const marek = { id: 3, name: "Marek Kazda", email: "marek@example.com", pictureUrl: null };
   const added = new Set<number>();
   const people = [radim, marek];
   apiMockServer.use(
@@ -435,7 +447,7 @@ test("a colleague's meeting is for reading, and can be taken off the list", asyn
 
 test("people can be removed even when the list of colleagues does not load", async () => {
   const removed = vi.fn();
-  const reader = { id: 2, name: "Radim Novotný", email: "radim@example.com" };
+  const reader = { id: 2, name: "Radim Novotný", email: "radim@example.com", pictureUrl: null };
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>
       response(200).json({ ...MEETING, share: { ...SHARE, readers: [reader] } }),
