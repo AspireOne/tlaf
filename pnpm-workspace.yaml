@@ -7,6 +7,7 @@ packages:
 
 # Versions shared by more than one workspace package.
 catalog:
+  "@fontsource-variable/bricolage-grotesque": ^6.0.0
   "@fontsource-variable/figtree": ^5.2.10
   "@types/node": ^26.6.11
   # TypeScript 7 (native) provides `tsc`. The `typescript` name resolves to the TypeScript 6

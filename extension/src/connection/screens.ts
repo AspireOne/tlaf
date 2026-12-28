@@ -1,4 +1,4 @@
-import { button, element } from "#/shared/elements.ts";
+import { button, element, icon } from "#/shared/elements.ts";
 import { isUnencrypted } from "#/shared/server-address.ts";
 import { UPLOAD_PROBLEMS } from "#/shared/texts.ts";
 
@@ -7,7 +7,13 @@ import type { Backlog, ConnectReply, ServerStatus } from "#/shared/messages.ts";
 type ConnectFailure = Extract<ConnectReply, { ok: false }>["reason"];
 
 export type Screen =
-  | { view: "address"; text: string; isInvalid: boolean }
+  | {
+      view: "address";
+      text: string;
+      isInvalid: boolean;
+      /** The extension is connected, so there is something to go back to. */
+      canCancel: boolean;
+    }
   | {
       view: "confirm";
       server: string;
@@ -17,12 +23,14 @@ export type Screen =
       isBusy: boolean;
     }
   /** `status` is null until the server has answered. */
-  | { view: "connected"; server: string; status: ServerStatus | null };
+  | { view: "connected"; server: string; status: ServerStatus | null; isCopied: boolean };
 
 export type Handlers = {
-  onAddress: (text: string) => void;
+  onAddress: (text: string, canCancel: boolean) => void;
   onConnect: (server: string, replaces: string | null) => void;
-  onChange: (text: string) => void;
+  onChange: (text: string, canCancel: boolean) => void;
+  onCancel: () => void;
+  onCopy: (server: string) => void;
   onAllow: (server: string) => void;
   onRetry: () => void;
   onDisconnect: () => void;
@@ -59,8 +67,8 @@ export function drawScreen(area: HTMLElement, screen: Screen, handlers: Handlers
 }
 
 function addressForm(
-  { text, isInvalid }: Extract<Screen, { view: "address" }>,
-  { onAddress }: Handlers,
+  { text, isInvalid, canCancel }: Extract<Screen, { view: "address" }>,
+  { onAddress, onCancel }: Handlers,
 ): Node[] {
   const input = document.createElement("input");
   Object.assign(input, { id: "address", value: text, placeholder: "https://tlaf.example.com" });
@@ -81,10 +89,17 @@ function addressForm(
     input.setAttribute("aria-describedby", error.id);
     form.append(error);
   }
-  form.append(element("div", "actions", next));
+  form.append(
+    element(
+      "div",
+      "actions footer",
+      next,
+      ...(canCancel ? [button("Zrušit", onCancel, "quiet")] : []),
+    ),
+  );
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    onAddress(input.value);
+    onAddress(input.value, canCancel);
   });
   return [
     element("h1", "", "Připojte rozšíření k serveru"),
@@ -99,7 +114,7 @@ function addressForm(
 
 function confirmation(
   { server, replaces, failure, isBusy }: Extract<Screen, { view: "confirm" }>,
-  { onConnect, onChange }: Handlers,
+  { onConnect, onChange, onCancel }: Handlers,
 ): Node[] {
   const isRisky = isUnencrypted(server);
   const verb = isRisky ? "Připojit bez šifrování" : "Připojit";
@@ -140,16 +155,19 @@ function confirmation(
     ...(failure == null ? [] : [alert(FAILURES[failure])]),
     element(
       "div",
-      "actions",
+      "actions footer",
       connect,
-      ...(isBusy ? [] : [button("Zadat jinou adresu", () => onChange(server), "outline")]),
+      ...(isBusy
+        ? []
+        : [button("Zadat jinou adresu", () => onChange(server, replaces != null), "outline")]),
+      ...(isBusy || replaces == null ? [] : [button("Zrušit", onCancel, "quiet")]),
     ),
   ];
 }
 
 function connection(
-  { server, status }: Extract<Screen, { view: "connected" }>,
-  { onAllow, onRetry, onChange, onDisconnect }: Handlers,
+  { server, status, isCopied }: Extract<Screen, { view: "connected" }>,
+  { onAllow, onRetry, onChange, onDisconnect, onCopy }: Handlers,
 ): Node[] {
   const open = (label: string) => link(label, server, "primary");
   const retry = button("Zkusit znovu", onRetry, "primary");
@@ -166,20 +184,24 @@ function connection(
     status == null ? "Zjišťuji, jestli odpovídá…" : STATUSES[status],
   );
   news.role = "status";
+  const copy = button("", () => onCopy(server), "icon");
+  copy.title = isCopied ? "Zkopírováno" : "Zkopírovat adresu";
+  copy.ariaLabel = copy.title;
+  copy.append(icon(isCopied ? "check" : "copy"));
   news.dataset["tone"] = status == null ? "busy" : status === "ready" ? "good" : "trouble";
   return [
     element("h1", "", "Rozšíření je připojené k serveru"),
-    address(server),
+    element("div", "address", element("span", "", server), copy),
     news,
     ...(isUnencrypted(server)
       ? [element("p", "note", "Spojení není šifrované. Nahrávejte jen v síti, které věříte.")]
       : []),
     element(
       "div",
-      "actions",
+      "actions footer",
       ...(status == null ? [] : [solution[status]]),
-      button("Změnit server", () => onChange(""), "outline"),
-      button("Odpojit", onDisconnect, "outline"),
+      button("Změnit server", () => onChange("", true), "outline"),
+      button("Odpojit", onDisconnect, "quiet"),
     ),
   ];
 }

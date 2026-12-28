@@ -15,10 +15,14 @@ const PROJECT = join(import.meta.dirname, "..");
 const customOutput = process.argv[2];
 const OUTPUT = customOutput ?? join(PROJECT, "dist");
 const ARCHIVE = join(PROJECT, "../web/public/tlaf-extension.zip");
-/** The web app's font. */
+/** The web app's fonts. */
 const FONTS = [
   import.meta.resolve("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2"),
   import.meta.resolve("@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2"),
+  import.meta
+    .resolve("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2"),
+  import.meta
+    .resolve("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-ext-wght-normal.woff2"),
 ].map((url) => fileURLToPath(url));
 
 const MEET = "https://meet.google.com/*";

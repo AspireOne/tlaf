@@ -150,7 +150,12 @@ test("an unencrypted connection to another computer needs an informed yes", asyn
   expect(await page.getByRole("button").allTextContents()).toEqual([
     "Připojit bez šifrování",
     "Zadat jinou adresu",
+    "Zrušit",
   ]);
+  await page.getByRole("button", { name: "Zadat jinou adresu" }).click();
+  await page.getByRole("button", { name: "Zrušit" }).click();
+  await page.getByText("Rozšíření je připojené").waitFor();
+  expect(await readServer(context)).toBe(server.url);
 });
 
 test("no website can put the page that connects into a frame", async () => {

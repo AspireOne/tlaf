@@ -183,6 +183,9 @@ settings:
 
 catalogs:
   default:
+    '@fontsource-variable/bricolage-grotesque':
+      specifier: ^6.0.0
+      version: 6.0.0
     '@fontsource-variable/figtree':
       specifier: ^5.2.10
       version: 5.3.1
@@ -272,6 +275,9 @@ importers:
 
   extension:
     dependencies:
+      '@fontsource-variable/bricolage-grotesque':
+        specifier: 'catalog:'
+        version: 6.0.0
       '@fontsource-variable/figtree':
         specifier: 'catalog:'
         version: 5.3.1
@@ -369,7 +375,7 @@ importers:
         specifier: ^1.9.0
         version: 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/bricolage-grotesque':
-        specifier: ^6.0.0
+        specifier: 'catalog:'
         version: 6.0.0
       '@fontsource-variable/figtree':
         specifier: 'catalog:'

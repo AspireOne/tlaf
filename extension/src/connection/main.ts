@@ -10,23 +10,30 @@ import { drawBacklogs, drawScreen, type Handlers, type Screen } from "./screens.
 const SERVER_PARAMETER = "server";
 /** The server can go down or come back, and recordings for others arrive, while people look. */
 const REFRESH_MS = 3000;
+/** The copy button says for this long that it worked. */
+const COPIED_MS = 2000;
 
 const main = document.querySelector("main") ?? document.body;
 const screenArea = document.createElement("section");
 const backlogArea = document.createElement("section");
 main.append(screenArea, backlogArea);
 
-let screen: Screen = { view: "address", text: "", isInvalid: false };
+let screen: Screen = { view: "address", text: "", isInvalid: false, canCancel: false };
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
 const handlers: Handlers = {
-  onAddress(text) {
+  onAddress(text, canCancel) {
     const server = parseServer(text);
-    if (server == null) show({ view: "address", text, isInvalid: true });
+    if (server == null) show({ view: "address", text, isInvalid: true, canCancel });
     else void readServer().then((current) => showServer(server, current));
   },
   onConnect: (server, replaces) => void connect(server, replaces),
-  onChange: (text) => show({ view: "address", text, isInvalid: false }),
+  onChange: (text, canCancel) => show({ view: "address", text, isInvalid: false, canCancel }),
+  onCancel() {
+    forgetNamedServer();
+    void showConnected();
+  },
+  onCopy: (server) => void copy(server),
   onAllow: (server) => void allow(server).then(refresh),
   onRetry: () => void showConnected(),
   onDisconnect: () => void sendToBackground({ type: "disconnect" }),
@@ -46,8 +53,9 @@ function showServer(server: string, current: string | null): void {
 
 async function showConnected(): Promise<void> {
   const server = await readServer();
-  if (server == null) show({ view: "address", text: "", isInvalid: false });
-  else show({ view: "connected", server, status: null });
+  if (server == null) {
+    show({ view: "address", text: "", isInvalid: false, canCancel: false });
+  } else show({ view: "connected", server, status: null, isCopied: false });
   await refresh();
 }
 
@@ -61,9 +69,20 @@ async function connect(server: string, replaces: string | null): Promise<void> {
     show({ ...confirm, failure: reply.reason, isBusy: false });
     return;
   }
-  // A reload must not ask again.
-  history.replaceState(null, "", location.pathname);
+  forgetNamedServer();
   await showConnected();
+}
+
+/** A reload must not ask again. */
+const forgetNamedServer = () => history.replaceState(null, "", location.pathname);
+
+async function copy(server: string): Promise<void> {
+  await navigator.clipboard.writeText(server);
+  const showCopied = (isCopied: boolean) => {
+    if (screen.view === "connected") show({ ...screen, isCopied });
+  };
+  showCopied(true);
+  setTimeout(() => showCopied(false), COPIED_MS);
 }
 
 /** Lets the browser ask people. Must come right after their click. */
@@ -78,7 +97,9 @@ async function refresh(): Promise<void> {
   const state = await sendToBackground<ConnectionState | null>({ type: "read-connection" });
   if (state != null) {
     const { connected, backlogs } = state;
-    if (screen.view === "connected" && connected != null) show({ view: "connected", ...connected });
+    if (screen.view === "connected" && connected != null) {
+      show({ ...screen, ...connected });
+    }
     drawBacklogs(backlogArea, backlogs, handlers);
   }
   // Only one, however many refreshes met.
