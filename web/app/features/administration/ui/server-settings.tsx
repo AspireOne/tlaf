@@ -4,8 +4,9 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { $api } from "@/shared/api/client";
-import { formatDate, formatGigabytes } from "@/shared/lib/format";
+import { formatDate, formatDecimal, formatGigabytes } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
+import { ChoiceList } from "@/shared/ui/choice-list";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -101,7 +102,21 @@ const toOptions = <Id extends string>(models: readonly { id: Id; name: string }[
   models.map(({ id, name }) => ({ value: id, label: name }));
 
 const NOTES_MODELS = toOptions(settings.summary.models);
-const TRANSCRIPTION_MODELS = toOptions(settings.transcription.models);
+
+const SPEECH_MODELS = settings.transcription.models;
+
+/** docs/speech-model.md has the measurements behind it. */
+const SPEECH_MODEL_NOTES: Record<(typeof SPEECH_MODELS)[number]["id"], string> = {
+  "fluid-speech-pro": "V češtině dělal nejméně chyb a potřebuje nejméně paměti.",
+  "parakeet-ultra": "Podobně přesný jako Fluid.",
+  canary: "Vždycky píše česky, ale dělá víc chyb, hlavně v hluku.",
+};
+
+const TRANSCRIPTION_MODELS = SPEECH_MODELS.map(({ id, name, memoryGb, speed }) => ({
+  value: id,
+  label: name,
+  description: `${SPEECH_MODEL_NOTES[id]} Paměť asi ${formatDecimal(memoryGb)}\u00A0GB, rychlost ${formatDecimal(speed.laptop)}× řeč na notebooku, ${formatDecimal(speed.raspberryPi)}× na Raspberry Pi\u00A05.`,
+}));
 
 function TranscriptionModel() {
   const { data, save } = useServerSettings();
@@ -111,11 +126,11 @@ function TranscriptionModel() {
       description="Platí pro nové schůzky. U hotové schůzky ho vyberete při přegenerování přepisu."
     >
       {data != null && (
-        <SegmentedControl
+        <ChoiceList
           label="Model pro přepis"
-          options={TRANSCRIPTION_MODELS}
+          choices={TRANSCRIPTION_MODELS}
           value={data.transcriptionModel}
-          disabled={save.isPending}
+          isSaving={save.isPending}
           onValueChange={(transcriptionModel) => save.mutate({ body: { transcriptionModel } })}
         />
       )}

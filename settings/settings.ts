@@ -81,12 +81,15 @@ export const settings = {
   transcription: {
     /** What administrators choose from in the app; docs/speech-model.md compares them. The first
      * one stands in for a chosen one that is not here anymore. The id is stored, so keep it;
-     * `name` is what people see. The rest is a model type known to onnx-asr and the Hugging Face
-     * files to run it with. */
+     * `name` is what people see, with the `memoryGb` it takes at most and how many times faster
+     * than speech it is on a laptop and on a Raspberry Pi 5. The rest is a model type known to
+     * onnx-asr and the Hugging Face files to run it with. */
     models: [
       {
         id: "fluid-speech-pro",
         name: "Fluid Speech Pro",
+        memoryGb: 1.3,
+        speed: { laptop: 9.3, raspberryPi: 5.6 },
         model: "nemo-conformer-tdt",
         repository: "rhasspy/fluid-speech-pro-onnx-int8",
         revision: "b44d4b4a84034f9e65b2a34a8333ea1b518c201e",
@@ -95,6 +98,8 @@ export const settings = {
       {
         id: "parakeet-ultra",
         name: "Parakeet Ultra",
+        memoryGb: 1.7,
+        speed: { laptop: 9.4, raspberryPi: 2.1 },
         model: "nemo-conformer-tdt",
         repository: "marcosremar2/parakeet-ultra-onnx",
         revision: "273a0a876ef9fe98434a246aaeaee8951f5e0025",
@@ -103,6 +108,8 @@ export const settings = {
       {
         id: "canary",
         name: "Canary",
+        memoryGb: 2,
+        speed: { laptop: 4.9, raspberryPi: 1.1 },
         model: "nemo-canary-1b-v2",
         repository: "istupakov/canary-1b-v2-onnx",
         revision: "7a5091cce4a32c051058999c6316c2376f81bd08",

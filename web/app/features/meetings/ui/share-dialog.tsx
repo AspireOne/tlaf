@@ -5,6 +5,7 @@ import { describeShare } from "@/features/meetings/lib/share-access";
 import { $api } from "@/shared/api/client";
 import { copyText } from "@/shared/lib/copy-text";
 import { Button } from "@/shared/ui/button";
+import { ChoiceList } from "@/shared/ui/choice-list";
 import {
   Dialog,
   DialogContent,
@@ -15,7 +16,6 @@ import {
 } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Notice } from "@/shared/ui/notice";
-import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 
 import { ShareReaders } from "./share-readers";
 
@@ -73,32 +73,17 @@ export function ShareDialog({
         <h3 id="share-link-access" className="-mb-2 font-medium">
           Odkaz
         </h3>
-        <RadioGroup
-          aria-labelledby="share-link-access"
+        {/* A change that waits is lost with the page, and would leave a link open that its owner has
+            just closed. So the list takes no other one meanwhile. */}
+        <ChoiceList
+          labelledBy="share-link-access"
+          choices={ACCESS}
           value={access}
-          // One change at a time. Two at once could arrive the other way round, and one that waits
-          // is lost with the page: either would leave a link open that its owner has just closed.
-          readOnly={setAccess.isPending}
-          aria-busy={setAccess.isPending}
-          onValueChange={(value: Share["access"]) =>
+          isSaving={setAccess.isPending}
+          onValueChange={(value) =>
             setAccess.mutate({ params: { path: { meetingId } }, body: { access: value } })
           }
-          className="gap-1 transition-opacity aria-busy:opacity-60"
-        >
-          {ACCESS.map(({ value, label, description }) => (
-            <label
-              key={value}
-              htmlFor={`access-${value}`}
-              className="flex cursor-pointer gap-3 rounded-lg p-2.5 hover:bg-muted has-data-checked:bg-muted"
-            >
-              <RadioGroupItem id={`access-${value}`} value={value} className="mt-1" />
-              <span>
-                <span className="block font-medium">{label}</span>
-                <span className="block text-sm text-muted-foreground">{description}</span>
-              </span>
-            </label>
-          ))}
-        </RadioGroup>
+        />
         {/* What the server has confirmed, not what was just picked. */}
         <CopyLinkButton url={share.url} disabled={!describeShare(share).isShared} />
       </DialogContent>

@@ -149,6 +149,22 @@ test("a backup that stopped being made is pointed out", async () => {
   expect(await screen.findByText(overdue)).toBeVisible();
 });
 
+test("choosing another speech model saves only that", async () => {
+  signInAsAdmin();
+  const saved = vi.fn();
+  apiMockServer.use(
+    http.patch("/api/server/settings", async ({ request, response }) => {
+      saved(await request.json());
+      return response(204).empty();
+    }),
+  );
+  renderApp("/settings/server");
+
+  await userEvent.click(await screen.findByRole("radio", { name: /^Canary/u }));
+
+  await waitFor(() => expect(saved.mock.calls).toEqual([[{ transcriptionModel: "canary" }]]));
+});
+
 test("keeping audio for a shorter time deletes some now, so it asks first", async () => {
   signInAsAdmin();
   const saved = vi.fn();

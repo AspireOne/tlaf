@@ -44,6 +44,9 @@ export const formatDate = (instant: string) => DAY_WITH_YEAR.format(new Date(ins
 export const formatGigabytes = (bytes: number) =>
   `${Math.round(bytes / 1e9).toLocaleString(LOCALE)}\u00A0GB`;
 
+/** "1,3" */
+export const formatDecimal = (value: number) => value.toLocaleString(LOCALE);
+
 export const formatTime = (instant: string) => TIME.format(new Date(instant));
 
 /** A position in a recording: "4:07", "1:02:33". */

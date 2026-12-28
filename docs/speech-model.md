@@ -14,7 +14,17 @@ Fluid was chosen in December 2026, on four threads of a Ryzen 7 7735HS. The clip
 
 The app uses another 8-bit file of Parakeet Ultra than the table, because `onnx-asr` cannot load that one from its repository. On 40 other clips it did as well as Fluid: 8.1 % against 7.4 % clean, 26.2 % against 27.7 % in heavier noise than above.
 
-The last three were measured on some of the clips only. Their full-size versions can be much better: the 8-bit file, not the model, ruins Parakeet v3. CzechSpeech is good too, but its licence forbids commercial use.
+On a Raspberry Pi 5, 40 seconds of FLEURS on four threads, one run of each file that the app uses:
+
+| Model            | Speed      | Memory |
+| ---------------- | ---------- | ------ |
+| Fluid Speech Pro | 5.6 × real | 0.9 GB |
+| Parakeet Ultra   | 2.1 × real | 1.7 GB |
+| Canary           | 1.1 × real | 2.0 GB |
+
+Canary ran at the 2 GB it was allowed there, so it may want more, and it cannot keep up with two people talking at once.
+
+In the first table, the last three were measured on some of the clips only. Their full-size versions can be much better: the 8-bit file, not the model, ruins Parakeet v3. CzechSpeech is good too, but its licence forbids commercial use.
 
 **Fluid and Parakeet recognize the language by themselves and cannot be told.** One or two words in noise sometimes come out in English or, in 2 of 800 clips, in Russian letters. The model that writes the notes sees through that. Canary always writes Czech, but gets more of these clips wrong.
 
@@ -41,6 +51,6 @@ The worker often runs on the computer that is in the call, so a quarter of the l
 
 ## Changing it
 
-- `settings.transcription.models` lists what the app offers, each with its repository and revision. The model type must be one that the version of `onnx-asr` pinned in `stt/pyproject.toml` knows.
+- `settings.transcription.models` lists what the app offers, each with its repository, revision and the figures that administrators see. The model type must be one that the version of `onnx-asr` pinned in `stt/pyproject.toml` knows.
 - **Measure the exact file.** Two 8-bit versions of one model can differ several times over, without any error. Try noisy clips too: that is where the bad ones fall apart.
 - Mind the longest audio a model accepts. Canary takes 40 seconds, so `maxSegmentSeconds` must stay below that.
