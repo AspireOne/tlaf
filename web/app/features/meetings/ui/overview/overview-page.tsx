@@ -74,7 +74,7 @@ function RecentMeetings({ meetings }: { meetings: readonly Meeting[] }) {
             {latest == null ? "Poslední schůzky" : "Další schůzky"}
           </h2>
           <Link to="/meetings" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
-            Všechny
+            Schůzky
             <ArrowRightIcon data-icon="inline-end" />
           </Link>
         </div>
