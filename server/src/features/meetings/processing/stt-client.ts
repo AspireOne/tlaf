@@ -7,6 +7,8 @@ import { logger } from "#/shared/logger.ts";
 
 import { ServiceUnavailableError } from "./service-unavailable.ts";
 
+import type { TranscriptionModel } from "#/shared/db/server-settings.ts";
+
 const log = logger.child({ module: "stt" });
 
 const { transcription } = settings;
@@ -25,6 +27,7 @@ export type SttClient = {
    * the audio, so speech at its very end is complete.
    */
   transcribe: (
+    model: TranscriptionModel,
     pcm: Int16Array,
     options: { isFinal: boolean; signal: AbortSignal },
   ) => Promise<Transcription>;
@@ -33,14 +36,14 @@ export type SttClient = {
 /** Talks to the speech worker (`stt/`). It keeps no state and gets every setting per request. */
 export function createSttClient(baseUrl: string): SttClient {
   return {
-    async transcribe(pcm, { isFinal, signal }) {
+    async transcribe(model, pcm, { isFinal, signal }) {
       const url = new URL("/transcribe", baseUrl);
       url.search = new URLSearchParams({
         isFinal: String(isFinal),
-        model: transcription.model,
-        modelRepository: transcription.modelRepository,
-        modelRevision: transcription.modelRevision,
-        quantization: transcription.quantization,
+        model: model.model,
+        modelRepository: model.repository,
+        modelRevision: model.revision,
+        quantization: model.quantization,
         language: transcription.language,
         joinGapMs: String(transcription.joinGapMs),
         maxSegmentMs: String(transcription.maxSegmentSeconds * 1000),
@@ -89,16 +92,24 @@ const WARM_UP_RETRY_MS = 5000;
 
 /**
  * Loads the speech model, which a new machine first downloads, so that the first meeting does
- * not wait for it. Keeps trying: the worker may start later than the server.
+ * not wait for it. Keeps trying while the worker does not answer: it may start later than the
+ * server. A model that does not load is left to the meetings that need it.
  */
-export async function warmUp(stt: SttClient): Promise<void> {
+export async function warmUp(stt: SttClient, model: TranscriptionModel): Promise<void> {
   const silence = new Int16Array(settings.recording.sampleRate);
   for (;;) {
     try {
-      await stt.transcribe(silence, { isFinal: true, signal: new AbortController().signal });
+      await stt.transcribe(model, silence, {
+        isFinal: true,
+        signal: new AbortController().signal,
+      });
       log.info("The speech model is ready");
       return;
     } catch (error) {
+      if (!(error instanceof ServiceUnavailableError)) {
+        log.error({ err: error, model: model.id }, "The speech model could not be loaded");
+        return;
+      }
       log.warn({ err: error }, "The speech worker is not ready yet");
       await sleep(WARM_UP_RETRY_MS);
     }

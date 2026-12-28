@@ -189,11 +189,20 @@
             "enum": [
               "deepseek-flash-high"
             ]
+          },
+          "transcriptionModel": {
+            "type": "string",
+            "enum": [
+              "fluid-speech-pro",
+              "parakeet-ultra",
+              "canary"
+            ]
           }
         },
         "required": [
           "audioDays",
-          "notesModel"
+          "notesModel",
+          "transcriptionModel"
         ]
       },
       "ServerStatus": {
@@ -401,11 +410,18 @@
                     "type": "null"
                   }
                 ]
+              },
+              "transcriptionModel": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "ownerName",
-              "share"
+              "share",
+              "transcriptionModel"
             ]
           }
         ]
@@ -1179,7 +1195,7 @@
     "/api/server/settings": {
       "get": {
         "operationId": "getServerSettings",
-        "summary": "Administrators only, like everything under /server.",
+        "summary": "For everybody with an account. Only administrators change them.",
         "responses": {
           "200": {
             "description": "The settings.",
@@ -1222,6 +1238,14 @@
                     "type": "string",
                     "enum": [
                       "deepseek-flash-high"
+                    ]
+                  },
+                  "transcriptionModel": {
+                    "type": "string",
+                    "enum": [
+                      "fluid-speech-pro",
+                      "parakeet-ultra",
+                      "canary"
                     ]
                   }
                 }
@@ -1990,18 +2014,43 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "from": {
-                    "type": "string",
-                    "enum": [
-                      "transcript",
-                      "summary"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "enum": [
+                          "summary"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "enum": [
+                          "transcript"
+                        ]
+                      },
+                      "transcriptionModel": {
+                        "type": "string",
+                        "enum": [
+                          "fluid-speech-pro",
+                          "parakeet-ultra",
+                          "canary"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from"
                     ]
                   }
-                },
-                "required": [
-                  "from"
                 ]
               }
             }

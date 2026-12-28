@@ -28,6 +28,8 @@ const ServerSettingsSchema = z
     audioDays: z.int().min(1).max(3650),
     /** Writes the notes from now on. Finished ones stay as they are. */
     notesModel: z.enum(settings.summary.models.map(({ id }) => id)),
+    /** Transcribes new meetings. The others keep the one they have. */
+    transcriptionModel: z.enum(settings.transcription.models.map(({ id }) => id)),
   })
   .openapi("ServerSettings");
 
@@ -64,7 +66,7 @@ const getServerSettingsRoute = createRoute({
   method: "get",
   path: "/server/settings",
   operationId: "getServerSettings",
-  summary: "Administrators only, like everything under /server.",
+  summary: "For everybody with an account. Only administrators change them.",
   responses: { 200: jsonResponse(ServerSettingsSchema, "The settings."), ...errorResponses },
 });
 
@@ -113,9 +115,12 @@ export function createAdministrationRoutes({
       return c.json({ operator, audioDays }, 200);
     })
     .openapi(getServerSettingsRoute, async (c) => {
-      await sessions.requireAdmin(c);
-      const { audioDays, notesModel } = await readServerSettings(db);
-      return c.json({ audioDays, notesModel: notesModel.id }, 200);
+      await sessions.requireUser(c);
+      const { audioDays, notesModel, transcriptionModel } = await readServerSettings(db);
+      return c.json(
+        { audioDays, notesModel: notesModel.id, transcriptionModel: transcriptionModel.id },
+        200,
+      );
     })
     .openapi(changeServerSettingsRoute, async (c) => {
       const { id } = await sessions.requireAdmin(c);

@@ -245,7 +245,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Administrators only, like everything under /server. */
+        /** For everybody with an account. Only administrators change them. */
         get: operations["getServerSettings"];
         put?: never;
         post?: never;
@@ -582,6 +582,8 @@ export interface components {
             audioDays: number;
             /** @enum {string} */
             notesModel: "deepseek-flash-high";
+            /** @enum {string} */
+            transcriptionModel: "fluid-speech-pro" | "parakeet-ultra" | "canary";
         };
         ServerStatus: {
             speechWorkerReady: boolean;
@@ -626,6 +628,7 @@ export interface components {
         Meeting: components["schemas"]["MeetingContent"] & {
             ownerName: string;
             share: components["schemas"]["Share"] | null;
+            transcriptionModel: string | null;
         };
         Summary: {
             overview: string;
@@ -1186,6 +1189,8 @@ export interface operations {
                     audioDays?: number;
                     /** @enum {string} */
                     notesModel?: "deepseek-flash-high";
+                    /** @enum {string} */
+                    transcriptionModel?: "fluid-speech-pro" | "parakeet-ultra" | "canary";
                 };
             };
         };
@@ -1693,7 +1698,12 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    from: "transcript" | "summary";
+                    from: "summary";
+                } | {
+                    /** @enum {string} */
+                    from: "transcript";
+                    /** @enum {string} */
+                    transcriptionModel?: "fluid-speech-pro" | "parakeet-ultra" | "canary";
                 };
             };
         };

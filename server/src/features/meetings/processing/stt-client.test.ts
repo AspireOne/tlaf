@@ -1,14 +1,15 @@
 import { createServer } from "node:http";
 
+import { settings } from "@tlaf/settings";
 import { expect, onTestFinished, test, vi } from "vitest";
 
 import { ServiceUnavailableError } from "./service-unavailable.ts";
-import { createSttClient } from "./stt-client.ts";
+import { createSttClient, warmUp } from "./stt-client.ts";
 
 import type { AddressInfo } from "node:net";
 
 const transcribe = (url: string) =>
-  createSttClient(url).transcribe(new Int16Array(16), {
+  createSttClient(url).transcribe(settings.transcription.models[0], new Int16Array(16), {
     isFinal: true,
     signal: new AbortController().signal,
   });
@@ -46,4 +47,15 @@ test("waits for a machine that does not even refuse the connection", async () =>
   onTestFinished(() => fetch.mockRestore());
 
   await expect(transcribe("http://stt.test")).rejects.toThrow(ServiceUnavailableError);
+});
+
+test("a model that does not load is not asked for forever, pushing out the one in use", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(() => Promise.resolve(new Response("", { status: 500 })));
+  onTestFinished(() => fetch.mockRestore());
+
+  await warmUp(createSttClient("http://stt.test"), settings.transcription.models[0]);
+
+  expect(fetch).toHaveBeenCalledOnce();
 });

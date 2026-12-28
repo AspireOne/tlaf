@@ -43,6 +43,7 @@ export const MEETING: Schemas["Meeting"] = {
   },
   ownerName: "Anna Nová",
   share: SHARE,
+  transcriptionModel: "fluid-speech-pro",
 };
 
 export const LISTED: Schemas["MeetingListItem"] = {
@@ -64,6 +65,12 @@ export const TASK: Schemas["MeetingActionItem"] = {
   meetingStartedAt: "2026-11-02T09:00:00Z",
 };
 
+const SERVER_SETTINGS: Schemas["ServerSettings"] = {
+  audioDays: 30,
+  notesModel: "deepseek-flash-high",
+  transcriptionModel: "fluid-speech-pro",
+};
+
 /** Anna is signed in and has one finished meeting. */
 export const apiDefaults = () => [
   http.get("/api/health", ({ response }) => response(200).json({ status: "ok", app: "tlaf" })),
@@ -77,6 +84,7 @@ export const apiDefaults = () => [
       audioDays: 30,
     }),
   ),
+  http.get("/api/server/settings", ({ response }) => response(200).json(SERVER_SETTINGS)),
   http.get("/api/meetings", ({ response }) => response(200).json([LISTED])),
   http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(MEETING)),
   http.get("/api/meetings/{meetingId}/colleagues", ({ response }) => response(200).json([])),

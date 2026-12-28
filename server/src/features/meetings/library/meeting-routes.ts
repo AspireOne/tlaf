@@ -19,12 +19,12 @@ import {
   listMeetings,
   readMeetingContent,
   readSharing,
-  reprocessMeeting,
   requireOwnMeeting,
   requireReadableMeeting,
   requireSharedMeeting,
   type MeetingRow,
 } from "./meeting-store.ts";
+import { reprocessMeeting, ReprocessSchema } from "./reprocess-meeting.ts";
 import { searchTranscripts } from "./search-transcripts.ts";
 import { servePlayback } from "./serve-playback.ts";
 
@@ -137,7 +137,11 @@ const QuoteSchema = z
   })
   .openapi("Quote");
 
-const ReadableMeetingSchema = MeetingContentSchema.extend(SharingSchema.shape).openapi("Meeting");
+const ReadableMeetingSchema = MeetingContentSchema.extend({
+  ...SharingSchema.shape,
+  /** The id of the model that made the transcript. Null in meetings older than the choice. */
+  transcriptionModel: z.string().nullable(),
+}).openapi("Meeting");
 
 const MeetingParams = z.object({ meetingId: z.string() });
 const ActionItemParams = MeetingParams.extend({
@@ -258,7 +262,7 @@ const reprocessMeetingRoute = createRoute({
   operationId: "reprocessMeeting",
   request: {
     params: MeetingParams,
-    body: jsonBody(z.object({ from: z.enum(["transcript", "summary"]) })),
+    body: jsonBody(ReprocessSchema),
   },
   responses: { 204: noContent, ...errorResponses },
 });
@@ -349,7 +353,11 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
       const { id } = await sessions.requireUser(c);
       const meeting = await requireReadableMeeting(db, id, c.req.valid("param").meetingId);
       const content = await readMeetingContent(db, meeting);
-      return c.json({ ...content, ...(await readSharing(db, meeting, publicUrl, id)) }, 200);
+      const sharing = await readSharing(db, meeting, publicUrl, id);
+      return c.json(
+        { ...content, ...sharing, transcriptionModel: meeting.transcriptionModel },
+        200,
+      );
     })
     .openapi(searchTranscriptsRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
@@ -399,7 +407,7 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     })
     .openapi(reprocessMeetingRoute, async (c) => {
       const meeting = await ownMeeting(c, c.req.valid("param").meetingId);
-      await reprocessMeeting(db, now(), meeting, c.req.valid("json").from);
+      await reprocessMeeting(db, now(), meeting, c.req.valid("json"));
       return c.body(null, 204);
     })
     .openapi(setActionItemRoute, async (c) => {

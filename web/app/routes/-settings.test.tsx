@@ -15,8 +15,6 @@ const COLLEAGUE = {
   isActive: true,
 };
 
-const SERVER_SETTINGS = { audioDays: 30, notesModel: "deepseek-flash-high" as const };
-
 beforeEach(() => apiMockServer.use(...apiDefaults()));
 afterEach(() => {
   vi.useRealTimers();
@@ -32,7 +30,6 @@ function signInAsAdmin() {
       response(200).json([{ ...admin, isActive: true }, COLLEAGUE]),
     ),
     http.get("/api/access", ({ response }) => response(200).json({ domain: null, waiting: [] })),
-    http.get("/api/server/settings", ({ response }) => response(200).json(SERVER_SETTINGS)),
     http.get("/api/server/status", ({ response }) =>
       response(200).json({
         speechWorkerReady: true,

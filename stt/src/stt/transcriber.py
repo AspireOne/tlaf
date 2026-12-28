@@ -1,7 +1,9 @@
 """Runs the voice detector and the speech model."""
 
+import ctypes
 import logging
 import os
+import sys
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -65,17 +67,24 @@ def transcribe(
 ) -> tuple[list[Segment], int]:
     """Transcribe all finished speech. Also returns the time up to which the audio is done."""
     with _turn:
-        model = _load_model(model_choice)
-        started = time.perf_counter()
-        total_ms = len(samples) * 1000 // SAMPLE_RATE
-        finished, consumed_ms = split_finished(
-            _find_speech(samples, options), total_ms, options.join_gap_ms, is_final=is_final
-        )
-        segments = [
-            Segment(span.start_ms, span.end_ms, text)
-            for span in finished
-            if (text := _read(model, samples, span, options))
-        ]
+        # Only the inner function holds the model, so the next turn can drop it from memory.
+        return _transcribe(samples, model_choice, options, is_final=is_final)
+
+
+def _transcribe(
+    samples: Samples, model_choice: ModelChoice, options: SpeechOptions, *, is_final: bool
+) -> tuple[list[Segment], int]:
+    model = _load_model(model_choice)
+    started = time.perf_counter()
+    total_ms = len(samples) * 1000 // SAMPLE_RATE
+    finished, consumed_ms = split_finished(
+        _find_speech(samples, options), total_ms, options.join_gap_ms, is_final=is_final
+    )
+    segments = [
+        Segment(span.start_ms, span.end_ms, text)
+        for span in finished
+        if (text := _read(model, samples, span, options))
+    ]
     log.info(
         "%.1f s of audio, %d segments, took %.1f s",
         total_ms / 1000,
@@ -106,10 +115,18 @@ def _read(
     return model.recognize(part, sample_rate=SAMPLE_RATE, language=options.language).strip()
 
 
-@lru_cache(maxsize=1)
+# Never more than one, because each takes a gigabyte or two of memory.
+_loaded: dict[ModelChoice, TextResultsAsrAdapter] = {}
+
+
 def _load_model(choice: ModelChoice) -> TextResultsAsrAdapter:
+    if choice in _loaded:
+        return _loaded[choice]
+    # The previous one goes first, so that not even loading needs memory for two.
+    _loaded.clear()
+    _return_free_memory()
     log.info("Loading %s (the first time also downloads it)", choice)
-    model = onnx_asr.load_model(
+    _loaded[choice] = onnx_asr.load_model(
         choice.name,
         repo_id=choice.repository,
         revision=choice.revision,
@@ -118,7 +135,13 @@ def _load_model(choice: ModelChoice) -> TextResultsAsrAdapter:
         providers=["CPUExecutionProvider"],
     )
     log.info("Model loaded")
-    return model
+    return _loaded[choice]
+
+
+def _return_free_memory() -> None:
+    """Hand back what the C library would otherwise hold on to, a gigabyte after a large model."""
+    if sys.platform == "linux":
+        ctypes.CDLL(None).malloc_trim(0)
 
 
 @lru_cache(maxsize=1)

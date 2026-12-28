@@ -1,6 +1,7 @@
 import { createWindow } from "#/features/meetings/pcm.ts";
 import { hasUntranscribedAudio } from "#/features/meetings/recording/recording-store.ts";
 import { toSearchText } from "#/features/meetings/search-text.ts";
+import { findTranscriptionModel, type TranscriptionModel } from "#/shared/db/server-settings.ts";
 import { logger } from "#/shared/logger.ts";
 
 import { attributeSpeakers, MIC_CHANNEL } from "./attribute-speakers.ts";
@@ -31,11 +32,12 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
   return async (meetingId: string, signal: AbortSignal): Promise<void> => {
     const meeting = await db
       .selectFrom("meeting")
-      .select(["status", "durationMs"])
+      .select(["status", "durationMs", "transcriptionModel"])
       .where("id", "=", meetingId)
       .executeTakeFirst();
     if (meeting?.status !== "recording" && meeting?.status !== "transcribing") return;
 
+    const model = findTranscriptionModel(meeting.transcriptionModel);
     const heardUntilMs = meeting.status === "recording" ? meeting.durationMs : null;
     const chunks = await db
       .selectFrom("audioChunk")
@@ -57,7 +59,7 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
     for (const [channel, channelChunks] of Map.groupBy(chunks, (chunk) => chunk.channel)) {
       const slice = nextSlice(channelChunks, progress.get(channel) ?? 0, heardUntilMs);
       if (slice == null) continue;
-      const consumedMs = await transcribeSlice(meetingId, channel, slice, signal);
+      const consumedMs = await transcribeSlice(model, meetingId, channel, slice, signal);
       if (slice.isCut && consumedMs <= 0) throw new Error("The speech worker made no progress");
       // An unfinished sentence waits for the audio that completes it.
       hasMore ||= slice.isFinal || slice.isCut;
@@ -68,6 +70,7 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
   };
 
   async function transcribeSlice(
+    model: TranscriptionModel,
     meetingId: string,
     channel: string,
     slice: Slice<AudioChunkTable>,
@@ -78,7 +81,10 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
       window.add(await audioFiles.readChunk(meetingId, takeId, seq), startMs);
     }
     const { isFinal } = slice;
-    const { segments, consumedMs } = await stt.transcribe(window.toPcm(), { isFinal, signal });
+    const { segments, consumedMs } = await stt.transcribe(model, window.toPcm(), {
+      isFinal,
+      signal,
+    });
     // A finished slice is done as a whole, whatever rounding the worker did.
     const untilMs = isFinal ? slice.endMs : slice.startMs + consumedMs;
 
@@ -107,7 +113,10 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
         .execute();
     });
     log.info(
-      { meetingId, channel, startMs: slice.startMs, untilMs, segments: segments.length },
+      {
+        ...{ meetingId, channel, model: model.id, startMs: slice.startMs, untilMs },
+        segments: segments.length,
+      },
       "Slice transcribed",
     );
     return untilMs - slice.startMs;

@@ -39,6 +39,8 @@ Jobs live in SQLite and survive a restart. A meeting has at most one waiting job
 
 **The model that writes the notes refers to transcript lines by number**, and the server turns the numbers into timestamps. A number that does not exist fails the job, which asks again. The model never writes a time itself.
 
+**One model transcribes a whole meeting**, the one the server used when it began, so a change in the settings never leaves half a transcript from each. The speech worker keeps one model in memory. When meetings need different ones, it swaps them, which takes a few seconds.
+
 **The transcript is what the speech model heard.** Letting a language model correct it fixed many words but also replaced some with a confident wrong guess, which nobody would notice. The notes are written with the instruction to see through such errors, and follow the owner's glossary and own instructions.
 
 ## Access
@@ -86,7 +88,7 @@ The extension's code is the same; only the manifests differ. What Firefox does i
 
 - **Environment variables:** secrets, and what differs per machine.
 - **`settings/settings.ts`:** technical tuning. A wrong value there ruins transcripts or loses audio quietly, so a change belongs in a commit.
-- **The app:** what people decide about their own notes, and what an administrator decides for everybody. Only what is safe to change while the app runs. The models offered for writing notes are listed in `settings/settings.ts`; their keys are environment variables.
+- **The app:** what people decide about their own notes, and what an administrator decides for everybody. Only what is safe to change while the app runs. The models offered for transcribing and for writing notes are listed in `settings/settings.ts`; keys are environment variables.
 - **The browser:** the theme and the playback speed.
 
 ## Deleting audio

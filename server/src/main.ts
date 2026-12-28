@@ -18,6 +18,7 @@ import { loadConfig } from "#/shared/config.ts";
 import { startBackups } from "#/shared/db/backup.ts";
 import { createDatabase } from "#/shared/db/database.ts";
 import { migrateToLatest } from "#/shared/db/migrate.ts";
+import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { logger } from "#/shared/logger.ts";
 
 const log = logger.child({ module: "main" });
@@ -36,7 +37,7 @@ if (!(await hasUsers(db))) {
 }
 
 const stt = createSttClient(config.sttUrl);
-void warmUp(stt);
+void warmUp(stt, (await readServerSettings(db)).transcriptionModel);
 
 const jobRunner = await startJobRunner({
   db,

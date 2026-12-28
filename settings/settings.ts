@@ -68,14 +68,39 @@ export const settings = {
     awaitNotesDays: 7,
   },
 
-  /** Speech to text. The model choice is explained in docs/speech-model.md. */
+  /** Speech to text. */
   transcription: {
-    /** A model name known to onnx-asr, with its Hugging Face repository and pinned revision. */
-    model: "nemo-conformer-tdt",
-    modelRepository: "rhasspy/fluid-speech-pro-onnx-int8",
-    modelRevision: "b44d4b4a84034f9e65b2a34a8333ea1b518c201e",
-    quantization: "int8",
-    /** The present model ignores it and recognizes the language itself. */
+    /** What administrators choose from in the app; docs/speech-model.md compares them. The first
+     * one stands in for a chosen one that is not here anymore. The id is stored, so keep it;
+     * `name` is what people see. The rest is a model type known to onnx-asr and the Hugging Face
+     * files to run it with. */
+    models: [
+      {
+        id: "fluid-speech-pro",
+        name: "Fluid Speech Pro",
+        model: "nemo-conformer-tdt",
+        repository: "rhasspy/fluid-speech-pro-onnx-int8",
+        revision: "b44d4b4a84034f9e65b2a34a8333ea1b518c201e",
+        quantization: "int8",
+      },
+      {
+        id: "parakeet-ultra",
+        name: "Parakeet Ultra",
+        model: "nemo-conformer-tdt",
+        repository: "marcosremar2/parakeet-ultra-onnx",
+        revision: "273a0a876ef9fe98434a246aaeaee8951f5e0025",
+        quantization: "int8",
+      },
+      {
+        id: "canary",
+        name: "Canary",
+        model: "nemo-canary-1b-v2",
+        repository: "istupakov/canary-1b-v2-onnx",
+        revision: "7a5091cce4a32c051058999c6316c2376f81bd08",
+        quantization: "int8",
+      },
+    ],
+    /** Only Canary listens to it. The others recognize the language themselves. */
     language: "cs",
     /** A worker that takes longer for one slice is stuck. Generous, because on a new machine it
      * first downloads the model. */

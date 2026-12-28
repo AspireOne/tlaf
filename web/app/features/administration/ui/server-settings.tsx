@@ -29,6 +29,7 @@ export function ServerSettings() {
       >
         <ServerStatus />
       </SettingsSection>
+      <TranscriptionModel />
       {NOTES_MODELS.length > 1 && <NotesModel />}
       <AudioDays />
     </>
@@ -86,13 +87,33 @@ function StatusRow({
   );
 }
 
-const NOTES_MODELS = settings.summary.models.map(({ id, name }) => ({ value: id, label: name }));
+const toOptions = <Id extends string>(models: readonly { id: Id; name: string }[]) =>
+  models.map(({ id, name }) => ({ value: id, label: name }));
+
+const NOTES_MODELS = toOptions(settings.summary.models);
+const TRANSCRIPTION_MODELS = toOptions(settings.transcription.models);
+
+function TranscriptionModel() {
+  const { data, save } = useServerSettings();
+  return (
+    <SettingsSection
+      title="Model pro přepis"
+      description="Platí pro nové schůzky. U hotové schůzky ho vyberete při přegenerování přepisu."
+    >
+      {data != null && (
+        <SegmentedControl
+          label="Model pro přepis"
+          options={TRANSCRIPTION_MODELS}
+          value={data.transcriptionModel}
+          onValueChange={(transcriptionModel) => save.mutate({ body: { transcriptionModel } })}
+        />
+      )}
+    </SettingsSection>
+  );
+}
 
 function NotesModel() {
-  const { data } = $api.useQuery("get", "/api/server/settings");
-  const save = $api.useMutation("patch", "/api/server/settings", {
-    onSuccess: () => toast.success("Uloženo"),
-  });
+  const { data, save } = useServerSettings();
   return (
     <SettingsSection
       title="Model, který píše zápisy"
@@ -102,14 +123,21 @@ function NotesModel() {
         <SegmentedControl
           label="Model, který píše zápisy"
           options={NOTES_MODELS}
-          value={
-            save.isPending ? (save.variables.body.notesModel ?? data.notesModel) : data.notesModel
-          }
+          value={data.notesModel}
           onValueChange={(notesModel) => save.mutate({ body: { notesModel } })}
         />
       )}
     </SettingsSection>
   );
+}
+
+/** The settings, already with the change that is being saved. */
+function useServerSettings() {
+  const { data } = $api.useQuery("get", "/api/server/settings");
+  const save = $api.useMutation("patch", "/api/server/settings", {
+    onSuccess: () => toast.success("Uloženo"),
+  });
+  return { data: data && { ...data, ...(save.isPending && save.variables.body) }, save };
 }
 
 function AudioDays() {

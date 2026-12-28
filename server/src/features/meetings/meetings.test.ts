@@ -72,7 +72,7 @@ const uploadPath = (
 
 /** Hears one sentence in every piece of audio it gets. */
 const stt: SttClient = {
-  transcribe: (pcm) =>
+  transcribe: (_model, pcm) =>
     Promise.resolve({
       segments: [{ startMs: 0, endMs: pcm.length / 16, text: "Pošlu to v pátek." }],
       consumedMs: pcm.length / 16,
@@ -738,10 +738,10 @@ test("deleting a meeting while it is being transcribed stops the work quietly", 
   await processUntil(app, other.meetingId, "ready", {
     llm,
     stt: {
-      async transcribe(pcm, options) {
+      async transcribe(...args) {
         if (isFirst) await anna.ok("DELETE", `/meetings/${doomed.meetingId}`);
         isFirst = false;
-        return stt.transcribe(pcm, options);
+        return stt.transcribe(...args);
       },
     },
   });
@@ -829,6 +829,40 @@ test("a new transcript without speech takes the old tasks with it", async () => 
   });
 
   expect(await anna.ok("GET", "/action-items?done=false")).toMatchObject({ items: [] });
+});
+
+test("a meeting keeps its model when the server's changes, until it is transcribed again", async () => {
+  const [first, second, third] = settings.transcription.models;
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna", { isAdmin: true });
+  const useModel = (transcriptionModel: string) =>
+    anna.ok("PATCH", "/server/settings", { transcriptionModel });
+  const usedModels: string[] = [];
+  const clients = {
+    llm,
+    stt: {
+      transcribe: (...args: Parameters<SttClient["transcribe"]>) => {
+        usedModels.push(args[0].id);
+        return stt.transcribe(...args);
+      },
+    },
+  };
+  await useModel(second.id);
+  const take = await startRecording(anna);
+  const path = `/meetings/${take.meetingId}`;
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await useModel(first.id);
+  await finishRecording(anna, take);
+  await processUntil(app, take.meetingId, "ready", clients);
+  expect(await anna.ok("GET", path)).toMatchObject({ transcriptionModel: second.id });
+
+  for (const chosen of [{ transcriptionModel: third.id }, {}]) {
+    await anna.ok("POST", `${path}/reprocess`, { from: "transcript", ...chosen });
+    await processUntil(app, take.meetingId, "ready", clients);
+  }
+
+  expect(usedModels).toEqual([second.id, third.id, first.id]);
+  expect(await anna.ok("GET", path)).toMatchObject({ transcriptionModel: first.id });
 });
 
 test("old audio is deleted even while the notes wait for DeepSeek", async () => {

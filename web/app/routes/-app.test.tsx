@@ -312,6 +312,34 @@ test("rewriting the notes replaces checked tasks, so it asks first", async () =>
   await waitFor(() => expect(started.mock.calls).toEqual([[{ from: "summary" }]]));
 });
 
+test("a new transcript is made by the server's usual model unless another is chosen", async () => {
+  const started = vi.fn();
+  apiMockServer.use(
+    http.post("/api/meetings/{meetingId}/reprocess", async ({ request, response }) => {
+      started(await request.json());
+      return response(204).empty();
+    }),
+  );
+  renderApp("/meetings/m1");
+
+  for (const choose of [undefined, "Canary"]) {
+    await userEvent.click(await screen.findByRole("button", { name: "Přegenerovat přepis" }));
+    const dialog = await screen.findByRole("dialog", { name: "Přegenerovat přepis?" });
+    const usual = await within(dialog).findByRole("button", { name: "Fluid Speech Pro" });
+    expect(usual).toHaveAttribute("aria-pressed", "true");
+    if (choose != null) {
+      await userEvent.click(within(dialog).getByRole("button", { name: choose }));
+    }
+    await userEvent.click(within(dialog).getByRole("button", { name: "Přegenerovat" }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  }
+
+  expect(started.mock.calls).toEqual([
+    [{ from: "transcript", transcriptionModel: "fluid-speech-pro" }],
+    [{ from: "transcript", transcriptionModel: "canary" }],
+  ]);
+});
+
 test("a recording that could not be transcribed can be tried again", async () => {
   const started = vi.fn();
   apiMockServer.use(
@@ -326,8 +354,14 @@ test("a recording that could not be transcribed can be tried again", async () =>
   renderApp("/meetings/m1");
 
   await userEvent.click(await screen.findByRole("button", { name: "Zkusit znovu" }));
+  const dialog = await screen.findByRole("dialog");
+  // The model may be what failed.
+  await userEvent.click(await within(dialog).findByRole("button", { name: "Canary" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Přegenerovat" }));
 
-  await waitFor(() => expect(started.mock.calls).toEqual([[{ from: "transcript" }]]));
+  await waitFor(() =>
+    expect(started.mock.calls).toEqual([[{ from: "transcript", transcriptionModel: "canary" }]]),
+  );
 });
 
 test("a meeting that waits for a service says that nothing is lost", async () => {

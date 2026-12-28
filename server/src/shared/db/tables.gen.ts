@@ -52,6 +52,7 @@ export interface MigratedDatabase {
     shareAccess: Generated<string>;
     hasPlayback: Generated<number>;
     audioDeletedAt: string | null;
+    transcriptionModel: string | null;
   };
   meetingReader: {
     meetingId: string;
@@ -76,6 +77,7 @@ export interface MigratedDatabase {
     id: Generated<number>;
     audioDays: number;
     notesModel: Generated<string>;
+    transcriptionModel: Generated<string>;
   };
   session: {
     tokenHash: string;

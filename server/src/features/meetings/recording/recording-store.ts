@@ -6,6 +6,7 @@ import { BYTES_PER_SAMPLE, samplesToMs } from "#/features/meetings/pcm.ts";
 import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
 import { createToken } from "#/shared/auth/tokens.ts";
 import { isConstraintError } from "#/shared/db/constraint-errors.ts";
+import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
 import { formatInstant } from "#/shared/time.ts";
 
@@ -161,6 +162,7 @@ async function insertTake(
   }
 
   const meetingId = randomBytes(9).toString("base64url");
+  const { transcriptionModel } = await readServerSettings(trx);
   await trx
     .insertInto("meeting")
     .values({
@@ -172,6 +174,7 @@ async function insertTake(
       startedAt: formatInstant(startedAt),
       lastContactAt: formatInstant(now),
       shareToken: createToken(),
+      transcriptionModel: transcriptionModel.id,
     })
     .execute();
   await trx.insertInto("take").values({ id: takeId, meetingId, offsetMs: 0 }).execute();
@@ -375,12 +378,18 @@ export async function hasUntranscribedAudio(
   return row != null;
 }
 
-/** Transcribes and summarizes a finished meeting from the start. Its title stays. */
+/** Transcribes and summarizes a finished meeting from the start, with this model. Its title stays. */
 export async function restartProcessing(
   trx: Transaction<Database>,
   now: Temporal.Instant,
   meetingId: string,
+  transcriptionModel: string,
 ): Promise<void> {
+  await trx
+    .updateTable("meeting")
+    .set({ transcriptionModel })
+    .where("id", "=", meetingId)
+    .execute();
   await trx.deleteFrom("segment").where("meetingId", "=", meetingId).execute();
   await trx.deleteFrom("channelProgress").where("meetingId", "=", meetingId).execute();
   await startProcessing(trx, now, meetingId);

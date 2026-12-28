@@ -91,6 +91,9 @@ export interface MeetingTable {
   shareAccess: Generated<ShareAccess>;
   hasPlayback: Generated<number>;
   audioDeletedAt: string | null;
+  /** The id of the model that transcribes all of it, from `settings.transcription.models`. Null
+   * in meetings older than the choice. */
+  transcriptionModel: string | null;
 }
 
 /** Somebody the owner let read the meeting. It is among their meetings too. */
@@ -182,4 +185,6 @@ interface ServerSettingsTable {
   audioDays: number;
   /** The id of the model that writes the notes, from `settings.summary.models`. */
   notesModel: Generated<string>;
+  /** The id of the model that transcribes new meetings, from `settings.transcription.models`. */
+  transcriptionModel: Generated<string>;
 }

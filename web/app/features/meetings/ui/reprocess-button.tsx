@@ -1,9 +1,11 @@
+import { settings } from "@tlaf/settings";
 import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 
 import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { SegmentedControl } from "@/shared/ui/segmented-control";
 
 import { PanelAction } from "./panel-header";
 
@@ -21,9 +23,19 @@ const TEXTS: Record<Part, { label: string; description: string }> = {
   transcript: {
     label: "Přegenerovat přepis",
     description:
-      "Nahrávka se přepíše znovu. Nahradí se přepis i zápis s úkoly, včetně těch odškrtnutých.",
+      "Nahrávka se přepíše znovu. Dosavadní přepis i zápis s úkoly, včetně těch odškrtnutých, se nahradí.",
   },
 };
+
+const MODELS = settings.transcription.models.map(({ id, name }) => ({ value: id, label: name }));
+
+type ModelId = (typeof MODELS)[number]["value"];
+
+/** What made the transcript. Says nothing about a model that is not offered anymore. */
+export function TranscriptionModelName({ id }: { id: string | null }) {
+  const model = MODELS.find(({ value }) => value === id);
+  return model && <span className="mr-1 text-sm text-muted-foreground">{model.label}</span>;
+}
 
 /** Makes a part of the meeting again, from the header of its card. */
 export function ReprocessButton({ meeting, part }: { meeting: Meeting; part: Part }) {
@@ -49,14 +61,12 @@ export function RetryButton({ meeting }: { meeting: Meeting }) {
   const part = meeting.transcript.length > 0 ? "summary" : "transcript";
   const { isPossible, run } = useReprocess(meeting, part);
   const [isConfirming, setIsConfirming] = useState(false);
+  // Without notes, there is nothing to lose. A transcript still offers its choice of model.
+  const isImmediate = part === "summary" && meeting.summary == null;
   if (!isPossible) return null;
   return (
     <>
-      <Button
-        variant="outline"
-        // Without notes, there is nothing to lose.
-        onClick={() => (meeting.summary == null ? void run() : setIsConfirming(true))}
-      >
+      <Button variant="outline" onClick={() => (isImmediate ? void run() : setIsConfirming(true))}>
         <RefreshCwIcon />
         Zkusit znovu
       </Button>
@@ -75,7 +85,12 @@ function useReprocess({ id, status, transcript, audioDeleted }: Meeting, from: P
   const hasSource = from === "summary" ? transcript.length > 0 : !audioDeleted;
   return {
     isPossible: isProcessed && hasSource,
-    run: () => mutateAsync({ params: { path: { meetingId: id } }, body: { from } }),
+    /** Without a model, the server takes the one it uses for new meetings. */
+    run: (transcriptionModel?: ModelId) =>
+      mutateAsync({
+        params: { path: { meetingId: id } },
+        body: from === "summary" ? { from } : { from, transcriptionModel },
+      }),
   };
 }
 
@@ -86,16 +101,35 @@ function ConfirmReprocess({
 }: {
   part: Part | null;
   onClose: () => void;
-  onConfirm: () => Promise<unknown>;
+  onConfirm: (transcriptionModel?: ModelId) => Promise<unknown>;
 }) {
+  const [model, setModel] = useState<ModelId>();
+  // Asks on every opening: an administrator may have changed the default meanwhile.
+  const { data } = $api.useQuery("get", "/api/server/settings", undefined, {
+    enabled: part === "transcript",
+  });
+  const shownModel = model ?? data?.transcriptionModel;
   return (
     <ConfirmDialog
       target={part}
-      onClose={onClose}
+      onClose={() => {
+        setModel(undefined);
+        onClose();
+      }}
       title={(shown) => `${TEXTS[shown].label}?`}
       description={(shown) => TEXTS[shown].description}
       confirmLabel="Přegenerovat"
-      onConfirm={onConfirm}
-    />
+      onConfirm={() => onConfirm(shownModel)}
+    >
+      {part === "transcript" && shownModel != null && (
+        <SegmentedControl
+          label="Model pro přepis"
+          options={MODELS}
+          value={shownModel}
+          onValueChange={setModel}
+          className="w-full *:flex-auto"
+        />
+      )}
+    </ConfirmDialog>
   );
 }

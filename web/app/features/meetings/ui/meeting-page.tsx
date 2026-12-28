@@ -15,7 +15,7 @@ import { PageSpinner } from "@/shared/ui/page-spinner";
 
 import { MeetingMenu } from "./meeting-menu";
 import { MeetingView } from "./meeting-view";
-import { ReprocessButton, RetryButton } from "./reprocess-button";
+import { ReprocessButton, RetryButton, TranscriptionModelName } from "./reprocess-button";
 import { ShareControl } from "./share-control";
 import { SharedBy } from "./shared-by";
 import { TitleField, UNTITLED } from "./title-field";
@@ -88,7 +88,12 @@ export function MeetingPage({
         {...(share != null && {
           reprocess: {
             summary: <ReprocessButton meeting={meeting} part="summary" />,
-            transcript: <ReprocessButton meeting={meeting} part="transcript" />,
+            transcript: (
+              <>
+                <TranscriptionModelName id={meeting.transcriptionModel} />
+                <ReprocessButton meeting={meeting} part="transcript" />
+              </>
+            ),
             retry: <RetryButton meeting={meeting} />,
           },
           onToggleActionItem: ({ id, done }) =>

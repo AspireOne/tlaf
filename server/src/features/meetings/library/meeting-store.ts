@@ -1,6 +1,4 @@
-import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
 import { toBlocks } from "#/features/meetings/processing/transcript-blocks.ts";
-import { restartProcessing } from "#/features/meetings/recording/recording-store.ts";
 import { TopicsSchema } from "#/features/meetings/topics.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
@@ -284,31 +282,4 @@ async function transcribedMs(db: Kysely<Database>, meeting: MeetingRow): Promise
     .where("chunk.meetingId", "=", meeting.id)
     .executeTakeFirstOrThrow();
   return audio === 0 ? 0 : Math.round((meeting.durationMs * done) / audio);
-}
-
-/** Does the chosen step again, and the ones after it. */
-export async function reprocessMeeting(
-  db: Kysely<Database>,
-  now: Temporal.Instant,
-  meeting: MeetingRow,
-  from: "transcript" | "summary",
-): Promise<void> {
-  if (meeting.status !== "ready" && meeting.status !== "failed") {
-    throw new AppError("processing", "The meeting is still being processed");
-  }
-  if (from === "transcript" && meeting.audioDeletedAt != null) {
-    throw new AppError("audio_deleted", "The audio was deleted");
-  }
-  await db.transaction().execute(async (trx) => {
-    if (from === "transcript") {
-      await restartProcessing(trx, now, meeting.id);
-      return;
-    }
-    await trx
-      .updateTable("meeting")
-      .set({ status: "summarizing", error: null })
-      .where("id", "=", meeting.id)
-      .execute();
-    await enqueueJob(trx, meeting.id, "summarize", now);
-  });
 }
