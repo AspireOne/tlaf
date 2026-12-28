@@ -109,10 +109,13 @@ async function serveMeet(
   );
 }
 
+/** Changes a file of the extension. */
+type Change = (path: string, code: string) => string;
+
 /** Installs the extension for the first time, which opens its page, and stays in the same tab. */
-export async function installExtension(browser: Browser): Promise<void> {
+export async function installExtension(browser: Browser, change?: Change): Promise<void> {
   const tab = await browser.driver.getWindowHandle();
-  await updateExtension(browser);
+  await updateExtension(browser, change);
   await switchToTab(browser, connectionPage);
   await browser.driver.switchTo().window(tab);
 }
@@ -120,7 +123,7 @@ export async function installExtension(browser: Browser): Promise<void> {
 /** Puts a new version in the place of the old one. */
 export async function updateExtension(
   { driver }: Browser,
-  change: (path: string, code: string) => string = (_path, code) => code,
+  change: Change = (_path, code) => code,
 ): Promise<void> {
   const files: Record<string, Uint8Array> = {};
   for await (const path of glob("**/*.*", { cwd: extensionDir })) {
@@ -228,9 +231,9 @@ export const answerPermissionPrompt = (
   );
 
 /** A Firefox with the extension, connected and signed in. */
-export async function openConnectedFirefox(): Promise<Browser> {
+export async function openConnectedFirefox(change?: Change): Promise<Browser> {
   const browser = await openFirefox();
-  await installExtension(browser);
+  await installExtension(browser, change);
   await connect(browser);
   server.requests = [];
   return browser;

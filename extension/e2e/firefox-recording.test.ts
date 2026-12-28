@@ -52,6 +52,25 @@ test("closing the tab loses nothing, not even of a recording shorter than one up
   expect(recordedMs()).toBeGreaterThan(2500);
 });
 
+test("a closing tab that cuts off the handing over of audio loses nothing", async () => {
+  // Firefox cancels whatever script runs at that moment. To the page, it looks like this.
+  const cutOffOnce =
+    "if (!window.wasCutOff) { window.wasCutOff = true; throw new Error('Cut off'); }";
+  const browser = await openConnectedFirefox((path, code) =>
+    path === "content.js"
+      ? code.replace(/function samplesToBase64\(samples\) \{/u, (start) => start + cutOffOnce)
+      : code,
+  );
+  await recordCall(browser);
+  await browser.driver.executeScript("switchMicrophone(1000)");
+  await browser.driver.sleep(3000);
+  await browser.driver.close();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  expect(paths()).toEqual(unbroken());
+  expect(recordedMs()).toBeGreaterThan(2500);
+  expect(piecesOf("mic")).toHaveLength(1);
+});
+
 test("the browser stopping the background during a recording loses nothing", async () => {
   const browser = await openConnectedFirefox();
   await recordCall(browser);

@@ -187,17 +187,25 @@ declare const cloneInto: (<Value>(value: Value, target: Window) => Value) | unde
 
 const eventName = (direction: Direction) => `tlaf-${direction}`;
 
+/** One more than ever seen necessary. Without a listener, none of them does anything. */
+const ATTEMPTS = 3;
+
 /**
  * Sends a message between the page and the content script. An event on the shared document, not
  * `postMessage`: it is delivered before this returns, so the end of a recording still gets
- * through while its tab is closing.
+ * through while its tab is closing. Firefox may cancel the listener at that moment, so
+ * what was not confirmed is sent again. Listeners must bear getting a message twice.
  */
 export function sendAcross(direction: "to-page", message: PageCommand): void;
 export function sendAcross(direction: "from-page", message: PageEvent): void;
 export function sendAcross(direction: Direction, detail: PageCommand | PageEvent): void {
   // Firefox keeps the page from reading what a content script made.
   const readable = typeof cloneInto === "undefined" ? detail : cloneInto(detail, window);
-  document.dispatchEvent(new CustomEvent(eventName(direction), { detail: readable }));
+  const isConfirmed = () =>
+    !document.dispatchEvent(
+      new CustomEvent(eventName(direction), { detail: readable, cancelable: true }),
+    );
+  for (let attempt = 0; attempt < ATTEMPTS && !isConfirmed(); attempt++);
 }
 
 export function listenAcross(direction: "to-page", listener: (m: PageCommand) => void): void;
@@ -216,6 +224,8 @@ export function listenAcross(
     (event) => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only `sendAcross` sends these.
       listener((event as CustomEvent).detail as never);
+      // Tells the sender that it got through.
+      event.preventDefault();
     },
     signal == null ? {} : { signal },
   );
