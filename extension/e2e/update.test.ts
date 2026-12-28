@@ -38,7 +38,7 @@ test("when the extension is reloaded during a call, its audio survives and recor
   await eventually(() => expect(uploads().length).toBeGreaterThanOrEqual(1));
   await installExtension(context);
 
-  await bar.press("Pokračovat v nahrávání");
+  await bar.press("Nahrávat");
   await bar.waitFor("Ukončit nahrávání");
   expect(finished().map(({ url }) => url.pathname)).toEqual([`/api/takes/${takeOf(0)}/finish`]);
   expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());

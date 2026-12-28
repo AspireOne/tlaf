@@ -19,9 +19,9 @@ test("one accidental click, or a double click, does not end a recording", async 
   await bar.press("Ukončit nahrávání");
   await bar.press("Ukončit");
   await bar.waitFor("Připravuji přepis");
-  // The call goes on, and so can its recording.
+  // The call goes on, and can be recorded again.
   await bar.press("Zavřít");
-  await bar.waitFor("Pokračovat v nahrávání");
+  await bar.waitFor("Nahrávat");
 });
 
 test("once the call is over, one click ends the recording, even if the bar was just asking", async () => {

@@ -99,7 +99,6 @@ test("a recording left behind by a crash is ended when the browser starts again"
     const left = {
       take,
       meetingId: "m1",
-      meetCode: "abc-defg-hij",
       endedAt: null,
       stage: "transcribing",
     };

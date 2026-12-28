@@ -12,7 +12,6 @@ export type AwaitedMeeting = {
   take: Take;
   /** Null until the server knows about the recording. */
   meetingId: string | null;
-  meetCode: string;
   /** When recording ended, in milliseconds since 1970; null while it goes on. */
   endedAt: number | null;
   stage: NotesStage;

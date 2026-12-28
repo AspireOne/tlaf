@@ -62,7 +62,7 @@ test("after the tab is reloaded, the recording waits for a click to go on", asyn
   const { meet, bar } = await recordCall(await openBrowser());
   await meet.reload();
   await eventually(() => expect(finished()).toHaveLength(1));
-  await bar.waitFor("Pokračovat v nahrávání");
+  await bar.waitFor("Nahrávat");
   expect(sent(/\/recordings$/u)).toHaveLength(1);
 });
 

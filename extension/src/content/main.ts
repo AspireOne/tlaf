@@ -15,7 +15,6 @@ import {
   type UploadProblem,
 } from "#/shared/messages.ts";
 import {
-  readAwaitedMeetings,
   readPlacement,
   readServer,
   savePlacement,
@@ -213,27 +212,13 @@ function showCall(): void {
     return;
   }
   shown = null;
-  void describeCall(code)
+  void readServer()
+    .then((server): View => ({ view: server == null ? "not-connected" : "ready" }))
     // Starting will say what is wrong.
-    .catch((): View => ({ view: "ready", isContinuing: false }))
+    .catch((): View => ({ view: "ready" }))
     .then((view) => {
       if (code === meetCode && running == null && !isStarting) widget.show(view);
     });
-}
-
-async function describeCall(code: string): Promise<View> {
-  const server = await readServer();
-  if (server == null) return { view: "not-connected" };
-  return { view: "ready", isContinuing: await wasRecordedJustNow(code, server) };
-}
-
-/** Whether recording it again continues the same meeting. */
-async function wasRecordedJustNow(code: string, server: string): Promise<boolean> {
-  const latestEnd = Date.now() - settings.recording.resumeWithinMinutes * 60_000;
-  return (await readAwaitedMeetings()).some(
-    ({ meetCode: recorded, take, endedAt }) =>
-      recorded === code && take.server === server && endedAt != null && endedAt > latestEnd,
-  );
 }
 
 watchServer(() => {

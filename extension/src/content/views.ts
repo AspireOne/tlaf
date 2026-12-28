@@ -9,8 +9,7 @@ export type View =
   | { view: "hidden" }
   /** The extension does not know yet which server to record to. */
   | { view: "not-connected" }
-  /** `isContinuing`: this call was being recorded a moment ago, before a reload for example. */
-  | { view: "ready"; isContinuing: boolean }
+  | { view: "ready" }
   | { view: "starting" }
   /** `call-vanished`: it probably ended, and the recording is about to. */
   | { view: "recording"; trouble: UploadProblem | SoundTrouble | "call-vanished" | null }
@@ -111,13 +110,11 @@ export function describe(state: Exclude<View, { view: "hidden" }>, handlers: Han
   switch (state.view) {
     case "not-connected":
       return { text: NOT_CONNECTED, tone: "calm", actions: [connect] };
-    case "ready": {
-      const label = state.isContinuing ? "Pokračovat v nahrávání" : record.label;
+    case "ready":
       return {
         ...{ text: null, tone: "calm", announcement: "Hovor můžete nahrávat v Tl;Af." },
-        actions: [{ ...record, label }],
+        actions: [record],
       };
-    }
     case "starting":
       return { text: "Spouštím nahrávání…", tone: "busy", actions: [] };
     case "recording": {

@@ -94,7 +94,7 @@ export function createNotesWatch({ isDelivered, onFinished, onForgotten }: Optio
     chrome.alarms.create(CHECK_ALARM, { periodInMinutes: checkNotesEveryMinutes });
 
   return {
-    begin: (begun: Pick<AwaitedMeeting, "take" | "meetingId" | "meetCode">) =>
+    begin: (begun: Pick<AwaitedMeeting, "take" | "meetingId">) =>
       inTurn(async () => {
         const meeting = { ...begun, endedAt: null, stage: "transcribing" } as const;
         await saveAwaitedMeeting(meeting);

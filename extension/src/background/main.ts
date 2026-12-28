@@ -298,7 +298,7 @@ async function startRecording(
     const userId = await readUserId(server);
     start = { type: "start", ...take, meetCode, title, startedAt: Date.now(), userId };
   }
-  await notes.begin({ take, meetingId, meetCode }).catch(reportNoNotes);
+  await notes.begin({ take, meetingId }).catch(reportNoNotes);
   // By then the tab has said that it records, or it is gone.
   setTimeout(release, FOLLOW_MS);
   return { ok: true, ...take, start };
@@ -320,7 +320,7 @@ function createTakeId(): number {
 }
 
 chrome.runtime.onStartup.addListener(() => void endOpenTakes());
-// In this order: the bar then knows that the recording it was cut off from can be continued.
+// In this order: the old recording has ended before the bar offers a new one.
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   void endOpenTakes().then(joinOpenTabs);
   // Recording needs a server first.

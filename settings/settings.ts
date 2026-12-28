@@ -40,7 +40,7 @@ export const settings = {
     /** A shorter recording was a mistake or a try, so it is thrown away when it ends. */
     minSeconds: 15,
     /** Recording a call again this soon after it ended (the tab was reloaded) goes on with the
-     * same meeting. */
+     * same meeting, unless that has been shared. */
     resumeWithinMinutes: 3,
     /** The largest accepted upload. One chunk of `uploadEverySeconds` is about 160 kB. */
     maxChunkBytes: 2_000_000,
@@ -48,7 +48,7 @@ export const settings = {
 
   extension: {
     /** Raise it with every change of the extension: the app tells people to update an older one. */
-    version: "2.2.0",
+    version: "2.3.0",
     /** The public key browsers derive the extension's id from, and that id. It must be the same in
      * every browser, because the web app finds the extension by it. The Chrome Web Store hands out
      * a key of its own, which then belongs here. */

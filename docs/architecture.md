@@ -21,7 +21,7 @@ Meet tab                     server                                 browser
 
 **Recording can start without the server.** A server that is there gets asked first, because it may refuse. When it does not answer within `startAnswerSeconds`, recording begins anyway and the start becomes the first upload in the queue. The browser chooses the take's number, so a start whose answer got lost can be sent again. It tells how long ago the recording began, not when, because its clock may be wrong. It also names the account that was last known to be signed in, so that nobody else receives the recording.
 
-**One recording per call** is a unique index on the call's code, not a check in the code. Recording the same call again within `resumeWithinMinutes` continues the meeting with another take, because reloading the Meet tab ends the first one.
+**One recording per call** is a unique index on the call's code, not a check in the code. Recording the same call again within `resumeWithinMinutes` continues the meeting with another take, because reloading the Meet tab ends the first one. Once others can see the meeting, it becomes a new, private one instead: what is said after a customer has left is not for the customer. The bar does not say beforehand which of the two it will be, because only the server knows.
 
 **A recording that arrives late is never refused because of a colleague's.** Its audio exists already, so it becomes a meeting of its own beside theirs. If its call is over, it does not take part in the rule at all: its meeting begins as `ready` and is processed like any other late audio. Otherwise yesterday's recording would block today's call under the same code, or be mixed into it.
 

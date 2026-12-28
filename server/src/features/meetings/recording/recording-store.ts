@@ -42,7 +42,8 @@ type LateStart = {
 
 /**
  * Starts recording a call. When its owner is recording it already, or was a moment ago (the Meet
- * tab was reloaded), the same meeting continues with another take.
+ * tab was reloaded), the same meeting continues with another take. Not when others can see it
+ * already: what is said next may not be meant for them, so it becomes a private meeting.
  *
  * A late start is never refused because of a colleague's recording: the audio exists already, so
  * it becomes a meeting of its own.
@@ -112,7 +113,20 @@ async function insertTake(
   const isRecording = late?.isOver !== true;
   const previous = await trx
     .selectFrom("meeting")
-    .select(["id", "startedAt", "durationMs", "status"])
+    .select((eb) => [
+      ...(["id", "startedAt", "durationMs", "status"] as const),
+      eb
+        .or([
+          eb("shareAccess", "!=", "none"),
+          eb.exists(
+            eb
+              .selectFrom("meetingReader")
+              .select("meetingReader.userId")
+              .whereRef("meetingReader.meetingId", "=", "meeting.id"),
+          ),
+        ])
+        .as("isShared"),
+    ])
     .where("meetCode", "=", meetCode)
     .where("ownerId", "=", ownerId)
     .where("startedAt", "<=", formatInstant(startedAt))
@@ -126,7 +140,10 @@ async function insertTake(
     const isSameCall =
       (isRecording && previous.status === "recording") ||
       offsetMs <= previous.durationMs + resumeWithinMinutes * 60_000;
-    if (isSameCall) {
+    if (isSameCall && previous.isShared) {
+      // Its last audio may still be on the way, which is added like any other late audio.
+      if (isRecording) await finishMeeting(trx, now, previous.id);
+    } else if (isSameCall) {
       await trx
         .updateTable("meeting")
         .set({

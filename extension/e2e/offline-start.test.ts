@@ -69,7 +69,7 @@ test("it survives a reload, a closed tab and a stopped background, for the accou
   const { meet, bar } = await recordCall(context);
   await meet.waitForTimeout(2000);
   await meet.reload();
-  await bar.press("Pokračovat v nahrávání");
+  await bar.press("Nahrávat");
   await bar.waitFor("Ukončit nahrávání");
   await meet.waitForTimeout(2000);
   await stopBackground(context, meet);

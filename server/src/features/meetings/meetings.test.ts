@@ -222,6 +222,31 @@ test("after a reload of the Meet tab, the same meeting goes on at the right time
   expect((await startRecording(anna)).meetingId).not.toBe(first.meetingId);
 });
 
+test("a call recorded again after its meeting was shared becomes a private meeting", async () => {
+  const { signUp } = await createTestApp();
+  const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
+  const first = await startRecording(anna);
+  await anna.ok("PUT", `/meetings/${first.meetingId}/readers/${await idOf(boris)}`);
+
+  // The tab was reloaded, and the end of the first take has not arrived yet.
+  const second = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(first, 0), tone());
+  await finishRecording(anna, first);
+  await anna.ok("PUT", uploadPath(second, 0), tone());
+  await finishRecording(anna, second);
+  await anna.ok("PUT", `/meetings/${second.meetingId}/share`, { access: "anyone" });
+  const third = await startLate(anna, 1000);
+
+  expect(new Set([first, second, third].map(({ meetingId }) => meetingId)).size).toBe(3);
+  expect(await boris.ok("GET", "/meetings")).toMatchObject([{ id: first.meetingId }]);
+  expect(await anna.ok("GET", `/meetings/${first.meetingId}`)).toMatchObject({
+    status: "transcribing",
+  });
+  expect(await anna.ok("GET", `/meetings/${third.meetingId}`)).toMatchObject({
+    share: { access: "none", readers: [] },
+  });
+});
+
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
