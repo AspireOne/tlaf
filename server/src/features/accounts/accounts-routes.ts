@@ -1,6 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { AppError } from "#/shared/http/errors.ts";
 import {
   errorResponses,
   jsonBody,
@@ -10,7 +9,7 @@ import {
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import { allowEmail, manageUser, MAX_NAME_LENGTH, setActive } from "./accounts-store.ts";
+import { allowEmail, deleteUser, MAX_NAME_LENGTH, setActive, setAdmin } from "./accounts-store.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Database } from "#/shared/db/schema.ts";
@@ -207,13 +206,7 @@ export function createAccountsRoutes({ db, sessions, allowedDomain, now }: Accou
       const { id } = await sessions.requireAdmin(c);
       const { userId } = c.req.valid("param");
       const { isAdmin } = c.req.valid("json");
-      await manageUser(db, id, userId, (trx) =>
-        trx
-          .updateTable("user")
-          .set({ isAdmin: isAdmin ? 1 : 0 })
-          .where("id", "=", userId)
-          .execute(),
-      );
+      await setAdmin(db, { adminId: id, userId }, isAdmin);
       log.info({ adminId: id, userId, isAdmin }, "Role changed");
       return c.body(null, 204);
     })
@@ -221,18 +214,14 @@ export function createAccountsRoutes({ db, sessions, allowedDomain, now }: Accou
       const { id } = await sessions.requireAdmin(c);
       const { userId } = c.req.valid("param");
       const { isActive } = c.req.valid("json");
-      await manageUser(db, id, userId, (trx) => setActive(trx, now(), userId, isActive));
+      await setActive(db, now(), { adminId: id, userId }, isActive);
       log.info({ adminId: id, userId, isActive }, "Account locked or opened");
       return c.body(null, 204);
     })
     .openapi(deleteUserRoute, async (c) => {
       const { id } = await sessions.requireAdmin(c);
       const { userId } = c.req.valid("param");
-      await manageUser(db, id, userId, async (trx, { deactivatedAt }) => {
-        if (deactivatedAt == null) throw new AppError("forbidden", "Deactivate the account first");
-        // Its meetings go with it. The sweeper deletes their audio.
-        await trx.deleteFrom("user").where("id", "=", userId).execute();
-      });
+      await deleteUser(db, { adminId: id, userId });
       log.info({ adminId: id, userId }, "Account deleted");
       return c.body(null, 204);
     })

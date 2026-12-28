@@ -138,12 +138,12 @@ test("signing in from two tabs at once works in both", async () => {
 
 test("coming back from Google needs having left from this browser", async () => {
   const { createClient } = await createTestApp();
-  const client = createClient();
+  const [browser, other] = [createClient(), createClient()];
+  const state = await browser.leave("/");
 
-  const back = await client.send("GET", "/session/google/callback?code=code-0");
-
-  expect(resultOf(new URL(back.headers.get("location") ?? ""))).toBe("failed");
-  expect((await client.send("GET", "/me")).status).toBe(401);
+  expect(resultOf(await other.comeBack(state, { email: "anna@example.com" }))).toBe("failed");
+  expect((await other.send("GET", "/me")).status).toBe(401);
+  expect(resultOf(await browser.comeBack(state, { email: "anna@example.com" }))).toBe("signed_in");
 });
 
 test("only administrators see and change who may sign in", async () => {
