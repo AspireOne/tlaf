@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: ./.github/actions/setup
+      - run: pnpm check
+      - name: Generated files are committed
+        run: git diff --exit-code
+      - run: pnpm exec oxfmt --check .
+      - run: uv run --directory stt ruff format --check .
+
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: server, web
+            prepare: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+            filter: --project server --project web
+          - name: extension in Chromium
+            prepare: pnpm --filter extension exec playwright install --with-deps chromium
+            filter: --project extension --exclude "**/firefox-*.test.ts"
+          # Selenium downloads Firefox by itself. Firefox plays no audio without a sound device;
+          # PulseAudio pretends to be one.
+          - name: extension in Firefox
+            prepare: sudo apt-get update && sudo apt-get install --yes --no-install-recommends pulseaudio && pulseaudio --start
+            filter: --project extension firefox-
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - if: matrix.prepare
+        run: ${{ matrix.prepare }}
+      - run: pnpm test ${{ matrix.filter }}

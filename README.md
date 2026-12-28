@@ -12,6 +12,10 @@
   <a href="docs/architecture.md">How it works</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/AspireOne/tlaf/actions/workflows/ci.yml"><img src="https://github.com/AspireOne/tlaf/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+</p>
+
 <img src="docs/images/demo.webp" alt="Demo: one click records a call. Afterwards the notes list decisions and tasks, a timestamp plays the recording from that moment, and a search finds a sentence somebody said." width="100%">
 
 > [!NOTE]

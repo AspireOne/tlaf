@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not attach recordings, transcripts or notes of real meetings. Remove names, email addresses and keys from logs and screenshots.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Also say what you expected, and how to make it happen again.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where?
+      options:
+        - Recording in Google Meet (the extension)
+        - Transcript or notes
+        - The web app
+        - Installing or running the server
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and its version
+      placeholder: Chrome 150
+  - type: input
+    id: extension
+    attributes:
+      label: Extension version
+      description: The browser shows it in its list of extensions.
+      placeholder: 2.5.1
+  - type: input
+    id: commit
+    attributes:
+      label: Tl;Af version
+      description: The commit the server runs, from `git rev-parse --short HEAD`.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: From `docker compose logs --tail 200 app stt`. Remove personal data first.
+      render: text

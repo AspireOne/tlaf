@@ -46,6 +46,7 @@ The packages never import each other, except `settings/`. The API contract is ge
 
 ## Testing
 
+- GitHub Actions runs the checks and all tests on `main` and on pull requests.
 - Co-locate tests: `foo.ts` and `foo.test.ts`. Add a case only when you can name the realistic regression it catches.
 - **Server:** `createTestApp()` from `#/test/test-app.ts` runs the whole API on an in-memory database with a clock you move.
 - **Web:** `renderApp(url)` from `@/test/test-utils`, with typed MSW handlers from `@/test/api-mock-server`.
