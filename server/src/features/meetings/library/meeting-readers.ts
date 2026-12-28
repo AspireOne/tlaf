@@ -54,7 +54,7 @@ export async function listColleagues(db: Kysely<Database>, ownerId: number, meet
     });
 }
 
-/** The same for "Radim Novotný" and "Novotny Radim". */
+/** The same for "Jan Novák" and "Novak Jan". */
 const nameKey = (name: string) => toSearchText(name).split(/\s+/u).toSorted().join(" ");
 
 export async function addReader(

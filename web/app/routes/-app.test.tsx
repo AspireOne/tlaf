@@ -276,7 +276,7 @@ test("search finds what was said and opens the meeting at that moment", async ()
 test("search finds a meeting by its title or people, without Czech accents", async () => {
   const list = [
     { ...LISTED, id: "m1", title: "Porada týmu", people: ["Boris Malý"] },
-    { ...LISTED, id: "m2", title: "Školení", people: ["Řehoř Žák"] },
+    { ...LISTED, id: "m2", title: "Školení", people: ["Jiří Dvořák"] },
   ];
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json(list)));
   renderApp("/meetings");
@@ -285,7 +285,7 @@ test("search finds a meeting by its title or people, without Czech accents", asy
   const titles = () => screen.getAllByRole("link", { name: /Porada|Školení/u }).length;
   expect(titles()).toBe(2);
 
-  await user.type(search, "rehor");
+  await user.type(search, "jiri");
   expect(screen.getByRole("link", { name: /Školení/u })).toBeVisible();
   expect(titles()).toBe(1);
   await user.clear(search);
@@ -413,10 +413,10 @@ test("the access of a link changes again only once the last change is confirmed"
 });
 
 test("the owner adds somebody from the call, picks another by name, and removes them", async () => {
-  const radim = { id: 2, name: "Radim Novotný", email: "radim@example.com", pictureUrl: null };
-  const marek = { id: 3, name: "Marek Kazda", email: "marek@example.com", pictureUrl: null };
+  const jan = { id: 2, name: "Jan Novák", email: "jan@example.com", pictureUrl: null };
+  const petr = { id: 3, name: "Petr Svoboda", email: "petr@example.com", pictureUrl: null };
   const added = new Set<number>();
-  const people = [radim, marek];
+  const people = [jan, petr];
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>
       response(200).json({
@@ -426,8 +426,8 @@ test("the owner adds somebody from the call, picks another by name, and removes 
     ),
     http.get("/api/meetings/{meetingId}/colleagues", ({ response }) =>
       response(200).json([
-        { ...radim, wasInCall: true },
-        { ...marek, wasInCall: false },
+        { ...jan, wasInCall: true },
+        { ...petr, wasInCall: false },
       ]),
     ),
     http.put("/api/meetings/{meetingId}/readers/{userId}", ({ params, response }) => {
@@ -443,13 +443,13 @@ test("the owner adds somebody from the call, picks another by name, and removes 
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: /změnit sdílení/u }));
 
-  await user.click(await screen.findByRole("button", { name: "Přidat Radim Novotný" }));
-  await user.type(screen.getByRole("combobox", { name: "Přidat člověka" }), "kazda");
-  await user.click(await screen.findByRole("option", { name: /Marek Kazda/u }));
-  await user.click(await screen.findByRole("button", { name: "Odebrat Radim Novotný" }));
+  await user.click(await screen.findByRole("button", { name: "Přidat Jan Novák" }));
+  await user.type(screen.getByRole("combobox", { name: "Přidat člověka" }), "svoboda");
+  await user.click(await screen.findByRole("option", { name: /Petr Svoboda/u }));
+  await user.click(await screen.findByRole("button", { name: "Odebrat Jan Novák" }));
 
-  await waitFor(() => expect([...added]).toEqual([marek.id]));
-  expect(await screen.findByRole("button", { name: "Odebrat Marek Kazda" })).toBeVisible();
+  await waitFor(() => expect([...added]).toEqual([petr.id]));
+  expect(await screen.findByRole("button", { name: "Odebrat Petr Svoboda" })).toBeVisible();
   expect(screen.getByRole("combobox", { name: "Přidat člověka" })).toHaveValue("");
 });
 
@@ -457,7 +457,7 @@ test("a colleague's meeting is for reading, and can be taken off the list", asyn
   const left = vi.fn();
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>
-      response(200).json({ ...MEETING, ownerName: "Radim Novotný", share: null }),
+      response(200).json({ ...MEETING, ownerName: "Jan Novák", share: null }),
     ),
     http.delete("/api/meetings/{meetingId}/readers/{userId}", ({ params, response }) => {
       left(params);
@@ -466,7 +466,7 @@ test("a colleague's meeting is for reading, and can be taken off the list", asyn
   );
   const { history } = renderApp("/meetings/m1");
 
-  expect(await screen.findByText("Sdílí Radim Novotný")).toBeVisible();
+  expect(await screen.findByText("Sdílí Jan Novák")).toBeVisible();
   expect(screen.getByRole("heading", { level: 1, name: "Porada týmu" })).toBeVisible();
   for (const name of [/změnit sdílení/u, /^Přegenerovat/u]) {
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -481,7 +481,7 @@ test("a colleague's meeting is for reading, and can be taken off the list", asyn
 
 test("people can be removed even when the list of colleagues does not load", async () => {
   const removed = vi.fn();
-  const reader = { id: 2, name: "Radim Novotný", email: "radim@example.com", pictureUrl: null };
+  const reader = { id: 2, name: "Jan Novák", email: "jan@example.com", pictureUrl: null };
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>
       response(200).json({ ...MEETING, share: { ...SHARE, readers: [reader] } }),
@@ -497,7 +497,7 @@ test("people can be removed even when the list of colleagues does not load", asy
   renderApp("/meetings/m1");
   await userEvent.click(await screen.findByRole("button", { name: /změnit sdílení/u }));
 
-  await userEvent.click(await screen.findByRole("button", { name: "Odebrat Radim Novotný" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Odebrat Jan Novák" }));
 
   await waitFor(() => expect(removed).toHaveBeenCalledWith("2"));
 });
