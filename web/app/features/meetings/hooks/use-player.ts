@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useRef, useState, type ComponentProps } from "react";
 
 const RATES = [1, 1.25, 1.5, 1.75, 2] as const;
 
@@ -33,22 +33,20 @@ export function usePlayer(startMs: number) {
     [seek, play],
   );
 
-  const audioProps = useMemo((): ComponentProps<"audio"> => {
-    const readTime: ComponentProps<"audio">["onTimeUpdate"] = ({ currentTarget }) =>
-      setCurrentMs(currentTarget.currentTime * 1000);
-    return {
-      ref: audioRef,
-      onLoadedMetadata: ({ currentTarget }) => {
-        currentTarget.playbackRate = readRate();
-        // Not over a jump somebody made before the recording loaded.
-        if (currentTarget.currentTime === 0) currentTarget.currentTime = startMs / 1000;
-      },
-      onTimeUpdate: readTime,
-      onSeeking: readTime,
-      onPlay: () => setIsPlaying(true),
-      onPause: () => setIsPlaying(false),
-    };
-  }, [startMs]);
+  const readTime: ComponentProps<"audio">["onTimeUpdate"] = ({ currentTarget }) =>
+    setCurrentMs(currentTarget.currentTime * 1000);
+  const audioProps: ComponentProps<"audio"> = {
+    ref: audioRef,
+    onLoadedMetadata: ({ currentTarget }) => {
+      currentTarget.playbackRate = readRate();
+      // Not over a jump somebody made before the recording loaded.
+      if (currentTarget.currentTime === 0) currentTarget.currentTime = startMs / 1000;
+    },
+    onTimeUpdate: readTime,
+    onSeeking: readTime,
+    onPlay: () => setIsPlaying(true),
+    onPause: () => setIsPlaying(false),
+  };
 
   return {
     audioProps,

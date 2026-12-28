@@ -4,14 +4,13 @@ import { XIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { timestampVariants } from "@/features/meetings/lib/timestamp-variants";
 import { $api } from "@/shared/api/client";
 import { formatTimestamp } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-
-import { UNTITLED } from "./title-field";
 
 import type { components } from "@generated/api/schema";
 
@@ -116,7 +115,7 @@ function TaskRow({
             {formatTimestamp(atMs)}
           </Link>
           <span className="truncate">
-            {[assignee, showsMeeting && (meetingTitle ?? UNTITLED)].filter(Boolean).join(", ")}
+            {[assignee, showsMeeting && meetingName(meetingTitle)].filter(Boolean).join(", ")}
           </span>
         </p>
       </div>

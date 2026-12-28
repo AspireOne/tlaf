@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx>=0.28", "pytest>=9", "ruff>=0.14", "ty"]
+dev = ["pytest>=9", "ruff>=0.14", "ty"]
 
 [build-system]
 requires = ["uv_build>=0.9"]

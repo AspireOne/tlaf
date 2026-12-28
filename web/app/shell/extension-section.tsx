@@ -3,6 +3,7 @@ import { cn } from "cn";
 
 import { buttonVariants } from "@/shared/ui/button";
 import { SettingsSection } from "@/shared/ui/settings-section";
+import { textLink } from "@/shared/ui/text-link";
 
 import { ConnectButton } from "./connect-button";
 import { InstallGuide, ToolbarHint } from "./install-guide";
@@ -43,11 +44,7 @@ export function ExtensionSection() {
           </div>
         )}
         {extension != null && !needsGuide && (
-          <a
-            href={OTHER_DOWNLOAD_URL}
-            download
-            className="text-sm font-medium text-link underline-offset-4 hover:underline"
-          >
+          <a href={OTHER_DOWNLOAD_URL} download className={cn("text-sm", textLink)}>
             {isFirefox ? "Stáhnout pro Chrome a Brave" : "Stáhnout pro Firefox"}
           </a>
         )}

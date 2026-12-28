@@ -3,8 +3,7 @@ import { toast } from "sonner";
 
 import { copyText } from "@/shared/lib/copy-text";
 import { download } from "@/shared/lib/download";
-import { Button } from "@/shared/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { TooltipButton } from "@/shared/ui/tooltip-button";
 
 import type { ReactNode } from "react";
 
@@ -34,46 +33,15 @@ export function PanelHeader({
         {title}
       </h2>
       {action}
-      <PanelAction label={`Zkopírovat ${what}`} onClick={() => void copy()}>
+      <TooltipButton label={`Zkopírovat ${what}`} onClick={() => void copy()}>
         <CopyIcon />
-      </PanelAction>
-      <PanelAction
+      </TooltipButton>
+      <TooltipButton
         label={`Stáhnout ${what}`}
         onClick={() => download(fileName, { text: toText() })}
       >
         <DownloadIcon />
-      </PanelAction>
+      </TooltipButton>
     </div>
-  );
-}
-
-export function PanelAction({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={label}
-            disabled={disabled}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
   );
 }

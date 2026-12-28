@@ -83,8 +83,8 @@ function similarity(segment: Span, lit: readonly Span[]): number {
     startMs: segment.startMs - surroundingsMs,
     endMs: segment.endMs + surroundingsMs,
   };
-  const shared = lit.reduce((sum, span) => sum + overlapMs(span, segment), 0);
-  const litNearby = lit.reduce((sum, span) => sum + overlapMs(span, surroundings), 0);
+  const shared = litMs(segment, lit);
+  const litNearby = litMs(surroundings, lit);
   return shared / (durationMs(segment) + litNearby - shared);
 }
 
@@ -92,10 +92,9 @@ const durationMs = (span: Span) => span.endMs - span.startMs;
 const overlapMs = (a: Span, b: Span) =>
   Math.max(0, Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs));
 
-function litShare(segment: Span, lit: readonly Span[]): number {
-  const total = durationMs(segment);
-  return total === 0 ? 0 : lit.reduce((sum, span) => sum + overlapMs(span, segment), 0) / total;
-}
+/** How much of a stretch of time the indicator was lit. */
+const litMs = (during: Span, lit: readonly Span[]) =>
+  lit.reduce((sum, span) => sum + overlapMs(span, during), 0);
 
 /** Each device's lit times, moved back by Meet's delays, with short flickers joined. */
 function joinSpans(spans: readonly SpeakingSpan[]): Map<string, Span[]> {
@@ -124,7 +123,7 @@ function findOwnDevice(
   const total = own.reduce((sum, segment) => sum + durationMs(segment), 0);
   let best: { deviceId: string; share: number } | undefined;
   for (const [deviceId, lit] of indicators) {
-    const matched = own.reduce((sum, s) => sum + litShare(s, lit) * durationMs(s), 0);
+    const matched = own.reduce((sum, segment) => sum + litMs(segment, lit), 0);
     const share = total === 0 ? 0 : matched / total;
     if (share >= minOwnOverlap && share > (best?.share ?? 0)) best = { deviceId, share };
   }

@@ -5,7 +5,7 @@ import { Semicolon } from "@/shared/ui/semicolon";
 import type { ReactNode } from "react";
 
 /** The page around signing in. */
-export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
+export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <div
@@ -30,7 +30,7 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
       </div>
       <main className="relative flex flex-1 items-center justify-center px-4 py-12 max-lg:items-start">
         <div className="w-full max-w-sm">
-          <h1 className="text-3xl font-bold">{title}</h1>
+          <h1 className="text-3xl font-bold">Přihlášení</h1>
           <p className="mt-2 text-pretty text-muted-foreground">
             Tl;Af nahraje hovor v Google Meet a připraví z něj přepis, zápis a seznam úkolů.
           </p>

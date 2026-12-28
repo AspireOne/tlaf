@@ -2,6 +2,7 @@ import { DownloadIcon, EllipsisIcon, ListXIcon, Trash2Icon } from "lucide-react"
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { $api } from "@/shared/api/client";
 import { download } from "@/shared/lib/download";
 import { Button } from "@/shared/ui/button";
@@ -13,8 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-
-import { UNTITLED } from "./title-field";
 
 import type { components } from "@generated/api/schema";
 
@@ -44,7 +43,7 @@ export function MeetingMenu({ meeting, onGone }: { meeting: Meeting; onGone: () 
               <DropdownMenuItem
                 disabled={!hasAudio}
                 onClick={() =>
-                  download(`${title ?? UNTITLED}.m4a`, { url: `/api/meetings/${meetingId}/audio` })
+                  download(`${meetingName(title)}.m4a`, { url: `/api/meetings/${meetingId}/audio` })
                 }
               >
                 <DownloadIcon />

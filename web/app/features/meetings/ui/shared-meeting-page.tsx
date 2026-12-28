@@ -1,10 +1,10 @@
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { CHECK_ACCESS_MS, isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
 import { $api } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 
 import { MeetingView } from "./meeting-view";
-import { UNTITLED } from "./title-field";
 import { TitleHeading } from "./title-heading";
 
 /** What people see who were sent a link. */
@@ -22,7 +22,7 @@ export function SharedMeetingPage({ shareToken }: { shareToken: string }) {
   if (meeting == null) {
     return error == null ? <PageSpinner /> : <LoadError error={error} />;
   }
-  const title = meeting.title ?? UNTITLED;
+  const title = meetingName(meeting.title);
   return (
     <>
       <title>{`${title} · Tl;Af`}</title>

@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { ProcessingSteps } from "@/features/meetings/ui/processing-steps";
 import { SharedBy } from "@/features/meetings/ui/shared-by";
-import { UNTITLED } from "@/features/meetings/ui/title-field";
 import { Waveform } from "@/features/meetings/ui/waveform";
 import { formatTime } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
@@ -30,7 +30,7 @@ export function OngoingMeetings({
             <Waveform isRecording={status === "recording"} />
             <span className="min-w-0 flex-1 basis-48">
               <span className="block truncate text-base font-semibold transition-colors group-hover/ongoing:text-link">
-                {title ?? UNTITLED}
+                {meetingName(title)}
               </span>
               <span className="text-muted-foreground">Začalo v {formatTime(startedAt)}</span>
             </span>

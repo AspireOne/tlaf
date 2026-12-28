@@ -141,18 +141,13 @@ function useServerSettings() {
 }
 
 function AudioDays() {
-  const { data } = $api.useQuery("get", "/api/server/settings");
+  const { data, save } = useServerSettings();
   const [draft, setDraft] = useState<number | null>(null);
   const [shortening, setShortening] = useState<number | null>(null);
   const id = useId();
-  const save = $api.useMutation("patch", "/api/server/settings", {
-    onSuccess: () => {
-      setDraft(null);
-      toast.success("Uloženo");
-    },
-  });
   const saveDays = async (audioDays: number) => {
     await save.mutateAsync({ body: { audioDays } });
+    setDraft(null);
   };
   return (
     <>

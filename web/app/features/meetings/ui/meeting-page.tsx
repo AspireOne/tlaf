@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { refetchMeetingsEvery } from "@/features/meetings/lib/polling";
 import { $api } from "@/shared/api/client";
 import {
@@ -18,7 +19,7 @@ import { MeetingView } from "./meeting-view";
 import { ReprocessButton, RetryButton, TranscriptionModelName } from "./reprocess-button";
 import { ShareControl } from "./share-control";
 import { SharedBy } from "./shared-by";
-import { TitleField, UNTITLED } from "./title-field";
+import { TitleField } from "./title-field";
 import { TitleHeading } from "./title-heading";
 
 /** A meeting in the app: one's own, or for reading only one that a colleague shares. */
@@ -46,11 +47,11 @@ export function MeetingPage({
     return error == null ? <PageSpinner /> : <LoadError error={error} />;
   }
   const { share, ownerName } = meeting;
-  const name = meeting.title ?? UNTITLED;
+  const name = meetingName(meeting.title);
   const leave = () => void navigate({ to: "/" });
   return (
     <>
-      <title>{`${meeting.title ?? "Schůzka"} · Tl;Af`}</title>
+      <title>{`${name} · Tl;Af`}</title>
       <MeetingView
         meeting={meeting}
         openAtMs={openAtMs}

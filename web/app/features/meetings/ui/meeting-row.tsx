@@ -1,3 +1,4 @@
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { formatTime } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
 
@@ -5,7 +6,6 @@ import { MeetingFacts } from "./meeting-facts";
 import { MeetingLink } from "./meeting-link";
 import { ShareStatus } from "./share-status";
 import { StatusBadge } from "./status-badge";
-import { UNTITLED } from "./title-field";
 import { TopicTags } from "./topic-tags";
 
 import type { components } from "@generated/api/schema";
@@ -22,7 +22,7 @@ export function MeetingRow({ meeting }: { meeting: components["schemas"]["Meetin
         <span className="flex min-w-0 flex-1 flex-col gap-2.5">
           <span className="flex items-start justify-between gap-3">
             <span className="line-clamp-2 text-base font-semibold">
-              <MeetingLink meetingId={id}>{title ?? UNTITLED}</MeetingLink>
+              <MeetingLink meetingId={id}>{meetingName(title)}</MeetingLink>
             </span>
             <span className="flex shrink-0 items-center gap-3">
               <StatusBadge status={status} />

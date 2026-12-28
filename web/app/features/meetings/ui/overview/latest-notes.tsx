@@ -1,9 +1,9 @@
 import { ArrowRightIcon } from "lucide-react";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { MeetingFacts } from "@/features/meetings/ui/meeting-facts";
 import { MeetingLink } from "@/features/meetings/ui/meeting-link";
 import { ShareStatus } from "@/features/meetings/ui/share-status";
-import { UNTITLED } from "@/features/meetings/ui/title-field";
 import { TopicTags } from "@/features/meetings/ui/topic-tags";
 import { formatDay, formatTime } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
@@ -22,7 +22,7 @@ export function LatestNotes({ meeting }: { meeting: components["schemas"]["Meeti
         <ShareStatus meeting={meeting} />
       </span>
       <span className="max-w-[36ch] font-heading text-2xl leading-tight font-semibold text-balance sm:text-3xl">
-        <MeetingLink meetingId={id}>{title ?? UNTITLED}</MeetingLink>
+        <MeetingLink meetingId={id}>{meetingName(title)}</MeetingLink>
       </span>
       <span className="line-clamp-5 max-w-prose text-base leading-relaxed text-pretty">
         {overview}

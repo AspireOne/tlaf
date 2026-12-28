@@ -8,7 +8,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { LoadError } from "@/shared/ui/load-error";
 import { SettingsSection } from "@/shared/ui/settings-section";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { TooltipButton } from "@/shared/ui/tooltip-button";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 
 import { FormField } from "./form-field";
@@ -67,22 +67,16 @@ export function PeopleCard({ ownId }: { ownId: number }) {
                 </Badge>
               }
             >
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost-destructive"
-                      size="icon-lg"
-                      aria-label={`Odebrat přístup: ${email}`}
-                      disabled={disallow.isPending}
-                      onClick={() => disallow.mutate({ params: { path: { email } } })}
-                    />
-                  }
-                >
-                  <UserXIcon />
-                </TooltipTrigger>
-                <TooltipContent>Odebrat přístup</TooltipContent>
-              </Tooltip>
+              <TooltipButton
+                label={`Odebrat přístup: ${email}`}
+                tooltip="Odebrat přístup"
+                variant="ghost-destructive"
+                size="icon-lg"
+                disabled={disallow.isPending}
+                onClick={() => disallow.mutate({ params: { path: { email } } })}
+              >
+                <UserXIcon />
+              </TooltipButton>
             </Person>
           ))}
         </ul>

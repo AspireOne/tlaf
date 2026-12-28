@@ -19,7 +19,7 @@ export type SignInRefusal = keyof typeof REFUSALS;
 export function SignInCard({ next, refusal }: { next: string; refusal: SignInRefusal | null }) {
   const { data: rules } = $api.useQuery("get", "/api/access/newcomers");
   return (
-    <AuthCard title="Přihlášení">
+    <AuthCard>
       {refusal != null && (
         <p role="alert" className="mb-4 text-sm text-destructive">
           {REFUSALS[refusal]}

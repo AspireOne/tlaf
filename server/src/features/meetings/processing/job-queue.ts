@@ -7,8 +7,6 @@ import { ServiceUnavailableError } from "./service-unavailable.ts";
 import type { Database, JobKind } from "#/shared/db/schema.ts";
 import type { Kysely, Transaction } from "kysely";
 
-type Db = Kysely<Database> | Transaction<Database>;
-
 export type Job = { id: number; meetingId: string; kind: JobKind; attempts: number };
 
 /**
@@ -16,7 +14,7 @@ export type Job = { id: number; meetingId: string; kind: JobKind; attempts: numb
  * ever moves it earlier.
  */
 export async function enqueueJob(
-  db: Db,
+  db: Kysely<Database>,
   meetingId: string,
   kind: JobKind,
   runAfter: Temporal.Instant,

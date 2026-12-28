@@ -1,8 +1,7 @@
 import { useState } from "react";
 
+import { UNTITLED } from "@/features/meetings/lib/meeting-name";
 import { $api } from "@/shared/api/client";
-
-export const UNTITLED = "Schůzka bez názvu";
 
 /** The meeting's name, which its owner edits in place. */
 export function TitleField({ meetingId, title }: { meetingId: string; title: string | null }) {

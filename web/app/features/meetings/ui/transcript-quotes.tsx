@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { markMatches } from "@/features/meetings/lib/search";
 import { speakerName } from "@/features/meetings/lib/speakers";
 import { timestampVariants } from "@/features/meetings/lib/timestamp-variants";
 import { formatDay, formatTimestamp } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
-
-import { UNTITLED } from "./title-field";
 
 import type { components } from "@generated/api/schema";
 
@@ -24,7 +23,7 @@ export function TranscriptQuotes({ quotes, search }: { quotes: readonly Quote[];
         {[...Map.groupBy(quotes, ({ meetingId }) => meetingId)].map(([meetingId, group]) => (
           <div key={meetingId}>
             <h3 className="mb-2 text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">{group[0]?.title ?? UNTITLED}</span>,{" "}
+              <span className="font-medium text-foreground">{meetingName(group[0]?.title)}</span>,{" "}
               {formatDay(group[0]?.startedAt ?? "")}
               {group[0]?.sharedBy != null && `, sdílí ${group[0].sharedBy}`}
             </h3>

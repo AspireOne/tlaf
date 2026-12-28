@@ -7,7 +7,7 @@ import { BYTES_PER_SAMPLE, samplesToMs } from "#/features/meetings/pcm.ts";
 import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
 import { finishMeeting } from "#/features/meetings/processing/start-processing.ts";
 import { createToken } from "#/shared/auth/tokens.ts";
-import { isConstraintError } from "#/shared/db/constraint-errors.ts";
+import { isUniqueViolation } from "#/shared/db/constraint-errors.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
 import { formatInstant } from "#/shared/time.ts";
@@ -62,7 +62,7 @@ export async function startRecording(
     return await db.transaction().execute((trx) => insertTake(trx, now, ownerId, request));
   } catch (error) {
     // One recording per call at a time; the database watches over it.
-    if (!isConstraintError(error, "unique")) throw error;
+    if (!isUniqueViolation(error)) throw error;
     if (late?.isOver === false) {
       return await startRecording(db, now, ownerId, {
         ...request,

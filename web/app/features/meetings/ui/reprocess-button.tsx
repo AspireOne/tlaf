@@ -6,8 +6,7 @@ import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { SegmentedControl } from "@/shared/ui/segmented-control";
-
-import { PanelAction } from "./panel-header";
+import { TooltipButton } from "@/shared/ui/tooltip-button";
 
 import type { components } from "@generated/api/schema";
 
@@ -44,9 +43,9 @@ export function ReprocessButton({ meeting, part }: { meeting: Meeting; part: Par
   const { label } = TEXTS[part];
   return (
     <>
-      <PanelAction label={label} disabled={!isPossible} onClick={() => setIsConfirming(true)}>
+      <TooltipButton label={label} disabled={!isPossible} onClick={() => setIsConfirming(true)}>
         <RefreshCwIcon />
-      </PanelAction>
+      </TooltipButton>
       <ConfirmReprocess
         part={isConfirming ? part : null}
         onClose={() => setIsConfirming(false)}

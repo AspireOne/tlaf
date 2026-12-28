@@ -15,8 +15,8 @@ const ME = "/api/me";
 
 /**
  * The app's query client. After any successful change it refetches what is on screen. Failed
- * changes show why, unless the form shows it itself (`meta.inlineError`). What was read stays on
- * screen while the server cannot be reached, but not once it refuses to give it out.
+ * changes show why. What was read stays on screen while the server cannot be reached, but not once
+ * it refuses to give it out.
  */
 export function createQueryClient(config: QueryClientConfig = {}): QueryClient {
   let userId: unknown = null;
@@ -52,10 +52,7 @@ export function createQueryClient(config: QueryClientConfig = {}): QueryClient {
     }),
     mutationCache: new MutationCache({
       onSuccess: () => client.invalidateQueries(),
-      onError: (error, _variables, _context, mutation) => {
-        if (mutation.meta?.["inlineError"] === true) return;
-        toast.error(errorMessage(error));
-      },
+      onError: (error) => toast.error(errorMessage(error)),
     }),
   });
   return client;

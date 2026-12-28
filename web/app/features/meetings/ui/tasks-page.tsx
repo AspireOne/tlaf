@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ListTodoIcon } from "lucide-react";
 import { useState } from "react";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
 import { formatDay } from "@/shared/lib/format";
@@ -13,7 +14,6 @@ import { PageSpinner } from "@/shared/ui/page-spinner";
 import { SegmentedControl } from "@/shared/ui/segmented-control";
 
 import { TaskList } from "./task-list";
-import { UNTITLED } from "./title-field";
 
 import type { components } from "@generated/api/schema";
 
@@ -92,7 +92,7 @@ function MeetingTasks({ tasks }: { tasks: readonly Task[] }) {
               params={{ meetingId: first.meetingId }}
               className="rounded-sm outline-none hover:text-link focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              {first.meetingTitle ?? UNTITLED}
+              {meetingName(first.meetingTitle)}
             </Link>
           </h2>
           <p className="mt-1 text-muted-foreground first-letter:uppercase">

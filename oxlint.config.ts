@@ -736,7 +736,7 @@ export default defineConfig({
                 name: "@testing-library/react",
                 importNames: ["render"],
                 message:
-                  "Use renderWithProviders from @/test/test-utils so providers are always included.",
+                  "Use renderApp from @/test/test-utils, which opens the app with its real routes and providers.",
               },
             ],
           },

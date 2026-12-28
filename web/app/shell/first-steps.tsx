@@ -4,6 +4,7 @@ import { CheckIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Page } from "@/shared/ui/page";
+import { ExternalLink, textLink } from "@/shared/ui/text-link";
 
 import { ConnectButton } from "./connect-button";
 import { InstallGuide, ToolbarHint } from "./install-guide";
@@ -23,7 +24,7 @@ export function FirstSteps() {
           Tl;Af nahrává přímo z karty s hovorem, takže se do něj nepřipojuje žádný robot. O
           nahrávání proto řekněte ostatním sami. Zvuk zůstane na tomto serveru, ale přepis se jmény
           mluvčích se pošle službě DeepSeek, která z něj napíše zápis.{" "}
-          <Link to="/privacy" className="font-medium text-link underline-offset-4 hover:underline">
+          <Link to="/privacy" className={textLink}>
             Co se s nahrávkou děje
           </Link>
         </p>
@@ -56,14 +57,7 @@ export function FirstSteps() {
         <Step number={3} title="Připojte se k hovoru v Google Meet">
           <p>
             Vlevo dole se objeví tlačítko Nahrávat. Pokud ne, obnovte stránku hovoru.{" "}
-            <a
-              href="https://meet.google.com"
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-link underline-offset-4 hover:underline"
-            >
-              Otevřít Google Meet
-            </a>
+            <ExternalLink href="https://meet.google.com">Otevřít Google Meet</ExternalLink>
           </p>
         </Step>
         <Step number={4} title="Po hovoru si přečtěte zápis">

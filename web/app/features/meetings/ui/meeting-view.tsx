@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { usePlayer } from "@/features/meetings/hooks/use-player";
 import { usePlayerKeys } from "@/features/meetings/hooks/use-player-keys";
 import { findCurrentBlock } from "@/features/meetings/lib/current-block";
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { listSpeakers, type Speaker } from "@/features/meetings/lib/speakers";
 import { summaryToMarkdown, transcriptToText } from "@/features/meetings/lib/summary-text";
 import { formatShare } from "@/shared/lib/format";
@@ -16,7 +17,6 @@ import { PanelHeader } from "./panel-header";
 import { PlayerDock } from "./player-dock";
 import { ProcessingNotice } from "./processing-notice";
 import { Summary } from "./summary";
-import { UNTITLED } from "./title-field";
 import { Transcript } from "./transcript";
 
 import type { components } from "@generated/api/schema";
@@ -61,7 +61,7 @@ export function MeetingView({
   // Next to each other on a wide screen, one at a time on a phone.
   const [phoneView, setPhoneView] = useState<PhoneView>(openAtMs == null ? "notes" : "transcript");
   const hasTranscript = transcript.length > 0;
-  const name = meeting.title ?? UNTITLED;
+  const name = meetingName(meeting.title);
 
   return (
     <>

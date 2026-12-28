@@ -1,3 +1,5 @@
+import { textLink } from "@/shared/ui/text-link";
+
 import { DOWNLOAD_URL, isFirefox } from "./use-extension";
 
 /** How to get or update the extension that records. Browsers only take it by hand. */
@@ -55,11 +57,7 @@ function ChromiumGuide({ isUpdate }: { isUpdate: boolean }) {
 
 function DownloadLink() {
   return (
-    <a
-      href={DOWNLOAD_URL}
-      download
-      className="font-medium text-link underline-offset-4 hover:underline"
-    >
+    <a href={DOWNLOAD_URL} download className={textLink}>
       Stáhněte rozšíření
     </a>
   );

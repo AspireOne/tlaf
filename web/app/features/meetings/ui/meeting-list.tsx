@@ -2,6 +2,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { SearchIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { CHECK_ACCESS_MS, refetchMeetingsEvery } from "@/features/meetings/lib/polling";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
@@ -11,7 +12,6 @@ import { Page, PageHeader } from "@/shared/ui/page";
 
 import { MeetingDays } from "./meeting-days";
 import { MeetingsSkeleton } from "./meetings-skeleton";
-import { UNTITLED } from "./title-field";
 import { TranscriptQuotes } from "./transcript-quotes";
 
 /** One letter is in every sentence. */
@@ -43,7 +43,7 @@ export function MeetingList({ firstSteps }: { firstSteps: ReactNode }) {
   if (meetings == null) return error == null ? <MeetingsSkeleton /> : <LoadError error={error} />;
   if (meetings.length === 0) return firstSteps;
   const found = meetings.filter(({ title, people }) =>
-    matches([title ?? UNTITLED, ...people].join(" "), search),
+    matches([meetingName(title), ...people].join(" "), search),
   );
   return (
     <Page>

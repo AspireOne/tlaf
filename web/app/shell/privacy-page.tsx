@@ -8,6 +8,7 @@ import { LoadError } from "@/shared/ui/load-error";
 import { Notice } from "@/shared/ui/notice";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { PageSpinner } from "@/shared/ui/page-spinner";
+import { ExternalLink } from "@/shared/ui/text-link";
 
 import type { components } from "@generated/api/schema";
 import type { ReactNode } from "react";
@@ -224,18 +225,5 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </CardHeader>
       <CardContent className="space-y-3 leading-relaxed">{children}</CardContent>
     </Card>
-  );
-}
-
-function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="font-medium text-link underline-offset-4 hover:underline"
-    >
-      {children}
-    </a>
   );
 }
