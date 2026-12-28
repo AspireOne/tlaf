@@ -147,6 +147,8 @@ function AddPerson() {
         type="email"
         autoComplete="off"
         placeholder="jmeno@gmail.com"
+        // Adding ends by emptying the field.
+        readOnly={allow.isPending}
         action={
           <Button type="submit" disabled={allow.isPending}>
             <UserPlusIcon />

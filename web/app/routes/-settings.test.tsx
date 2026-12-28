@@ -81,6 +81,34 @@ test("saving one note preference keeps the other", async () => {
   );
 });
 
+test("what is typed while note preferences are being saved is not silently lost", async () => {
+  const server = { glossary: "", noteInstructions: "" };
+  const answer = Promise.withResolvers<null>();
+  apiMockServer.use(
+    http.get("/api/me/note-preferences", ({ response }) => response(200).json(server)),
+    http.put("/api/me/note-preferences", async ({ request, response }) => {
+      Object.assign(server, await request.json());
+      await answer.promise;
+      return response(204).empty();
+    }),
+  );
+  renderApp("/settings/notes");
+  const instructions = await screen.findByLabelText("Vlastní pokyny");
+  await waitFor(() => expect(instructions).toBeEnabled());
+  await userEvent.type(instructions, "Piš stručně.");
+  await userEvent.click(screen.getByRole("button", { name: "Uložit" }));
+
+  await userEvent.type(instructions, " A česky.");
+  const shown = "Piš stručně.";
+  expect(instructions).toHaveValue(shown);
+  answer.resolve(null);
+
+  await waitFor(() => expect(instructions).not.toHaveAttribute("readonly"));
+  expect(instructions).toHaveValue(shown);
+  await userEvent.type(instructions, " A česky.");
+  expect(instructions).toHaveValue("Piš stručně. A česky.");
+});
+
 test("leaving with unsaved note preferences asks first", async () => {
   const { history } = renderApp("/settings/notes");
   const instructions = await screen.findByLabelText("Vlastní pokyny");

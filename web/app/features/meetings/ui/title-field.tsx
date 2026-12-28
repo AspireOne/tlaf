@@ -30,6 +30,8 @@ export function TitleField({ meetingId, title }: { meetingId: string; title: str
         maxLength={200}
         value={draft ?? title ?? ""}
         placeholder={UNTITLED}
+        // Saving ends by dropping the draft.
+        readOnly={rename.isPending}
         onChange={(event) => setDraft(event.target.value.replaceAll("\n", " "))}
         onBlur={save}
         onKeyDown={(event) => {

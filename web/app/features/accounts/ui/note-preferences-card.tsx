@@ -17,6 +17,7 @@ type NotePreferences = components["schemas"]["NotePreferences"];
 export function NotePreferencesCard() {
   const { data } = $api.useQuery("get", "/api/me/note-preferences");
   const [draft, setDraft] = useState<Partial<NotePreferences>>({});
+  // Saving ends by dropping the draft, so nothing may be typed into it meanwhile.
   const save = $api.useMutation("put", "/api/me/note-preferences", {
     onSuccess: () => {
       setDraft({});
@@ -64,6 +65,7 @@ export function NotePreferencesCard() {
             rows={5}
             maxLength={5000}
             disabled={data == null}
+            readOnly={save.isPending}
             placeholder={
               "Ing. Dvořáková\nProjekt Aurora\nMDR (nařízení o zdravotnických prostředcích)"
             }
@@ -82,6 +84,7 @@ export function NotePreferencesCard() {
             rows={3}
             maxLength={2000}
             disabled={data == null}
+            readOnly={save.isPending}
             placeholder="Piš stručně. U každého úkolu uveď termín, pokud zazněl."
             value={draft.noteInstructions ?? data?.noteInstructions ?? ""}
             onChange={(event) => change({ noteInstructions: event.target.value })}

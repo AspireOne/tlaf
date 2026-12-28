@@ -180,6 +180,8 @@ function AudioDays() {
               max={3650}
               className="w-24 tabular-nums"
               disabled={data == null}
+              // Saving ends by dropping the draft.
+              readOnly={save.isPending}
               value={Number.isNaN(draft) ? "" : (draft ?? data?.audioDays ?? "")}
               onChange={(event) => setDraft(event.target.valueAsNumber)}
             />
