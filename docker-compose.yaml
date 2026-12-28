@@ -27,6 +27,8 @@ services:
     environment:
       # Leave some cores to others on a shared server; 0 uses all.
       STT_THREADS: ${STT_THREADS:-}
+    # Where memory is short, stops the worker before it takes down its neighbours; 0 is no limit.
+    mem_limit: ${STT_MEMORY_LIMIT:-0}
     volumes:
       - models:/models
 

@@ -40,7 +40,7 @@ Everybody installs the extension from the app itself and connects it there. It i
 
 ## Size
 
-The worker needs 2 GB of memory and uses up to four threads while it transcribes; `STT_THREADS` changes that. Three calls at once are fine when the processor transcribes faster than all of them talk. Otherwise nothing is lost, the notes only come later.
+The worker needs 1 to 2 GB of memory, [depending on the model](speech-model.md), and uses up to four threads while it transcribes; `STT_THREADS` changes that. Next to other services, set `STT_MEMORY_LIMIT`, such as `2500m`: a worker that wants more is then restarted instead of taking memory from them. A Raspberry Pi 5 with 4 GB runs the default model, but keep to that one there. Three calls at once are fine when the processor transcribes faster than all of them talk. Otherwise nothing is lost, the notes only come later.
 
 Audio takes about 115 MB per hour of speech while a meeting is kept in full, and is deleted after the number of days set in the app (365 at first). Transcripts and notes stay. With less than 2 GB free on the disk, the server takes no audio: it waits in the browsers, and people see that the server does not answer.
 
