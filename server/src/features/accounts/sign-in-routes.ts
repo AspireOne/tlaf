@@ -17,9 +17,13 @@ import type { Kysely } from "kysely";
 const log = logger.child({ module: "sign-in" });
 
 /** One for each attempt, because people open several links at once. */
-const cookieName = (state: string) => `tlaf_sign_in_${state}`;
-/** A cookie holds 4 kB. Whoever wanted a longer address starts at the first page. */
-const MAX_NEXT_LENGTH = 1000;
+const COOKIE_PREFIX = "tlaf_sign_in_";
+const cookieName = (state: string) => `${COOKIE_PREFIX}${state}`;
+/** The browser sends these cookies with every request, and Node refuses requests with more than
+ * 16 kB of headers. So there are only a few, and whoever wanted a longer address starts at the
+ * first page. */
+const MAX_PENDING = 5;
+const MAX_NEXT_LENGTH = 300;
 
 const PendingSchema = SignInAttemptSchema.extend({ next: z.string().optional() });
 
@@ -53,12 +57,22 @@ export function createSignInRoutes(deps: SignInDependencies) {
     return c.redirect(`${publicUrl}/sign-in?${query.toString()}`);
   }
 
+  /** Makes room for one more. Browsers send the oldest cookies first. */
+  function forgetOldAttempts(c: Context) {
+    const names = Object.keys(getCookie(c)).filter((name) => name.includes(COOKIE_PREFIX));
+    for (const name of names.slice(0, 1 - MAX_PENDING)) {
+      // The name is complete already.
+      deleteCookie(c, name, { ...cookieOptions, prefix: undefined });
+    }
+  }
+
   const router = createRouter();
   router.get("/session/google", async (c) => {
     const wanted = c.req.query("next");
     const next = wanted != null && wanted.length <= MAX_NEXT_LENGTH ? wanted : undefined;
     try {
       const { url, attempt } = await google.begin();
+      forgetOldAttempts(c);
       setCookie(c, cookieName(attempt.state), JSON.stringify({ ...attempt, next }), {
         ...cookieOptions,
         maxAge: settings.accounts.signInMinutes * 60,

@@ -253,6 +253,28 @@ test("a session is checked before the body limit, which still applies after sign
   });
 });
 
+test("a request without a body to read is answered before all of it has arrived", async () => {
+  const { app } = await createTestApp();
+  // Whoever leaves many of these open must not fill the memory.
+  const unfinished = { body: new ReadableStream(), duplex: "half" } as const;
+
+  const response = await app.request("/api/session", { method: "DELETE", ...unfinished });
+
+  expect(response.status).toBe(204);
+});
+
+test("sign-ins that nobody finished do not pile up in the browser", async () => {
+  const { createClient } = await createTestApp({ publicUrl: "https://tlaf.test" });
+  const client = createClient();
+  const states: string[] = [];
+  for (let i = 0; i < 7; i++) states.push(await client.leave("/"));
+
+  expect(client.cookies.size).toBe(5);
+  const [first = "", last = ""] = [states[0], states.at(-1)];
+  expect(resultOf(await client.comeBack(first, { email: "anna@example.com" }))).toBe("failed");
+  expect(resultOf(await client.comeBack(last, { email: "anna@example.com" }))).toBe("signed_in");
+});
+
 async function administratorAndMember() {
   const { signUp, ...app } = await createTestApp();
   const [admin, member] = [await signUp("Anna", { isAdmin: true }), await signUp("Boris")];

@@ -70,12 +70,13 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
   // Before the routes: middleware registered later does not run for them.
   app.use(secureHeaders({ contentSecurityPolicy: CONTENT_SECURITY_POLICY }));
   app.use(`${API_PREFIX}/*`, logRequest);
-  // Even the body limit may read the entire stream before the route validates it.
-  app.on(["POST", "PUT", "PATCH"], `${API_PREFIX}/*`, async (c, next) => {
+  // The body limit keeps what it counts in memory, so it runs only for people with a session, and
+  // not for the other methods: no route reads their bodies.
+  const requireSession: MiddlewareHandler = async (c, next) => {
     await sessions.requireUser(c);
     await next();
-  });
-  app.use(`${API_PREFIX}/*`, limitBody);
+  };
+  app.on(["POST", "PUT", "PATCH"], `${API_PREFIX}/*`, requireSession, limitBody);
   app
     .route(API_PREFIX, createHealthRoutes(deps.db))
     .route(API_PREFIX, createSignInRoutes({ ...deps, sessions }))

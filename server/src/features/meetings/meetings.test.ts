@@ -221,6 +221,27 @@ test("activity beyond the limits of a meeting is ignored, and the recording goes
   await anna.ok("PUT", uploadPath(take, 0), tone());
 });
 
+test("speaking beyond the limit of a meeting is ignored", async () => {
+  const { db, signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const { meetingId, takeId } = await startRecording(anna);
+  const { maxSpeakingSpans } = settings.recording;
+  await sql`
+    with recursive n(i) as (select 1 union all select i + 1 from n where i < ${maxSpeakingSpans - 1})
+    insert into speaking_span (meeting_id, device_id, start_ms, end_ms)
+    select ${meetingId}, 'd1', i, i + 1 from n`.execute(db);
+
+  const speaking = [1, 2].map((i) => ({
+    deviceId: "d2",
+    startMs: i * 1000,
+    endMs: i * 1000 + 500,
+  }));
+  await anna.ok("POST", `/takes/${takeId}/activity`, { untilMs: 5000, participants: [], speaking });
+
+  const kept = db.selectFrom("speakingSpan").select("startMs").where("deviceId", "=", "d2");
+  expect(await kept.execute()).toEqual([{ startMs: 1000 }]);
+});
+
 test("a long name is shortened, and a position no call reaches is refused", async () => {
   const { db, signUp } = await createTestApp();
   const anna = await signUp("Anna");

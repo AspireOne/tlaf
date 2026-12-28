@@ -135,6 +135,7 @@ test("a job stopped by an update of the server starts over without using up an a
   const app = await arrange();
   const { db, now, first } = app;
   await enqueueJob(db, first, "mix", now());
+  await db.updateTable("job").set({ attempts: 2 }).execute();
   const begun = Promise.withResolvers<null>();
   const work = Promise.withResolvers<never>();
 
@@ -147,5 +148,5 @@ test("a job stopped by an update of the server starts over without using up an a
   work.reject(new Error("Aborted"));
   await stopped;
 
-  expect(await claimJob(db, "mix", now())).toMatchObject({ meetingId: first, attempts: 0 });
+  expect(await claimJob(db, "mix", now())).toMatchObject({ meetingId: first, attempts: 2 });
 });

@@ -57,6 +57,18 @@ test("tells people apart who take turns quickly on one channel", () => {
   expect([speakers.get(question.id), speakers.get(answer.id)]).toEqual(["anna", "boris"]);
 });
 
+test("finds everybody's turns throughout a long call", () => {
+  const turns = Array.from({ length: 50 }, (_, i) => says("remote-0", i * 5000, i * 5000 + 4000));
+  const nameOf = (i: number) => (i % 2 === 0 ? "anna" : "boris");
+
+  const speakers = attributeSpeakers(
+    turns,
+    turns.map(({ startMs, endMs }, i) => lights(nameOf(i), startMs, endMs)),
+  );
+
+  expect(turns.map(({ id }) => speakers.get(id))).toEqual(turns.map((_, i) => nameOf(i)));
+});
+
 test("one long light names every sentence of a monologue", () => {
   const sentences = [0, 1, 2, 3, 4].map((i) => says("remote-0", i * 20_000, i * 20_000 + 19_000));
 
