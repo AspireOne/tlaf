@@ -14,8 +14,11 @@ export async function hasUsers(db: Kysely<Database>): Promise<boolean> {
   return (await db.selectFrom("user").select("id").limit(1).executeTakeFirst()) != null;
 }
 
+/** Why somebody Google has identified may not sign in. */
+export type Refusal = "no_access" | "deactivated";
+
 /**
- * Returns the account of somebody Google has identified, or null when they have no access.
+ * Finds the account of somebody Google has identified, or says why they may not sign in.
  * Creates the account for the first person ever, who becomes the administrator, for people an
  * administrator added, and for people from the allowed domain.
  */
@@ -24,25 +27,25 @@ export async function admit(
   now: Temporal.Instant,
   person: GoogleIdentity,
   allowedDomain: string | null,
-): Promise<number | null> {
+): Promise<{ userId: number } | { refusal: Refusal }> {
   const { googleId, email, name, domain } = person;
-  if (!person.isEmailVerified) return null;
+  if (!person.isEmailVerified) return { refusal: "no_access" };
   return db.transaction().execute(async (trx) => {
     const known = await trx
       .selectFrom("user")
-      .select(["id", "googleId"])
+      .select(["id", "googleId", "deactivatedAt"])
       .where((eb) => eb.or([eb("googleId", "=", googleId), eb("email", "=", email)]))
       // The address may meanwhile belong to another account.
       .orderBy((eb) => eb("googleId", "is", googleId), "desc")
       .executeTakeFirst();
-    if (known?.googleId === googleId) return known.id;
-    if (known?.googleId === null) {
-      await trx.updateTable("user").set({ googleId }).where("id", "=", known.id).execute();
-      return known.id;
-    }
     if (known != null) {
-      log.warn({ userId: known.id }, "The account's email now belongs to another Google account");
-      return null;
+      if (known.googleId != null && known.googleId !== googleId) {
+        log.warn({ userId: known.id }, "The account's email now belongs to another Google account");
+        return { refusal: "no_access" };
+      }
+      if (known.deactivatedAt != null) return { refusal: "deactivated" };
+      await trx.updateTable("user").set({ googleId }).where("id", "=", known.id).execute();
+      return { userId: known.id };
     }
 
     const isFirst = !(await hasUsers(trx));
@@ -52,7 +55,7 @@ export async function admit(
       .returning("email")
       .executeTakeFirst();
     const mayJoin = added != null || (allowedDomain == null ? isFirst : domain === allowedDomain);
-    if (!mayJoin) return null;
+    if (!mayJoin) return { refusal: "no_access" };
     const { id } = await trx
       .insertInto("user")
       .values({
@@ -65,7 +68,7 @@ export async function admit(
       .returning("id")
       .executeTakeFirstOrThrow();
     log.info({ userId: id, isAdmin: isFirst }, "Account created");
-    return id;
+    return { userId: id };
   });
 }
 
@@ -90,7 +93,45 @@ export async function allowEmail(
   });
 }
 
-/** Deletes an account with all its meetings. The sweeper deletes their audio. */
-export async function deleteUser(db: Kysely<Database>, userId: number): Promise<void> {
-  await db.deleteFrom("user").where("id", "=", userId).execute();
+/**
+ * Lets an administrator do something with somebody else's account. Nobody can change their own,
+ * so one administrator always remains. That they still are one is checked together with the
+ * change: otherwise two could take the role from each other at the same moment.
+ */
+export async function manageUser(
+  db: Kysely<Database>,
+  adminId: number,
+  userId: number,
+  manage: (trx: Kysely<Database>, user: { deactivatedAt: string | null }) => Promise<unknown>,
+): Promise<void> {
+  if (adminId === userId) throw new AppError("forbidden", "This is your own account");
+  await db.transaction().execute(async (trx) => {
+    const admin = await trx
+      .selectFrom("user")
+      .select("id")
+      .where("id", "=", adminId)
+      .where("isAdmin", "=", 1)
+      .where("deactivatedAt", "is", null)
+      .executeTakeFirst();
+    if (admin == null) throw new AppError("forbidden", "Only an administrator can do this");
+    const user = await trx
+      .selectFrom("user")
+      .select("deactivatedAt")
+      .where("id", "=", userId)
+      .executeTakeFirst();
+    if (user == null) throw new AppError("not_found", "No such account");
+    await manage(trx, user);
+  });
+}
+
+/** Locks an account and signs its owner out everywhere, or opens it again as it was. */
+export async function setActive(
+  db: Kysely<Database>,
+  now: Temporal.Instant,
+  userId: number,
+  isActive: boolean,
+): Promise<void> {
+  const deactivatedAt = isActive ? null : formatInstant(now);
+  await db.updateTable("user").set({ deactivatedAt }).where("id", "=", userId).execute();
+  if (!isActive) await db.deleteFrom("session").where("userId", "=", userId).execute();
 }

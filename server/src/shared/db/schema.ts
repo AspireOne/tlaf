@@ -37,6 +37,8 @@ export interface UserTable {
   /** How the owner wants their notes written, in their own words. */
   noteInstructions: Generated<string>;
   createdAt: string;
+  /** Since then the owner cannot sign in. Their meetings and share links stay. */
+  deactivatedAt: string | null;
 }
 
 interface SessionTable {

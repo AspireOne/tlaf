@@ -51,6 +51,8 @@ A meeting belongs to whoever recorded it. Others only reach it through its share
 
 **An account is tied to Google's permanent ID**, not to the address. An address that a company gives to somebody new therefore does not open its former owner's meetings.
 
+**Somebody who leaves is deactivated, not deleted.** Deleting an account deletes its meetings, and somebody from the allowed domain could simply sign in again and get a new account. Deactivating keeps them out and everything else in place. Administrators manage accounts but cannot open other people's meetings. They cannot change their own account, so one always remains.
+
 The extension uses the session cookie of the web app. Browsers attach it to the requests of an extension that people allowed to talk to the server.
 
 ## Connecting the extension

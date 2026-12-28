@@ -97,5 +97,6 @@ export interface MigratedDatabase {
     createdAt: string;
     noteInstructions: Generated<string>;
     googleId: string | null;
+    deactivatedAt: string | null;
   };
 }

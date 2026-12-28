@@ -1,5 +1,4 @@
-import { EllipsisIcon, MailIcon, UserMinusIcon, UserPlusIcon, XIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { MailIcon, UserPlusIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { readField } from "@/features/accounts/lib/read-field";
@@ -8,27 +7,17 @@ import { initials } from "@/shared/lib/initials";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/shared/ui/dropdown-menu";
 import { SettingsSection } from "@/shared/ui/settings-section";
 
 import { FormField } from "./form-field";
+import { PersonMenu } from "./person-menu";
 
-import type { components } from "@generated/api/schema";
-
-type User = components["schemas"]["User"];
+import type { ReactNode } from "react";
 
 /** Who may sign in: the accounts, and added people who have not come yet. For administrators. */
 export function PeopleCard({ ownId }: { ownId: number }) {
   const { data: users } = $api.useQuery("get", "/api/users");
   const { data: access } = $api.useQuery("get", "/api/access");
-  const [removing, setRemoving] = useState<User | null>(null);
-  const remove = $api.useMutation("delete", "/api/users/{userId}");
   const disallow = $api.useMutation("delete", "/api/access/emails/{email}");
   return (
     <SettingsSection
@@ -47,29 +36,15 @@ export function PeopleCard({ ownId }: { ownId: number }) {
               picture={initials(user.name)}
               name={user.name}
               detail={user.email}
-              badge={user.isAdmin && <Badge variant="secondary">správce</Badge>}
+              badge={
+                user.isActive ? (
+                  user.isAdmin && <Badge variant="secondary">správce</Badge>
+                ) : (
+                  <Badge variant="outline">deaktivovaný</Badge>
+                )
+              }
             >
-              {user.id !== ownId && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Možnosti: ${user.name}`}
-                      />
-                    }
-                  >
-                    <EllipsisIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-52">
-                    <DropdownMenuItem variant="destructive" onClick={() => setRemoving(user)}>
-                      <UserMinusIcon />
-                      Smazat účet
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
+              {user.id !== ownId && <PersonMenu person={user} />}
             </Person>
           ))}
           {access.waiting.map((email) => (
@@ -93,14 +68,6 @@ export function PeopleCard({ ownId }: { ownId: number }) {
         </ul>
       )}
       <AddPerson />
-      <ConfirmDialog
-        target={removing}
-        onClose={() => setRemoving(null)}
-        title={({ name }) => `Smazat účet? ${name}`}
-        description="Smažou se i všechny jeho schůzky, nahrávky a sdílené odkazy. Nejde to vrátit."
-        confirmLabel="Smazat účet"
-        onConfirm={({ id: userId }) => remove.mutateAsync({ params: { path: { userId } } })}
-      />
     </SettingsSection>
   );
 }

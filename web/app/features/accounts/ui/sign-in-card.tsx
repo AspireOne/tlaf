@@ -9,6 +9,7 @@ import { GoogleLogo } from "./google-logo";
 const REFUSALS = {
   no_access:
     "Tento účet Google sem nemá přístup. Požádejte správce, ať vás přidá, nebo zvolte jiný účet.",
+  deactivated: "Váš účet je deaktivovaný. Obraťte se na správce.",
   failed: "Přihlášení se nepovedlo. Zkuste to znovu.",
 };
 

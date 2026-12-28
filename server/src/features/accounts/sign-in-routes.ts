@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import { admit } from "./accounts-store.ts";
+import { admit, type Refusal } from "./accounts-store.ts";
 import { GOOGLE_CALLBACK_PATH, SignInAttemptSchema, type GoogleClient } from "./google-client.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
@@ -24,7 +24,7 @@ const MAX_NEXT_LENGTH = 1000;
 const PendingSchema = SignInAttemptSchema.extend({ next: z.string().optional() });
 
 /** How it ended, for the web app's sign-in page. Nothing when somebody changed their mind. */
-type SignInResult = "signed_in" | "no_access" | "failed";
+type SignInResult = "signed_in" | "failed" | Refusal;
 
 export type SignInDependencies = {
   db: Kysely<Database>;
@@ -83,13 +83,14 @@ export function createSignInRoutes(deps: SignInDependencies) {
     if (c.req.query("error") === "access_denied") return toSignInPage(c, next);
     try {
       const person = await google.finish(new URL(c.req.url).searchParams, attempt);
-      const userId = await admit(db, now(), person, allowedDomain);
-      if (userId == null) {
-        log.warn({ email: person.email }, "Somebody without access tried to sign in");
-        return toSignInPage(c, next, "no_access");
+      const admission = await admit(db, now(), person, allowedDomain);
+      if ("refusal" in admission) {
+        const { refusal } = admission;
+        log.warn({ email: person.email, refusal }, "Somebody without access tried to sign in");
+        return toSignInPage(c, next, refusal);
       }
-      await sessions.start(c, userId);
-      log.info({ userId }, "Signed in");
+      await sessions.start(c, admission.userId);
+      log.info({ userId: admission.userId }, "Signed in");
       return toSignInPage(c, next, "signed_in");
     } catch (error) {
       log.error({ err: error }, "Signing in with Google failed");

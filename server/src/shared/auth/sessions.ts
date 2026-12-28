@@ -59,6 +59,7 @@ export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clo
       .select(["user.id", "user.email", "user.name", "user.isAdmin"])
       .where("session.tokenHash", "=", hashToken(token))
       .where("session.expiresAt", ">", formatInstant(now()))
+      .where("user.deactivatedAt", "is", null)
       .executeTakeFirst();
     return row == null ? null : { ...row, isAdmin: row.isAdmin === 1 };
   }

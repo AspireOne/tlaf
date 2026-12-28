@@ -14,7 +14,7 @@ const searchSchema = z.object({
     .optional()
     .catch(undefined),
   /** The server leads people back here from Google and says how it went. */
-  result: z.enum(["signed_in", "no_access", "failed"]).optional().catch(undefined),
+  result: z.enum(["signed_in", "no_access", "deactivated", "failed"]).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/sign-in")({

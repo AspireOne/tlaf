@@ -93,6 +93,24 @@
           "noteInstructions"
         ]
       },
+      "Person": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/User"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "isActive": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "isActive"
+            ]
+          }
+        ]
+      },
       "Access": {
         "type": "object",
         "properties": {
@@ -725,7 +743,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/User"
+                    "$ref": "#/components/schemas/Person"
                   }
                 }
               }
@@ -744,10 +762,110 @@
         }
       }
     },
+    "/api/users/{userId}/admin": {
+      "put": {
+        "operationId": "setAdmin",
+        "summary": "Makes somebody else an administrator or a member. Administrators only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isAdmin": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "isAdmin"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{userId}/active": {
+      "put": {
+        "operationId": "setActive",
+        "summary": "Locks somebody else's account or opens it again. Administrators only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isActive": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "isActive"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users/{userId}": {
       "delete": {
         "operationId": "deleteUser",
-        "summary": "Deletes somebody else's account with all its meetings. Administrators only.",
+        "summary": "Deletes a deactivated account with all its meetings. Administrators only.",
         "parameters": [
           {
             "schema": {

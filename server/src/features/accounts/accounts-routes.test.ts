@@ -33,6 +33,7 @@ test("an added address waits until its owner signs in, and does not come back", 
   const { id, isAdmin } = await boris.ok<{ id: number; isAdmin: boolean }>("GET", "/me");
   expect(isAdmin).toBe(false);
   expect(await admin.ok("GET", "/access")).toMatchObject({ waiting: [] });
+  await admin.ok("PUT", `/users/${id}/active`, { isActive: false });
   await admin.ok("DELETE", `/users/${id}`);
   expect((await boris.send("GET", "/me")).status).toBe(401);
   expect(await admin.ok("GET", "/access")).toMatchObject({ waiting: [] });
@@ -124,12 +125,50 @@ test("signing out ends the session on the server", async () => {
   expect((await app.request("/api/me")).status).toBe(401);
 });
 
-test("only an administrator deletes accounts, and not their own", async () => {
-  const { signUp } = await createTestApp();
-  const admin = await signUp("Anna", { isAdmin: true });
-  const member = await signUp("Boris");
-  const { id } = await admin.ok<{ id: number }>("GET", "/me");
+async function administratorAndMember() {
+  const { signUp, ...app } = await createTestApp();
+  const [admin, member] = [await signUp("Anna", { isAdmin: true }), await signUp("Boris")];
+  const idOf = async (client: typeof admin) => (await client.ok<{ id: number }>("GET", "/me")).id;
+  return { ...app, admin, member, adminId: await idOf(admin), memberId: await idOf(member) };
+}
 
-  expect((await member.send("DELETE", `/users/${id}`)).status).toBe(403);
-  expect((await admin.send("DELETE", `/users/${id}`)).status).toBe(403);
+test("a deactivated account is locked, and opens again as it was", async () => {
+  const { admin, member, memberId } = await administratorAndMember();
+  await admin.ok("PUT", `/users/${memberId}/admin`, { isAdmin: true });
+
+  await admin.ok("PUT", `/users/${memberId}/active`, { isActive: false });
+  expect((await member.send("GET", "/me")).status).toBe(401);
+  expect(resultOf(await member.signIn({ email: "boris@example.com" }))).toBe("deactivated");
+  expect(await admin.ok("GET", "/users")).toMatchObject([
+    { name: "Anna", isActive: true },
+    { name: "Boris", isActive: false },
+  ]);
+
+  await admin.ok("PUT", `/users/${memberId}/active`, { isActive: true });
+  expect((await member.send("GET", "/me")).status).toBe(401);
+  expect(resultOf(await member.signIn({ email: "boris@example.com" }))).toBe("signed_in");
+  expect(await member.ok("GET", "/me")).toMatchObject({ isAdmin: true });
+});
+
+test("only a deactivated account can be deleted", async () => {
+  const { admin, memberId } = await administratorAndMember();
+
+  expect((await admin.send("DELETE", `/users/${memberId}`)).status).toBe(403);
+  await admin.ok("PUT", `/users/${memberId}/active`, { isActive: false });
+  await admin.ok("DELETE", `/users/${memberId}`);
+
+  expect(await admin.ok("GET", "/users")).toHaveLength(1);
+});
+
+test("members manage nobody, and administrators not themselves", async () => {
+  const { admin, member, adminId } = await administratorAndMember();
+
+  for (const client of [admin, member]) {
+    const statuses = [
+      await client.send("PUT", `/users/${adminId}/admin`, { isAdmin: false }),
+      await client.send("PUT", `/users/${adminId}/active`, { isActive: false }),
+      await client.send("DELETE", `/users/${adminId}`),
+    ].map(({ status }) => status);
+    expect(statuses).toEqual([403, 403, 403]);
+  }
 });

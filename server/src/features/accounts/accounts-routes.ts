@@ -10,12 +10,11 @@ import {
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import { allowEmail, deleteUser, MAX_NAME_LENGTH } from "./accounts-store.ts";
+import { allowEmail, manageUser, MAX_NAME_LENGTH, setActive } from "./accounts-store.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Database } from "#/shared/db/schema.ts";
 import type { Clock } from "#/shared/time.ts";
-import type { Context } from "hono";
 import type { Kysely } from "kysely";
 
 const log = logger.child({ module: "accounts" });
@@ -26,6 +25,11 @@ const Name = z.string().trim().min(1).max(MAX_NAME_LENGTH);
 const UserSchema = z
   .object({ id: z.int(), email: z.string(), name: z.string(), isAdmin: z.boolean() })
   .openapi("User");
+
+const PersonSchema = UserSchema.extend({
+  /** Not deactivated. */
+  isActive: z.boolean(),
+}).openapi("Person");
 
 const AccessSchema = z
   .object({
@@ -93,14 +97,32 @@ const listUsersRoute = createRoute({
   path: "/users",
   operationId: "listUsers",
   summary: "Every account. Administrators only.",
-  responses: { 200: jsonResponse(z.array(UserSchema), "Every account."), ...errorResponses },
+  responses: { 200: jsonResponse(z.array(PersonSchema), "Every account."), ...errorResponses },
+});
+
+const setAdminRoute = createRoute({
+  method: "put",
+  path: "/users/{userId}/admin",
+  operationId: "setAdmin",
+  summary: "Makes somebody else an administrator or a member. Administrators only.",
+  request: { params: UserParams, body: jsonBody(z.object({ isAdmin: z.boolean() })) },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const setActiveRoute = createRoute({
+  method: "put",
+  path: "/users/{userId}/active",
+  operationId: "setActive",
+  summary: "Locks somebody else's account or opens it again. Administrators only.",
+  request: { params: UserParams, body: jsonBody(z.object({ isActive: z.boolean() })) },
+  responses: { 204: noContent, ...errorResponses },
 });
 
 const deleteUserRoute = createRoute({
   method: "delete",
   path: "/users/{userId}",
   operationId: "deleteUser",
-  summary: "Deletes somebody else's account with all its meetings. Administrators only.",
+  summary: "Deletes a deactivated account with all its meetings. Administrators only.",
   request: { params: UserParams },
   responses: { 204: noContent, ...errorResponses },
 });
@@ -139,12 +161,6 @@ export type AccountsDependencies = {
 };
 
 export function createAccountsRoutes({ db, sessions, allowedDomain, now }: AccountsDependencies) {
-  /** An administrator manages others here, and their own account in their own settings. */
-  async function requireOtherUser(c: Context, userId: number): Promise<void> {
-    const { id } = await sessions.requireAdmin(c);
-    if (id === userId) throw new AppError("forbidden", "This is your own account");
-  }
-
   return createRouter()
     .openapi(signOutRoute, async (c) => {
       await sessions.end(c);
@@ -174,19 +190,50 @@ export function createAccountsRoutes({ db, sessions, allowedDomain, now }: Accou
       await sessions.requireAdmin(c);
       const users = await db
         .selectFrom("user")
-        .select(["id", "email", "name", "isAdmin"])
+        .select(["id", "email", "name", "isAdmin", "deactivatedAt"])
+        .orderBy((eb) => eb("deactivatedAt", "is not", null))
         .orderBy("name")
         .execute();
       return c.json(
-        users.map((user) => ({ ...user, isAdmin: user.isAdmin === 1 })),
+        users.map(({ deactivatedAt, isAdmin, ...user }) => ({
+          ...user,
+          isAdmin: isAdmin === 1,
+          isActive: deactivatedAt == null,
+        })),
         200,
       );
     })
-    .openapi(deleteUserRoute, async (c) => {
+    .openapi(setAdminRoute, async (c) => {
+      const { id } = await sessions.requireAdmin(c);
       const { userId } = c.req.valid("param");
-      await requireOtherUser(c, userId);
-      await deleteUser(db, userId);
-      log.info({ userId }, "Account deleted");
+      const { isAdmin } = c.req.valid("json");
+      await manageUser(db, id, userId, (trx) =>
+        trx
+          .updateTable("user")
+          .set({ isAdmin: isAdmin ? 1 : 0 })
+          .where("id", "=", userId)
+          .execute(),
+      );
+      log.info({ adminId: id, userId, isAdmin }, "Role changed");
+      return c.body(null, 204);
+    })
+    .openapi(setActiveRoute, async (c) => {
+      const { id } = await sessions.requireAdmin(c);
+      const { userId } = c.req.valid("param");
+      const { isActive } = c.req.valid("json");
+      await manageUser(db, id, userId, (trx) => setActive(trx, now(), userId, isActive));
+      log.info({ adminId: id, userId, isActive }, "Account locked or opened");
+      return c.body(null, 204);
+    })
+    .openapi(deleteUserRoute, async (c) => {
+      const { id } = await sessions.requireAdmin(c);
+      const { userId } = c.req.valid("param");
+      await manageUser(db, id, userId, async (trx, { deactivatedAt }) => {
+        if (deactivatedAt == null) throw new AppError("forbidden", "Deactivate the account first");
+        // Its meetings go with it. The sweeper deletes their audio.
+        await trx.deleteFrom("user").where("id", "=", userId).execute();
+      });
+      log.info({ adminId: id, userId }, "Account deleted");
       return c.body(null, 204);
     })
     .openapi(getAccessRoute, async (c) => {

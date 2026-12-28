@@ -6,7 +6,13 @@ import { apiMockServer, http } from "@/test/api-mock-server";
 import { apiDefaults, USER } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
-const COLLEAGUE = { id: 2, name: "Boris Malý", email: "boris@example.com", isAdmin: false };
+const COLLEAGUE = {
+  id: 2,
+  name: "Boris Malý",
+  email: "boris@example.com",
+  isAdmin: false,
+  isActive: true,
+};
 
 beforeEach(() => apiMockServer.use(...apiDefaults()));
 afterEach(() => {
@@ -18,7 +24,9 @@ function signInAsAdmin() {
   const admin = { ...USER, isAdmin: true };
   apiMockServer.use(
     http.get("/api/me", ({ response }) => response(200).json(admin)),
-    http.get("/api/users", ({ response }) => response(200).json([admin, COLLEAGUE])),
+    http.get("/api/users", ({ response }) =>
+      response(200).json([{ ...admin, isActive: true }, COLLEAGUE]),
+    ),
     http.get("/api/access", ({ response }) => response(200).json({ domain: null, waiting: [] })),
     http.get("/api/server/settings", ({ response }) => response(200).json({ audioDays: 30 })),
     http.get("/api/server/status", ({ response }) =>
@@ -118,4 +126,30 @@ test("an administrator adds a person and takes them back, but cannot delete them
 
   await waitFor(() => expect(screen.queryByText("cyril@example.com")).not.toBeInTheDocument());
   expect(waiting.size).toBe(0);
+});
+
+test("an account can be deleted only once it is deactivated", async () => {
+  signInAsAdmin();
+  let colleague = COLLEAGUE;
+  const people = [{ ...USER, isAdmin: true, isActive: true }];
+  apiMockServer.use(
+    http.get("/api/users", ({ response }) => response(200).json([...people, colleague])),
+    http.put("/api/users/{userId}/active", async ({ request, response }) => {
+      colleague = { ...colleague, ...(await request.json()) };
+      return response(204).empty();
+    }),
+  );
+  renderApp("/settings");
+  const openMenu = async () =>
+    userEvent.click(await screen.findByRole("button", { name: "Možnosti: Boris Malý" }));
+
+  await openMenu();
+  expect(await screen.findByRole("menuitem", { name: "Udělat správcem" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Smazat účet" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("menuitem", { name: "Deaktivovat účet" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Deaktivovat" }));
+
+  expect(await screen.findByText("deaktivovaný")).toBeVisible();
+  await openMenu();
+  expect(await screen.findByRole("menuitem", { name: "Smazat účet" })).toBeVisible();
 });
