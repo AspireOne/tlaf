@@ -97,7 +97,7 @@ export function NotePreferencesCard() {
       <ConfirmDialog
         target={leaving.status === "blocked" ? leaving : null}
         onClose={() => leaving.reset?.()}
-        title={() => "Zahodit neuložené změny?"}
+        title="Zahodit neuložené změny?"
         description="Slovník nebo pokyny jste změnili, ale neuložili."
         confirmLabel="Zahodit změny"
         onConfirm={async ({ proceed }) => Promise.resolve(proceed())}

@@ -1,9 +1,8 @@
 import { toBlocks } from "#/features/meetings/processing/transcript-blocks.ts";
 import { TopicsSchema } from "#/features/meetings/topics.ts";
-import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
 
-import { readersOf, whereReadableBy } from "./meeting-readers.ts";
+import { hasReaders, readersOf, whereReadableBy } from "./meeting-readers.ts";
 
 import type { Database, MeetingTable } from "#/shared/db/schema.ts";
 import type { ExpressionBuilder, Kysely, Selectable } from "kysely";
@@ -55,14 +54,7 @@ export async function requireSharedMeeting(
     .selectAll()
     .select((eb) => [
       whereReadableBy(visitorId ?? NOBODY)(eb).as("isReadable"),
-      eb
-        .exists(
-          eb
-            .selectFrom("meetingReader")
-            .select("meetingReader.userId")
-            .whereRef("meetingReader.meetingId", "=", "meeting.id"),
-        )
-        .as("hasReaders"),
+      hasReaders(eb).as("hasReaders"),
     ])
     .where("shareToken", "=", shareToken)
     .executeTakeFirst();
@@ -118,11 +110,10 @@ export async function listMeetings(db: Kysely<Database>, publicUrl: string, user
     db,
     meetings.filter(({ ownerId }) => ownerId === userId).map(({ id }) => id),
   );
-  const { audioDays } = await readServerSettings(db);
   const peopleOf = Map.groupBy(people, (row) => row.meetingId);
   const openItemsOf = new Map(openItems.map((row) => [row.meetingId, row.count]));
   return meetings.map((meeting) => ({
-    ...toMeeting(meeting, audioDays),
+    ...toMeeting(meeting),
     overview: meeting.overview,
     people: (peopleOf.get(meeting.id) ?? []).map((row) => row.name),
     topics: parseTopics(meeting.topics).map(({ heading }) => heading),
@@ -178,9 +169,8 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
     .where("meetingId", "=", meeting.id)
     .orderBy("id")
     .execute();
-  const { audioDays } = await readServerSettings(db);
   return {
-    ...toMeeting(meeting, audioDays),
+    ...toMeeting(meeting),
     summary:
       meeting.overview == null || meeting.topics == null
         ? null
@@ -238,22 +228,15 @@ export const whereTranscribed = (eb: ExpressionBuilder<Database, "meeting">) =>
     eb("meeting.status", "=", "failed").and("meeting.error", "=", "summarize"),
   ]);
 
-function toMeeting(
-  { id, title, status, startedAt, durationMs, ...row }: MeetingRow,
-  audioDays: number,
-) {
-  return {
-    ...{ id, title, status, startedAt, durationMs },
-    hasAudio: row.hasPlayback === 1,
-    audioDeleted: row.audioDeletedAt != null,
-    audioExpiresAt:
-      row.audioDeletedAt == null
-        ? Temporal.Instant.from(row.lastContactAt)
-            .add({ hours: audioDays * 24 })
-            .toString()
-        : null,
-  };
-}
+const toMeeting = ({ id, title, status, startedAt, durationMs, ...row }: MeetingRow) => ({
+  id,
+  title,
+  status,
+  startedAt,
+  durationMs,
+  hasAudio: row.hasPlayback === 1,
+  audioDeleted: row.audioDeletedAt != null,
+});
 
 /** How far the slowest channel has got, for the progress bar. */
 async function transcribedMs(db: Kysely<Database>, meeting: MeetingRow): Promise<number> {

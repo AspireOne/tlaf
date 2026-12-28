@@ -47,7 +47,6 @@ const MeetingSchema = z.object({
   durationMs: Ms,
   hasAudio: z.boolean(),
   audioDeleted: z.boolean(),
-  audioExpiresAt: z.iso.datetime().nullable(),
 });
 
 const ColleagueSchema = z

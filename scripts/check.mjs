@@ -104,7 +104,7 @@ async function main() {
     { name: "tsc (web)", cmd: bin("tsc"), cmdArgs: ["-p", "web", "--noEmit"] },
     { name: "tsc (extension)", cmd: bin("tsc"), cmdArgs: ["-p", "extension", "--noEmit"] },
     { name: "stt", cmd: "pnpm", cmdArgs: ["--filter", "stt", "check"] },
-    { name: "knip", cmd: bin("knip"), cmdArgs: ["--no-exit-code"], advisory: true },
+    { name: "knip", cmd: bin("knip"), cmdArgs: [], advisory: true },
     // Blocking: tests count as entry points in normal mode, which hides production code
     // that only tests, or nothing, still use.
     { name: "knip (production)", cmd: bin("knip"), cmdArgs: ["--production"] },

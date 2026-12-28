@@ -26,7 +26,6 @@ export const MEETING: Schemas["Meeting"] = {
   durationMs: 120_000,
   hasAudio: true,
   audioDeleted: false,
-  audioExpiresAt: "2026-12-02T09:00:00Z",
   transcribedMs: 120_000,
   audioPending: false,
   waitsForService: false,

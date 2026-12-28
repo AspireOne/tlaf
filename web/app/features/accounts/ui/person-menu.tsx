@@ -70,7 +70,7 @@ export function PersonMenu({ person }: { person: Person }) {
       <ConfirmDialog
         target={locking}
         onClose={() => setLocking(null)}
-        title={() => `Deaktivovat účet? ${name}`}
+        title={`Deaktivovat účet? ${name}`}
         description="Všude se odhlásí a znovu se nepřihlásí. Schůzky i sdílené odkazy zůstanou a účet půjde kdykoli aktivovat."
         confirmLabel="Deaktivovat"
         onConfirm={() => setActive.mutateAsync({ params, body: { isActive: false } })}
@@ -78,7 +78,7 @@ export function PersonMenu({ person }: { person: Person }) {
       <ConfirmDialog
         target={removing}
         onClose={() => setRemoving(null)}
-        title={() => `Smazat účet? ${name}`}
+        title={`Smazat účet? ${name}`}
         description="Smažou se i všechny jeho schůzky, nahrávky a sdílené odkazy. Nejde to vrátit."
         confirmLabel="Smazat účet"
         onConfirm={() => remove.mutateAsync({ params })}

@@ -63,7 +63,7 @@ export function TaskList({
       <ConfirmDialog
         target={removing}
         onClose={() => setRemoving(null)}
-        title={() => "Odebrat úkol?"}
+        title="Odebrat úkol?"
         description={({ text }) => `„${text}“ zmizí i ze zápisu. Nejde to vrátit.`}
         confirmLabel="Odebrat"
         onConfirm={(task) => remove.mutateAsync({ params: pathOf(task) })}

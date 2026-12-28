@@ -604,8 +604,6 @@ export interface components {
             durationMs: number;
             hasAudio: boolean;
             audioDeleted: boolean;
-            /** Format: date-time */
-            audioExpiresAt: string | null;
             overview: string | null;
             people: string[];
             topics: string[];
@@ -665,8 +663,6 @@ export interface components {
             durationMs: number;
             hasAudio: boolean;
             audioDeleted: boolean;
-            /** Format: date-time */
-            audioExpiresAt: string | null;
             summary: components["schemas"]["Summary"] | null;
             transcript: components["schemas"]["TranscriptBlock"][];
             transcribedMs: number;

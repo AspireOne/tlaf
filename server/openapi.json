@@ -278,13 +278,6 @@
           "audioDeleted": {
             "type": "boolean"
           },
-          "audioExpiresAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
           "overview": {
             "type": [
               "string",
@@ -328,7 +321,6 @@
           "durationMs",
           "hasAudio",
           "audioDeleted",
-          "audioExpiresAt",
           "overview",
           "people",
           "topics",
@@ -572,13 +564,6 @@
           "audioDeleted": {
             "type": "boolean"
           },
-          "audioExpiresAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
           "summary": {
             "anyOf": [
               {
@@ -613,7 +598,6 @@
           "durationMs",
           "hasAudio",
           "audioDeleted",
-          "audioExpiresAt",
           "summary",
           "transcript",
           "transcribedMs",

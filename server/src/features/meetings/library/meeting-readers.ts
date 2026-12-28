@@ -17,6 +17,15 @@ export const whereReadableBy = (userId: number) => (eb: ExpressionBuilder<Databa
     ),
   ]);
 
+/** For queries: the meeting's owner added somebody. */
+export const hasReaders = (eb: ExpressionBuilder<Database, "meeting">) =>
+  eb.exists(
+    eb
+      .selectFrom("meetingReader")
+      .select("meetingReader.userId")
+      .whereRef("meetingReader.meetingId", "=", "meeting.id"),
+  );
+
 /** The people the owner has added, by meeting. */
 export async function readersOf(db: Kysely<Database>, meetingIds: readonly string[]) {
   const readers = await db

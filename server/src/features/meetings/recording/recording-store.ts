@@ -2,8 +2,10 @@ import { randomBytes } from "node:crypto";
 
 import { settings } from "@tlaf/settings";
 
+import { hasReaders } from "#/features/meetings/library/meeting-readers.ts";
 import { BYTES_PER_SAMPLE, samplesToMs } from "#/features/meetings/pcm.ts";
 import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
+import { finishMeeting } from "#/features/meetings/processing/start-processing.ts";
 import { createToken } from "#/shared/auth/tokens.ts";
 import { isConstraintError } from "#/shared/db/constraint-errors.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
@@ -116,17 +118,7 @@ async function insertTake(
     .selectFrom("meeting")
     .select((eb) => [
       ...(["id", "startedAt", "durationMs", "status"] as const),
-      eb
-        .or([
-          eb("shareAccess", "!=", "none"),
-          eb.exists(
-            eb
-              .selectFrom("meetingReader")
-              .select("meetingReader.userId")
-              .whereRef("meetingReader.meetingId", "=", "meeting.id"),
-          ),
-        ])
-        .as("isShared"),
+      eb.or([eb("shareAccess", "!=", "none"), hasReaders(eb)]).as("isShared"),
     ])
     .where("meetCode", "=", meetCode)
     .where("ownerId", "=", ownerId)
@@ -338,73 +330,4 @@ export async function finishRecording(
     await finishMeeting(trx, now, meetingId);
     return { discarded: false };
   });
-}
-
-/**
- * Moves a recorded meeting on to processing. Does nothing when that already happened, unless
- * audio arrived since (the recorder was offline for longer than we waited): then transcription
- * goes on with the new audio.
- */
-export async function finishMeeting(
-  trx: Transaction<Database>,
-  now: Temporal.Instant,
-  meetingId: string,
-): Promise<void> {
-  const { status } = await trx
-    .selectFrom("meeting")
-    .select("status")
-    .where("id", "=", meetingId)
-    .executeTakeFirstOrThrow();
-  if (status !== "recording" && !(await hasUntranscribedAudio(trx, meetingId))) return;
-  await startProcessing(trx, now, meetingId);
-}
-
-export async function hasUntranscribedAudio(
-  trx: Transaction<Database>,
-  meetingId: string,
-): Promise<boolean> {
-  const row = await trx
-    .selectFrom("audioChunk as chunk")
-    .leftJoin("channelProgress as progress", (join) =>
-      join
-        .onRef("progress.meetingId", "=", "chunk.meetingId")
-        .onRef("progress.channel", "=", "chunk.channel"),
-    )
-    .select("chunk.seq")
-    .where("chunk.meetingId", "=", meetingId)
-    .where("chunk.endMs", ">", (eb) => eb.fn.coalesce("progress.transcribedUntilMs", eb.val(0)))
-    .limit(1)
-    .executeTakeFirst();
-  return row != null;
-}
-
-/** Transcribes and summarizes a finished meeting from the start, with this model. Its title stays. */
-export async function restartProcessing(
-  trx: Transaction<Database>,
-  now: Temporal.Instant,
-  meetingId: string,
-  transcriptionModel: string,
-): Promise<void> {
-  await trx
-    .updateTable("meeting")
-    .set({ transcriptionModel })
-    .where("id", "=", meetingId)
-    .execute();
-  await trx.deleteFrom("segment").where("meetingId", "=", meetingId).execute();
-  await trx.deleteFrom("channelProgress").where("meetingId", "=", meetingId).execute();
-  await startProcessing(trx, now, meetingId);
-}
-
-async function startProcessing(
-  trx: Transaction<Database>,
-  now: Temporal.Instant,
-  meetingId: string,
-): Promise<void> {
-  await trx
-    .updateTable("meeting")
-    .set({ status: "transcribing", error: null })
-    .where("id", "=", meetingId)
-    .execute();
-  await enqueueJob(trx, meetingId, "transcribe", now);
-  await enqueueJob(trx, meetingId, "mix", now);
 }

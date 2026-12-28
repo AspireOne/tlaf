@@ -4,7 +4,7 @@ import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { logger } from "#/shared/logger.ts";
 import { formatInstant, type Clock } from "#/shared/time.ts";
 
-import { finishMeeting } from "./recording/recording-store.ts";
+import { finishMeeting } from "./processing/start-processing.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
 import type { AudioFiles } from "./audio-files.ts";

@@ -66,7 +66,7 @@ export function MeetingMenu({ meeting, onGone }: { meeting: Meeting; onGone: () 
       <ConfirmDialog
         target={deleting}
         onClose={() => setDeleting(null)}
-        title={() => "Smazat schůzku?"}
+        title="Smazat schůzku?"
         description="Smaže se nahrávka, přepis i zápis. Sdílený odkaz přestane fungovat. Nejde to vrátit."
         confirmLabel="Smazat"
         onConfirm={() => remove.mutateAsync({ params: { path: { meetingId } } }).then(onGone)}

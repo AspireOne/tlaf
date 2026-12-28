@@ -198,7 +198,7 @@ function AudioDays() {
       <ConfirmDialog
         target={shortening}
         onClose={() => setShortening(null)}
-        title={() => "Smazat starší zvuk?"}
+        title="Smazat starší zvuk?"
         description="Zvuk všech schůzek starších než nová doba se hned smaže, a to všem. Nejde to vrátit."
         confirmLabel="Zkrátit a smazat"
         onConfirm={saveDays}

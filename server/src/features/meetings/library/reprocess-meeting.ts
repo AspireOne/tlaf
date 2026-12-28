@@ -2,7 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { settings } from "@tlaf/settings";
 
 import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
-import { restartProcessing } from "#/features/meetings/recording/recording-store.ts";
+import { restartProcessing } from "#/features/meetings/processing/start-processing.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
 
