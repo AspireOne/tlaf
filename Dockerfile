@@ -35,7 +35,6 @@ COPY --from=server-dependencies /app/server/node_modules server/node_modules
 COPY settings settings
 COPY server/package.json server/
 COPY server/src server/src
-COPY server/scripts server/scripts
 COPY --from=build /app/web/dist web/dist
 # The database and the audio live in a volume mounted here; a new volume takes this owner.
 RUN mkdir /data && chown node:node /data

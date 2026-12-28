@@ -153,10 +153,7 @@ export const settings = {
 
   accounts: {
     sessionDays: 60,
-    invitationDays: 7,
-    minPasswordLength: 8,
-    /** Failed sign-ins allowed per email address and window. */
-    maxFailedSignIns: 10,
-    failedSignInWindowMinutes: 15,
+    /** How long somebody may take at Google before they have to start again. */
+    signInMinutes: 15,
   },
 } as const;

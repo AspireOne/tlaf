@@ -1,32 +1,19 @@
-import { settings } from "@tlaf/settings";
-import { useRef } from "react";
 import { toast } from "sonner";
 
 import { readField } from "@/features/accounts/lib/read-field";
-import { $api, ApiError } from "@/shared/api/client";
-import { errorMessage } from "@/shared/api/error-message";
+import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { SettingsSection } from "@/shared/ui/settings-section";
 
 import { FormField } from "./form-field";
 
-const { minPasswordLength } = settings.accounts;
-
-/** One's own name and password. */
+/** One's own name. */
 export function AccountCard({ name, email }: { name: string; email: string }) {
   const rename = $api.useMutation("put", "/api/me/name", {
     onSuccess: () => toast.success("Jméno je změněné"),
   });
-  const passwordForm = useRef<HTMLFormElement>(null);
-  const changePassword = $api.useMutation("put", "/api/me/password", {
-    meta: { inlineError: true },
-    onSuccess: () => {
-      passwordForm.current?.reset();
-      toast.success("Heslo je změněné. Ostatní prohlížeče jsou odhlášené.");
-    },
-  });
   return (
-    <SettingsSection title="Účet" description={`Přihlašujete se e-mailem ${email}.`}>
+    <SettingsSection title="Účet" description={`Přihlašujete se účtem Google ${email}.`}>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -49,57 +36,6 @@ export function AccountCard({ name, email }: { name: string; email: string }) {
           Změnit jméno
         </Button>
       </form>
-      <form
-        ref={passwordForm}
-        className="mt-6 flex flex-col gap-4 border-t pt-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          changePassword.mutate({
-            body: {
-              currentPassword: readField(form, "currentPassword"),
-              newPassword: readField(form, "newPassword"),
-            },
-          });
-        }}
-      >
-        {/* Tells password managers which account this is. */}
-        <input type="hidden" name="username" autoComplete="username" value={email} />
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          <FormField
-            label="Současné heslo"
-            name="currentPassword"
-            type="password"
-            autoComplete="current-password"
-          />
-          <FormField
-            label="Nové heslo"
-            name="newPassword"
-            type="password"
-            autoComplete="new-password"
-            minLength={minPasswordLength}
-            hint={`Aspoň ${minPasswordLength} znaků.`}
-          />
-        </div>
-        {changePassword.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {isWrongPassword(changePassword.error)
-              ? "Současné heslo nesedí."
-              : errorMessage(changePassword.error)}
-          </p>
-        )}
-        <Button
-          type="submit"
-          variant="outline"
-          className="self-start"
-          disabled={changePassword.isPending}
-        >
-          Změnit heslo
-        </Button>
-      </form>
     </SettingsSection>
   );
 }
-
-const isWrongPassword = (error: unknown) =>
-  error instanceof ApiError && error.code === "wrong_credentials";

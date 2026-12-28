@@ -5,16 +5,19 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 
 import { createApp } from "#/app.ts";
-import { createInvitation } from "#/features/accounts/accounts-store.ts";
 import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 
+import { createFakeGoogle } from "./fake-google.ts";
 import { createTestDatabase } from "./test-database.ts";
 
+import type { GoogleIdentity } from "#/features/accounts/google-client.ts";
+
 const PUBLIC_URL = "http://tlaf.test";
-export const PASSWORD = "correct horse battery";
 
 /** The whole API on an empty database and a clock the test moves. Cleans up after the test. */
-export async function createTestApp() {
+export async function createTestApp({
+  allowedDomain = null,
+}: { allowedDomain?: string | null } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), "tlaf-test-"));
   const db = await createTestDatabase();
   onTestFinished(async () => {
@@ -24,10 +27,13 @@ export async function createTestApp() {
   let instant = Temporal.Instant.from("2026-11-02T09:00:00Z");
   const now = () => instant;
   const audioFiles = createAudioFiles(dataDir);
+  const google = createFakeGoogle();
   const app = createApp({
     ...{ db, audioFiles, dataDir, now },
     publicUrl: PUBLIC_URL,
     webDistDir: null,
+    google,
+    allowedDomain,
     serviceChecks: {
       isSpeechWorkerReady: () => Promise.resolve(true),
       checkLanguageModel: () => Promise.resolve({ isReady: false, balance: null }),
@@ -36,13 +42,13 @@ export async function createTestApp() {
 
   /** Somebody's browser: sends JSON and keeps the session cookie. */
   function createClient() {
-    let cookie = "";
+    const cookies = new Map<string, string>();
     async function send(method: string, path: string, body?: object, headers = {}) {
       const isBinary = body instanceof Uint8Array;
       const response = await app.request(`/api${path}`, {
         method,
         headers: {
-          cookie,
+          cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
           ...(body != null && {
             "content-type": isBinary ? "application/octet-stream" : "application/json",
           }),
@@ -50,12 +56,21 @@ export async function createTestApp() {
         },
         ...(body != null && { body: isBinary ? new Uint8Array(body) : JSON.stringify(body) }),
       });
-      const setCookie = response.headers.get("set-cookie");
-      if (setCookie != null) cookie = setCookie.split(";")[0] ?? "";
+      for (const setCookie of response.headers.getSetCookie()) {
+        const [, name = "", value = ""] = /^(.*?)=(.*?)(?:;|$)/u.exec(setCookie) ?? [];
+        if (value === "") cookies.delete(name);
+        else cookies.set(name, value);
+      }
       return response;
     }
     return {
       send,
+      /** Goes through Google as `person`. Returns the address of the page it ends at. */
+      async signIn(person: Partial<GoogleIdentity> & { email: string }, next = "/") {
+        await send("GET", `/session/google?${new URLSearchParams({ next }).toString()}`);
+        const back = await send("GET", `/session/google/callback?code=${google.codeFor(person)}`);
+        return new URL(back.headers.get("location") ?? "");
+      },
       /** Sends a request that must succeed and returns its JSON. */
       async ok<T = unknown>(method: string, path: string, body?: object): Promise<T> {
         const response = await send(method, path, body);
@@ -76,16 +91,25 @@ export async function createTestApp() {
     createClient,
     /** A client signed in to an account of its own. */
     signUp: async (name: string, { isAdmin = false } = {}) => {
-      const { token } = await createInvitation(db, instant, { makesAdmin: isAdmin });
       const client = createClient();
       const email = `${name.toLowerCase()}@example.com`;
-      await client.ok("POST", `/invitations/${token}/accept`, { name, email, password: PASSWORD });
+      await db
+        .insertInto("user")
+        .values({
+          googleId: email,
+          email,
+          name,
+          isAdmin: isAdmin ? 1 : 0,
+          createdAt: now().toString(),
+        })
+        .execute();
+      await client.signIn({ email });
       return client;
     },
   };
 }
 
-/** The last part of a link's path: an invitation's or a shared meeting's token. */
+/** The last part of a link's path: a shared meeting's token. */
 export const tokenOf = (url: string): string => url.slice(url.lastIndexOf("/") + 1);
 
 export type TestApp = Awaited<ReturnType<typeof createTestApp>>;

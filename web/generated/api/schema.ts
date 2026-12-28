@@ -30,7 +30,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["signIn"];
+        post?: never;
         delete: operations["signOut"];
         options?: never;
         head?: never;
@@ -62,23 +62,6 @@ export interface paths {
         };
         get?: never;
         put: operations["renameMe"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/me/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Changes the password and signs out every other browser. */
-        put: operations["changePassword"];
         post?: never;
         delete?: never;
         options?: never;
@@ -136,48 +119,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/users/{userId}/password": {
+    "/api/access": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Replaces somebody else's password with a random one. Administrators only. */
-        post: operations["resetPassword"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/invitations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Creates a link that lets one person create an account. Administrators only. */
-        post: operations["createInvitation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/invitations/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getInvitation"];
+        /** Who may sign in besides the accounts. Administrators only. */
+        get: operations["getAccess"];
         put?: never;
         post?: never;
         delete?: never;
@@ -186,7 +136,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/invitations/{token}/accept": {
+    "/api/access/emails": {
         parameters: {
             query?: never;
             header?: never;
@@ -195,9 +145,26 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Creates the account and signs in. */
-        post: operations["acceptInvitation"];
+        /** Lets somebody sign in. Administrators only. */
+        post: operations["allowEmail"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access/emails/{email}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Takes back an address that has not signed in yet. Administrators only. */
+        delete: operations["disallowEmail"];
         options?: never;
         head?: never;
         patch?: never;
@@ -477,7 +444,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "wrong_credentials" | "signed_out" | "forbidden" | "not_found" | "already_recording" | "email_taken" | "processing" | "audio_deleted" | "invitation_invalid" | "too_many_attempts" | "internal";
+            code: "invalid_request" | "signed_out" | "forbidden" | "not_found" | "already_recording" | "email_taken" | "processing" | "audio_deleted" | "internal";
             message: string;
         };
         User: {
@@ -489,6 +456,10 @@ export interface components {
         NotePreferences: {
             glossary: string;
             noteInstructions: string;
+        };
+        Access: {
+            domain: string | null;
+            waiting: string[];
         };
         ServerSettings: {
             audioDays: number;
@@ -615,40 +586,6 @@ export interface operations {
             };
         };
     };
-    signIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    email: string;
-                    password: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request failed. `code` says why. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
     signOut: {
         parameters: {
             query?: never;
@@ -716,40 +653,6 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request failed. `code` says why. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    changePassword: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    currentPassword: string;
-                    newPassword: string;
                 };
             };
         };
@@ -890,40 +793,7 @@ export interface operations {
             };
         };
     };
-    resetPassword: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                userId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The new password. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        password: string;
-                    };
-                };
-            };
-            /** @description The request failed. `code` says why. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    createInvitation: {
+    getAccess: {
         parameters: {
             query?: never;
             header?: never;
@@ -932,49 +802,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The invitation. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        url: string;
-                        expiresAt: string;
-                    };
-                };
-            };
-            /** @description The request failed. `code` says why. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    getInvitation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Whether it can still be used. */
+            /** @description Who may sign in. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        valid: boolean;
-                    };
+                    "application/json": components["schemas"]["Access"];
                 };
             };
             /** @description The request failed. `code` says why. */
@@ -988,24 +822,49 @@ export interface operations {
             };
         };
     };
-    acceptInvitation: {
+    allowEmail: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
                     email: string;
-                    name: string;
-                    password: string;
                 };
             };
         };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    disallowEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Done. */
             204: {

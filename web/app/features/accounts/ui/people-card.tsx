@@ -1,10 +1,9 @@
-import { settings } from "@tlaf/settings";
-import { EllipsisIcon, KeyRoundIcon, UserMinusIcon, UserPlusIcon } from "lucide-react";
-import { useState } from "react";
+import { EllipsisIcon, MailIcon, UserMinusIcon, UserPlusIcon, XIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { readField } from "@/features/accounts/lib/read-field";
 import { $api } from "@/shared/api/client";
-import { copyText } from "@/shared/lib/copy-text";
 import { initials } from "@/shared/lib/initials";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
@@ -16,44 +15,40 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { Input } from "@/shared/ui/input";
 import { SettingsSection } from "@/shared/ui/settings-section";
+
+import { FormField } from "./form-field";
 
 import type { components } from "@generated/api/schema";
 
 type User = components["schemas"]["User"];
 
-/** The accounts, and inviting more. For administrators. */
+/** Who may sign in: the accounts, and added people who have not come yet. For administrators. */
 export function PeopleCard({ ownId }: { ownId: number }) {
   const { data: users } = $api.useQuery("get", "/api/users");
+  const { data: access } = $api.useQuery("get", "/api/access");
   const [removing, setRemoving] = useState<User | null>(null);
-  const [resetting, setResetting] = useState<User | null>(null);
-  const [newPassword, setNewPassword] = useState<{ user: User; password: string } | null>(null);
   const remove = $api.useMutation("delete", "/api/users/{userId}");
-  const reset = $api.useMutation("post", "/api/users/{userId}/password");
-  const invite = $api.useMutation("post", "/api/invitations", {
-    onSuccess: async ({ url }) => {
-      // The link is on the page either way.
-      if (await copyText(url)) toast.success("Odkaz s pozvánkou je zkopírovaný");
-    },
-  });
+  const disallow = $api.useMutation("delete", "/api/access/emails/{email}");
   return (
     <SettingsSection
       title="Lidé"
-      description="Každý vidí jen své schůzky a ty, na které dostane odkaz."
+      description={`${
+        access?.domain == null
+          ? "Přihlásit se můžou jen lidé z tohoto seznamu."
+          : `Přihlásit se můžou lidé z tohoto seznamu a každý z ${access.domain}.`
+      } Každý vidí jen své schůzky a ty, na které dostane odkaz.`}
     >
-      {users != null && (
+      {users != null && access != null && (
         <ul className="divide-y rounded-lg border">
           {users.map((user) => (
-            <li key={user.id} className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
-              <Avatar size="sm">
-                <AvatarFallback>{initials(user.name)}</AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{user.name}</p>
-                <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-              </div>
-              {user.isAdmin && <Badge variant="secondary">správce</Badge>}
+            <Person
+              key={user.id}
+              picture={initials(user.name)}
+              name={user.name}
+              detail={user.email}
+              badge={user.isAdmin && <Badge variant="secondary">správce</Badge>}
+            >
               {user.id !== ownId && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -68,10 +63,6 @@ export function PeopleCard({ ownId }: { ownId: number }) {
                     <EllipsisIcon />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
-                    <DropdownMenuItem onClick={() => setResetting(user)}>
-                      <KeyRoundIcon />
-                      Vytvořit nové heslo
-                    </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onClick={() => setRemoving(user)}>
                       <UserMinusIcon />
                       Smazat účet
@@ -79,44 +70,29 @@ export function PeopleCard({ ownId }: { ownId: number }) {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-            </li>
+            </Person>
+          ))}
+          {access.waiting.map((email) => (
+            <Person
+              key={email}
+              picture={<MailIcon className="size-3.5" />}
+              name={email}
+              detail="Čeká na první přihlášení"
+            >
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Odebrat ${email}`}
+                disabled={disallow.isPending}
+                onClick={() => disallow.mutate({ params: { path: { email } } })}
+              >
+                <XIcon />
+              </Button>
+            </Person>
           ))}
         </ul>
       )}
-      {newPassword != null && (
-        <CopyField
-          label={`Nové heslo: ${newPassword.user.name}`}
-          value={newPassword.password}
-          hint="Předejte ho hned, znovu se nezobrazí. Kolega si ho může změnit v nastavení."
-        />
-      )}
-      <Button
-        variant="outline"
-        className="mt-4"
-        disabled={invite.isPending}
-        onClick={() => invite.mutate({})}
-      >
-        <UserPlusIcon />
-        Pozvat kolegu
-      </Button>
-      {invite.data != null && (
-        <CopyField
-          label="Odkaz s pozvánkou"
-          value={invite.data.url}
-          hint={`Pošlete ho kolegovi. Jde použít jednou a platí ${settings.accounts.invitationDays} dní.`}
-        />
-      )}
-      <ConfirmDialog
-        target={resetting}
-        onClose={() => setResetting(null)}
-        title={({ name }) => `Vytvořit nové heslo? ${name}`}
-        description="Současné heslo přestane platit a kolega se všude odhlásí."
-        confirmLabel="Vytvořit heslo"
-        onConfirm={async (user) => {
-          const { password } = await reset.mutateAsync({ params: { path: { userId: user.id } } });
-          setNewPassword({ user, password });
-        }}
-      />
+      <AddPerson />
       <ConfirmDialog
         target={removing}
         onClose={() => setRemoving(null)}
@@ -129,11 +105,61 @@ export function PeopleCard({ ownId }: { ownId: number }) {
   );
 }
 
-function CopyField({ label, value, hint }: { label: string; value: string; hint: string }) {
+function Person({
+  picture,
+  name,
+  detail,
+  badge,
+  children,
+}: {
+  picture: ReactNode;
+  name: string;
+  detail: string;
+  badge?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className="mt-4 w-full animate-in fade-in">
-      <Input readOnly aria-label={label} value={value} onFocus={(event) => event.target.select()} />
-      <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>
-    </div>
+    <li className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
+      <Avatar size="sm">
+        <AvatarFallback>{picture}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{name}</p>
+        <p className="truncate text-sm text-muted-foreground">{detail}</p>
+      </div>
+      {badge}
+      {children}
+    </li>
+  );
+}
+
+function AddPerson() {
+  const allow = $api.useMutation("post", "/api/access/emails");
+  return (
+    <form
+      className="mt-4 flex flex-wrap items-end gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const email = readField(new FormData(form), "email");
+        allow.mutate(
+          { body: { email } },
+          {
+            onSuccess: () => {
+              form.reset();
+              toast.success(`Přidáno. Pošlete ${email} adresu ${window.location.origin}`);
+            },
+          },
+        );
+      }}
+    >
+      <div className="min-w-0 flex-1 basis-60">
+        <FormField label="E-mail účtu Google" name="email" type="email" autoComplete="off" />
+      </div>
+      <Button type="submit" variant="outline" disabled={allow.isPending}>
+        <UserPlusIcon />
+        Přidat člověka
+      </Button>
+    </form>
   );
 }

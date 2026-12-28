@@ -1,5 +1,4 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { settings } from "@tlaf/settings";
 
 import { AppError } from "#/shared/http/errors.ts";
 import {
@@ -11,17 +10,7 @@ import {
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import {
-  acceptInvitation,
-  createInvitation,
-  deleteUser,
-  invitationUrl,
-  isInvitationValid,
-  resetPassword,
-  setPassword,
-} from "./accounts-store.ts";
-import { createFailedSignIns } from "./failed-sign-ins.ts";
-import { hashPassword, verifyPassword } from "./passwords.ts";
+import { allowEmail, deleteUser, MAX_NAME_LENGTH } from "./accounts-store.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Database } from "#/shared/db/schema.ts";
@@ -32,13 +21,20 @@ import type { Kysely } from "kysely";
 const log = logger.child({ module: "accounts" });
 
 const Email = z.string().trim().toLowerCase().pipe(z.email());
-/** The limit keeps hashing affordable. */
-const Name = z.string().trim().min(1).max(100);
-const Password = z.string().min(settings.accounts.minPasswordLength).max(200);
+const Name = z.string().trim().min(1).max(MAX_NAME_LENGTH);
 
 const UserSchema = z
   .object({ id: z.int(), email: z.string(), name: z.string(), isAdmin: z.boolean() })
   .openapi("User");
+
+const AccessSchema = z
+  .object({
+    /** The Google Workspace domain whose people may all sign in. Set on the server. */
+    domain: z.string().nullable(),
+    /** Added people who have not signed in yet. */
+    waiting: z.array(z.string()),
+  })
+  .openapi("Access");
 
 const NotePreferencesSchema = z
   .object({
@@ -50,15 +46,7 @@ const NotePreferencesSchema = z
   .openapi("NotePreferences");
 
 const UserParams = z.object({ userId: z.coerce.number().int().positive() });
-const TokenParams = z.object({ token: z.string() });
-
-const signInRoute = createRoute({
-  method: "post",
-  path: "/session",
-  operationId: "signIn",
-  request: { body: jsonBody(z.object({ email: Email, password: z.string().max(200) })) },
-  responses: { 204: noContent, ...errorResponses },
-});
+const EmailParams = z.object({ email: Email });
 
 const signOutRoute = createRoute({
   method: "delete",
@@ -79,17 +67,6 @@ const renameMeRoute = createRoute({
   path: "/me/name",
   operationId: "renameMe",
   request: { body: jsonBody(z.object({ name: Name })) },
-  responses: { 204: noContent, ...errorResponses },
-});
-
-const changePasswordRoute = createRoute({
-  method: "put",
-  path: "/me/password",
-  operationId: "changePassword",
-  summary: "Changes the password and signs out every other browser.",
-  request: {
-    body: jsonBody(z.object({ currentPassword: z.string().max(200), newPassword: Password })),
-  },
   responses: { 204: noContent, ...errorResponses },
 });
 
@@ -128,93 +105,40 @@ const deleteUserRoute = createRoute({
   responses: { 204: noContent, ...errorResponses },
 });
 
-const resetPasswordRoute = createRoute({
-  method: "post",
-  path: "/users/{userId}/password",
-  operationId: "resetPassword",
-  summary: "Replaces somebody else's password with a random one. Administrators only.",
-  request: { params: UserParams },
-  responses: {
-    200: jsonResponse(z.object({ password: z.string() }), "The new password."),
-    ...errorResponses,
-  },
-});
-
-const createInvitationRoute = createRoute({
-  method: "post",
-  path: "/invitations",
-  operationId: "createInvitation",
-  summary: "Creates a link that lets one person create an account. Administrators only.",
-  responses: {
-    201: jsonResponse(z.object({ url: z.string(), expiresAt: z.string() }), "The invitation."),
-    ...errorResponses,
-  },
-});
-
-const getInvitationRoute = createRoute({
+const getAccessRoute = createRoute({
   method: "get",
-  path: "/invitations/{token}",
-  operationId: "getInvitation",
-  request: { params: TokenParams },
-  responses: {
-    200: jsonResponse(z.object({ valid: z.boolean() }), "Whether it can still be used."),
-    ...errorResponses,
-  },
+  path: "/access",
+  operationId: "getAccess",
+  summary: "Who may sign in besides the accounts. Administrators only.",
+  responses: { 200: jsonResponse(AccessSchema, "Who may sign in."), ...errorResponses },
 });
 
-const acceptInvitationRoute = createRoute({
+const allowEmailRoute = createRoute({
   method: "post",
-  path: "/invitations/{token}/accept",
-  operationId: "acceptInvitation",
-  summary: "Creates the account and signs in.",
-  request: {
-    params: TokenParams,
-    body: jsonBody(z.object({ email: Email, name: Name, password: Password })),
-  },
+  path: "/access/emails",
+  operationId: "allowEmail",
+  summary: "Lets somebody sign in. Administrators only.",
+  request: { body: jsonBody(z.object({ email: Email })) },
+  responses: { 204: noContent, ...errorResponses },
+});
+
+const disallowEmailRoute = createRoute({
+  method: "delete",
+  path: "/access/emails/{email}",
+  operationId: "disallowEmail",
+  summary: "Takes back an address that has not signed in yet. Administrators only.",
+  request: { params: EmailParams },
   responses: { 204: noContent, ...errorResponses },
 });
 
 export type AccountsDependencies = {
   db: Kysely<Database>;
   sessions: Sessions;
-  publicUrl: string;
+  allowedDomain: string | null;
   now: Clock;
 };
 
-export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsDependencies) {
-  const failedSignIns = createFailedSignIns(now);
-  /** Checked for unknown emails, so that the answer takes as long as for known ones. */
-  const decoyHash = hashPassword("");
-
-  /** Returns the account's ID, or throws. Counts failures, whichever form the guess came from. */
-  async function checkPassword(email: string, password: string): Promise<number> {
-    if (failedSignIns.isBlocked(email)) {
-      log.warn({ email }, "Password check blocked after too many failures");
-      throw new AppError("too_many_attempts", "Too many failed attempts; try again later");
-    }
-    const user = await db
-      .selectFrom("user")
-      .select(["id", "passwordHash"])
-      .where("email", "=", email)
-      .executeTakeFirst();
-    const matches = await verifyPassword(password, user?.passwordHash ?? (await decoyHash));
-    if (user == null || !matches) {
-      failedSignIns.record(email);
-      log.warn({ email }, "Wrong email or password");
-      throw new AppError("wrong_credentials", "Wrong email or password");
-    }
-    // Checking takes a moment, in which the password may have been reset.
-    const current = await db
-      .selectFrom("user")
-      .select("id")
-      .where("id", "=", user.id)
-      .where("passwordHash", "=", user.passwordHash)
-      .executeTakeFirst();
-    if (current == null) throw new AppError("wrong_credentials", "The password just changed");
-    failedSignIns.clear(email);
-    return user.id;
-  }
-
+export function createAccountsRoutes({ db, sessions, allowedDomain, now }: AccountsDependencies) {
   /** An administrator manages others here, and their own account in their own settings. */
   async function requireOtherUser(c: Context, userId: number): Promise<void> {
     const { id } = await sessions.requireAdmin(c);
@@ -222,13 +146,6 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
   }
 
   return createRouter()
-    .openapi(signInRoute, async (c) => {
-      const { email, password } = c.req.valid("json");
-      const userId = await checkPassword(email, password);
-      await sessions.start(c, userId);
-      log.info({ userId }, "Signed in");
-      return c.body(null, 204);
-    })
     .openapi(signOutRoute, async (c) => {
       await sessions.end(c);
       return c.body(null, 204);
@@ -237,15 +154,6 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
     .openapi(renameMeRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       await db.updateTable("user").set(c.req.valid("json")).where("id", "=", id).execute();
-      return c.body(null, 204);
-    })
-    .openapi(changePasswordRoute, async (c) => {
-      const { id, email } = await sessions.requireUser(c);
-      const { currentPassword, newPassword } = c.req.valid("json");
-      await checkPassword(email, currentPassword);
-      await setPassword(db, id, newPassword);
-      await sessions.start(c, id);
-      log.info({ userId: id }, "Password changed");
       return c.body(null, 204);
     })
     .openapi(getNotePreferencesRoute, async (c) => {
@@ -281,28 +189,27 @@ export function createAccountsRoutes({ db, sessions, publicUrl, now }: AccountsD
       log.info({ userId }, "Account deleted");
       return c.body(null, 204);
     })
-    .openapi(resetPasswordRoute, async (c) => {
-      const { userId } = c.req.valid("param");
-      await requireOtherUser(c, userId);
-      const password = await resetPassword(db, { id: userId });
-      log.info({ userId }, "Password reset");
-      return c.json({ password }, 200);
+    .openapi(getAccessRoute, async (c) => {
+      await sessions.requireAdmin(c);
+      const waiting = await db
+        .selectFrom("allowedEmail")
+        .select("email")
+        .orderBy("email")
+        .execute();
+      return c.json({ domain: allowedDomain, waiting: waiting.map(({ email }) => email) }, 200);
     })
-    .openapi(createInvitationRoute, async (c) => {
+    .openapi(allowEmailRoute, async (c) => {
       const { id } = await sessions.requireAdmin(c);
-      const { token, expiresAt } = await createInvitation(db, now(), { makesAdmin: false });
-      log.info({ userId: id }, "Invitation created");
-      return c.json({ url: invitationUrl(publicUrl, token), expiresAt }, 201);
+      const { email } = c.req.valid("json");
+      await allowEmail(db, now(), email);
+      log.info({ userId: id, email }, "Address added");
+      return c.body(null, 204);
     })
-    .openapi(getInvitationRoute, async (c) => {
-      const { token } = c.req.valid("param");
-      return c.json({ valid: await isInvitationValid(db, now(), token) }, 200);
-    })
-    .openapi(acceptInvitationRoute, async (c) => {
-      const { token } = c.req.valid("param");
-      const userId = await acceptInvitation(db, now(), token, c.req.valid("json"));
-      await sessions.start(c, userId);
-      log.info({ userId }, "Account created");
+    .openapi(disallowEmailRoute, async (c) => {
+      const { id } = await sessions.requireAdmin(c);
+      const { email } = c.req.valid("param");
+      await db.deleteFrom("allowedEmail").where("email", "=", email).execute();
+      log.info({ userId: id, email }, "Address removed");
       return c.body(null, 204);
     });
 }

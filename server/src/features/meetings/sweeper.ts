@@ -61,9 +61,7 @@ export async function sweep(
     .where("lastContactAt", "<", formatInstant(now.subtract({ hours: audioDays * 24 })))
     .execute();
 
-  for (const table of ["session", "invitation"] as const) {
-    await db.deleteFrom(table).where("expiresAt", "<=", formatInstant(now)).execute();
-  }
+  await db.deleteFrom("session").where("expiresAt", "<=", formatInstant(now)).execute();
   await deleteUnwantedAudio(db, audioFiles);
 }
 

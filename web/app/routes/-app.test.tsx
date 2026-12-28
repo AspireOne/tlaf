@@ -4,7 +4,7 @@ import { HttpResponse } from "msw";
 import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
-import { apiDefaults, LISTED, MEETING, USER } from "@/test/fixtures";
+import { apiDefaults, LISTED, MEETING } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
 import type { components } from "@generated/api/schema";
@@ -20,39 +20,40 @@ beforeEach(() => {
   apiMockServer.use(...apiDefaults());
 });
 
-test("signing in leads back to the page somebody wanted", async () => {
-  let isSignedIn = false;
+test("somebody signed out is led to Google, with the way back", async () => {
   apiMockServer.use(
-    http.get("/api/me", ({ response }) =>
-      isSignedIn ? response(200).json(USER) : response.untyped(error(401, "signed_out")()),
-    ),
-    http.post("/api/session", ({ response }) => {
-      isSignedIn = true;
-      return response(204).empty();
-    }),
+    http.get("/api/me", ({ response }) => response.untyped(error(401, "signed_out")())),
   );
-  const { history } = renderApp("/meetings/m1");
-  const user = userEvent.setup();
+  renderApp("/meetings/m1?at=65000");
 
-  await user.type(await screen.findByLabelText("E-mail"), "anna@example.com");
-  await user.type(screen.getByLabelText("Heslo"), "dlouhé heslo");
-  await user.click(screen.getByRole("button", { name: "Přihlásit se" }));
+  expect(await screen.findByRole("link", { name: "Přihlásit se přes Google" })).toHaveAttribute(
+    "href",
+    `/api/session/google?next=${encodeURIComponent("/meetings/m1?at=65000")}`,
+  );
+});
+
+test("coming back from Google leads on to the page somebody wanted", async () => {
+  const { history } = renderApp("/sign-in?next=%2Fmeetings%2Fm1&result=signed_in");
 
   expect(await screen.findByText("Domluvili jsme se na pátku.")).toBeVisible();
   expect(history.location.pathname).toBe("/meetings/m1");
 });
 
-test.each(["https://evil.example", "//evil.example", String.raw`/\evil.example`])(
-  "a link to the sign-in page cannot lead people to %s",
-  async (next) => {
-    apiMockServer.use(http.post("/api/session", ({ response }) => response(204).empty()));
-    apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([])));
-    const { history } = renderApp(`/sign-in?next=${encodeURIComponent(next)}`);
-    const user = userEvent.setup();
+test("somebody without access is told so, and can try another account", async () => {
+  renderApp("/sign-in?next=%2Ftasks&result=no_access");
 
-    await user.type(await screen.findByLabelText("E-mail"), "anna@example.com");
-    await user.type(screen.getByLabelText("Heslo"), "dlouhé heslo");
-    await user.click(screen.getByRole("button", { name: "Přihlásit se" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("nemá přístup");
+  expect(screen.getByRole("link", { name: "Přihlásit se přes Google" })).toHaveAttribute(
+    "href",
+    "/api/session/google?next=%2Ftasks",
+  );
+});
+
+test.each(["https://evil.example", "//evil.example", String.raw`/\evil.example`])(
+  "signing in cannot lead people to %s",
+  async (next) => {
+    apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([])));
+    const { history } = renderApp(`/sign-in?next=${encodeURIComponent(next)}&result=signed_in`);
 
     expect(await screen.findByRole("heading", { name: "Nahrajte svůj první hovor" })).toBeVisible();
     expect(history.location.href).toBe("/");

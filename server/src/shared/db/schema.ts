@@ -11,7 +11,7 @@ import type { Generated } from "kysely";
 export interface Database {
   user: UserTable;
   session: SessionTable;
-  invitation: InvitationTable;
+  allowedEmail: AllowedEmailTable;
   meeting: MeetingTable;
   take: TakeTable;
   audioChunk: AudioChunkTable;
@@ -29,7 +29,8 @@ export interface UserTable {
   /** Lowercase. */
   email: string;
   name: string;
-  passwordHash: string;
+  /** Google's permanent ID of the person. Null until an account older than it signs in. */
+  googleId: string | null;
   isAdmin: number;
   /** Names and terms the owner wants spelled right, one per line. */
   glossary: Generated<string>;
@@ -44,10 +45,11 @@ interface SessionTable {
   expiresAt: string;
 }
 
-interface InvitationTable {
-  tokenHash: string;
-  makesAdmin: number;
-  expiresAt: string;
+/** Somebody an administrator let in who has not signed in yet. Then an account replaces it. */
+interface AllowedEmailTable {
+  /** Lowercase. */
+  email: string;
+  createdAt: string;
 }
 
 export const MEETING_STATUSES = [

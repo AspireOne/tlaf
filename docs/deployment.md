@@ -7,9 +7,22 @@
 
 ## On a server
 
-1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, and `DEEPSEEK_API_KEY`. Both are only needed at run time, so in Coolify make them runtime-only.
+1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, `DEEPSEEK_API_KEY`, and the two [Google keys](#google-keys). They are only needed at run time, so in Coolify make them runtime-only. For a company, also set `GOOGLE_OAUTH_ALLOWED_DOMAIN`.
 2. Point a reverse proxy with HTTPS at port 3300 of `app`. Over HTTPS the session cookie is marked secure.
-3. Start it, and open the link to the first account from `docker compose logs app`. Invite the others in the settings.
+3. Start it and sign in right away: the first person to do so becomes the administrator. Add people from outside the allowed domain in the settings.
+
+### Google keys
+
+In the [Google Cloud Console](https://console.cloud.google.com), create a project and open Google Auth Platform:
+
+1. **Branding:** any name and your address.
+2. **Audience:** External. Internal would shut out everybody outside your company's domain.
+3. **Clients:** a web application whose redirect URI is `PUBLIC_URL` followed by `/api/session/google/callback`. For development that is `http://localhost:5300/api/session/google/callback`, for Docker on your own computer the same with port 3300. Google accepts only `https` with a real domain name, or `localhost`.
+4. Put the client's ID and secret into `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`.
+
+A new app is in testing: only people listed under Audience as test users can sign in, at most 100. That is enough for a few friends. For more, publish the app there; Google then asks for the addresses of a homepage and of a privacy policy.
+
+### The extension
 
 Everybody installs the extension from the app itself and connects it there. It is the same for every server, so after changing `PUBLIC_URL` nobody downloads it again: they open the app at its new address and click "Připojit rozšíření". Keep the old address working until everybody's last recordings have arrived, because they still go there. After an update of the extension, they replace the files in its folder and reload it in `chrome://extensions`; recordings made with the older one still work as long as the API does.
 
@@ -32,13 +45,6 @@ docker compose start app
 ```
 
 An update migrates the database by itself. Going back to an older version of the app needs a copy from before the update.
-
-Nobody can sign in anymore?
-
-```sh
-docker compose exec app node scripts/accounts.ts invite
-docker compose exec app node scripts/accounts.ts reset-password somebody@example.com
-```
 
 ## Logs
 

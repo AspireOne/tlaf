@@ -4,7 +4,7 @@ Guidance for AI agents working in this repository. What Tl;Af is and how to run 
 
 ## Commands
 
-Run everything from the repository root. Development needs Node (see `.nvmrc`), [uv](https://docs.astral.sh/uv/) and ffmpeg, and a `.env` made from `.env.example`.
+Run everything from the repository root. Development needs Node (see `.nvmrc`), [uv](https://docs.astral.sh/uv/) and ffmpeg, and a `.env` made from `.env.example`. Signing in needs [Google keys](docs/deployment.md#google-keys), in development too.
 
 ```bash
 pnpm dev          # Extension build, then server (3300), web app (http://localhost:5300) and speech worker (8100).
@@ -12,8 +12,6 @@ pnpm test         # All Vitest projects (server, web, extension). Pass file filt
 pnpm check        # Regenerates derived files, then Oxlint, tsc, Ruff, ty, pytest and Knip.
 pnpm check --fix  # Same, after applying Oxlint's safe fixes.
 pnpm --filter extension build     # Into extension/dist, for "Load unpacked". Reload it in the browser afterwards.
-pnpm --filter server accounts invite                  # A link that creates an administrator.
-pnpm --filter server accounts reset-password EMAIL
 ```
 
 - Use pnpm only.

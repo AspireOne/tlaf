@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 
 import { createAccountsRoutes } from "#/features/accounts/accounts-routes.ts";
+import { createSignInRoutes } from "#/features/accounts/sign-in-routes.ts";
 import { createAdministrationRoutes } from "#/features/administration/administration-routes.ts";
 import { createHealthRoutes } from "#/features/health/health-routes.ts";
 import { createMeetingRoutes } from "#/features/meetings/library/meeting-routes.ts";
@@ -12,6 +13,7 @@ import { createSessions } from "#/shared/auth/sessions.ts";
 import { AppError, ERROR_CODES } from "#/shared/http/errors.ts";
 import { logger } from "#/shared/logger.ts";
 
+import type { GoogleClient } from "#/features/accounts/google-client.ts";
 import type { ServiceChecks } from "#/features/administration/service-checks.ts";
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
 import type { Database } from "#/shared/db/schema.ts";
@@ -48,6 +50,9 @@ export type AppDependencies = {
   publicUrl: string;
   /** The built web app to serve next to the API; null in development and tests. */
   webDistDir: string | null;
+  google: GoogleClient;
+  /** Everybody from this Google Workspace domain may sign in; null for nobody. */
+  allowedDomain: string | null;
   now: Clock;
 };
 
@@ -59,6 +64,7 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
   app.use(`${API_PREFIX}/*`, logRequest);
   app
     .route(API_PREFIX, createHealthRoutes(deps.db))
+    .route(API_PREFIX, createSignInRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createAccountsRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createAdministrationRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createRecordingRoutes({ ...deps, sessions }))

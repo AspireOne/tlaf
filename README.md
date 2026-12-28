@@ -10,15 +10,14 @@ _Too long; already forgot._ Records Google Meet calls from the browser, writes t
 
 ## Run it on your computer
 
-You need Docker and a [DeepSeek API key](https://platform.deepseek.com/api_keys), which writes the notes.
+You need Docker, a [DeepSeek API key](https://platform.deepseek.com/api_keys), which writes the notes, and [Google keys](docs/deployment.md#google-keys), because people sign in with Google.
 
 ```sh
-cp .env.example .env      # fill in DEEPSEEK_API_KEY
+cp .env.example .env      # fill in the keys
 docker compose up --build --detach
-docker compose logs app   # shows the link that creates the first account
 ```
 
-Open the link, then follow the steps on the page to install the extension in Chrome or Brave and connect it. The first start also downloads the speech model, about 1 GB.
+Open http://localhost:3300 and sign in. The first person to do so becomes the administrator, and nobody else gets in until you add them in the settings. Then follow the steps on the page to install the extension in Chrome or Brave and connect it. The first start also downloads the speech model, about 1 GB.
 
 The speech worker needs 2 GB of memory. An eight-core laptop processor transcribes about nine times faster than people talk, and does so during the call, so the notes are ready soon after it ends.
 

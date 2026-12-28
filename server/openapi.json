@@ -34,7 +34,6 @@
             "type": "string",
             "enum": [
               "invalid_request",
-              "wrong_credentials",
               "signed_out",
               "forbidden",
               "not_found",
@@ -42,8 +41,6 @@
               "email_taken",
               "processing",
               "audio_deleted",
-              "invitation_invalid",
-              "too_many_attempts",
               "internal"
             ]
           },
@@ -94,6 +91,27 @@
         "required": [
           "glossary",
           "noteInstructions"
+        ]
+      },
+      "Access": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "domain",
+          "waiting"
         ]
       },
       "ServerSettings": {
@@ -554,47 +572,6 @@
       }
     },
     "/api/session": {
-      "post": {
-        "operationId": "signIn",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string"
-                  },
-                  "password": {
-                    "type": "string",
-                    "maxLength": 200
-                  }
-                },
-                "required": [
-                  "email",
-                  "password"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Done."
-          },
-          "default": {
-            "description": "The request failed. `code` says why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
       "delete": {
         "operationId": "signOut",
         "responses": {
@@ -659,52 +636,6 @@
                 },
                 "required": [
                   "name"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Done."
-          },
-          "default": {
-            "description": "The request failed. `code` says why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/me/password": {
-      "put": {
-        "operationId": "changePassword",
-        "summary": "Changes the password and signs out every other browser.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "currentPassword": {
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "newPassword": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 200
-                  }
-                },
-                "required": [
-                  "currentPassword",
-                  "newPassword"
                 ]
               }
             }
@@ -845,121 +776,17 @@
         }
       }
     },
-    "/api/users/{userId}/password": {
-      "post": {
-        "operationId": "resetPassword",
-        "summary": "Replaces somebody else's password with a random one. Administrators only.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
-            },
-            "required": true,
-            "name": "userId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The new password.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "password": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "password"
-                  ]
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "The request failed. `code` says why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/invitations": {
-      "post": {
-        "operationId": "createInvitation",
-        "summary": "Creates a link that lets one person create an account. Administrators only.",
-        "responses": {
-          "201": {
-            "description": "The invitation.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "url": {
-                      "type": "string"
-                    },
-                    "expiresAt": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "url",
-                    "expiresAt"
-                  ]
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "The request failed. `code` says why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/invitations/{token}": {
+    "/api/access": {
       "get": {
-        "operationId": "getInvitation",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "token",
-            "in": "path"
-          }
-        ],
+        "operationId": "getAccess",
+        "summary": "Who may sign in besides the accounts. Administrators only.",
         "responses": {
           "200": {
-            "description": "Whether it can still be used.",
+            "description": "Who may sign in.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "valid": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "valid"
-                  ]
+                  "$ref": "#/components/schemas/Access"
                 }
               }
             }
@@ -977,20 +804,10 @@
         }
       }
     },
-    "/api/invitations/{token}/accept": {
+    "/api/access/emails": {
       "post": {
-        "operationId": "acceptInvitation",
-        "summary": "Creates the account and signs in.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "token",
-            "in": "path"
-          }
-        ],
+        "operationId": "allowEmail",
+        "summary": "Lets somebody sign in. Administrators only.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1000,27 +817,46 @@
                 "properties": {
                   "email": {
                     "type": "string"
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
-                  },
-                  "password": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 200
                   }
                 },
                 "required": [
-                  "email",
-                  "name",
-                  "password"
+                  "email"
                 ]
               }
             }
           }
         },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access/emails/{email}": {
+      "delete": {
+        "operationId": "disallowEmail",
+        "summary": "Takes back an address that has not signed in yet. Administrators only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "email",
+            "in": "path"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Done."

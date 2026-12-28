@@ -1,6 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
@@ -20,6 +19,7 @@ function signInAsAdmin() {
   apiMockServer.use(
     http.get("/api/me", ({ response }) => response(200).json(admin)),
     http.get("/api/users", ({ response }) => response(200).json([admin, COLLEAGUE])),
+    http.get("/api/access", ({ response }) => response(200).json({ domain: null, waiting: [] })),
     http.get("/api/server/settings", ({ response }) => response(200).json({ audioDays: 30 })),
     http.get("/api/server/status", ({ response }) =>
       response(200).json({
@@ -44,23 +44,6 @@ test("a chosen theme is kept, and following the system forgets it", async () => 
   await userEvent.click(screen.getByRole("button", { name: "Podle systému" }));
   expect(document.documentElement).not.toHaveAttribute("data-theme");
   expect(localStorage.getItem("theme")).toBeNull();
-});
-
-test("a wrong current password is explained in the form", async () => {
-  apiMockServer.use(
-    http.put("/api/me/password", ({ response }) =>
-      response.untyped(
-        HttpResponse.json({ code: "wrong_credentials", message: "" }, { status: 401 }),
-      ),
-    ),
-  );
-  renderApp("/settings");
-
-  await userEvent.type(await screen.findByLabelText("Současné heslo"), "spatne");
-  await userEvent.type(screen.getByLabelText("Nové heslo"), "nové dlouhé heslo");
-  await userEvent.click(screen.getByRole("button", { name: "Změnit heslo" }));
-
-  expect(await screen.findByRole("alert")).toHaveTextContent("Současné heslo nesedí.");
 });
 
 test("saving one note preference keeps the other", async () => {
@@ -111,20 +94,28 @@ test("keeping audio for a shorter time deletes some now, so it asks first", asyn
   await waitFor(() => expect(saved.mock.calls).toEqual([[{ audioDays: 7 }]]));
 });
 
-test("an administrator hands over a new password, and cannot lock themselves out", async () => {
+test("an administrator adds a person and takes them back, but cannot delete themselves", async () => {
   signInAsAdmin();
+  const waiting = new Set<string>();
   apiMockServer.use(
-    http.post("/api/users/{userId}/password", ({ params, response }) =>
-      response(200).json({ password: `new-password-of-${params.userId}` }),
+    http.get("/api/access", ({ response }) =>
+      response(200).json({ domain: null, waiting: [...waiting] }),
     ),
+    http.post("/api/access/emails", async ({ request, response }) => {
+      waiting.add((await request.json()).email);
+      return response(204).empty();
+    }),
+    http.delete("/api/access/emails/{email}", ({ params, response }) => {
+      waiting.delete(params.email);
+      return response(204).empty();
+    }),
   );
   renderApp("/settings");
-  const options = await screen.findAllByRole("button", { name: /^Možnosti/u });
-  expect(options).toHaveLength(1);
+  expect(await screen.findAllByRole("button", { name: /^Možnosti/u })).toHaveLength(1);
 
-  await userEvent.click(await screen.findByRole("button", { name: "Možnosti: Boris Malý" }));
-  await userEvent.click(await screen.findByRole("menuitem", { name: "Vytvořit nové heslo" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Vytvořit heslo" }));
+  await userEvent.type(screen.getByLabelText("E-mail účtu Google"), "cyril@example.com{Enter}");
+  await userEvent.click(await screen.findByRole("button", { name: "Odebrat cyril@example.com" }));
 
-  expect(await screen.findByLabelText("Nové heslo: Boris Malý")).toHaveValue("new-password-of-2");
+  await waitFor(() => expect(screen.queryByText("cyril@example.com")).not.toBeInTheDocument());
+  expect(waiting.size).toBe(0);
 });

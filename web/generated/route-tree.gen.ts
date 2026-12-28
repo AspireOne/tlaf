@@ -14,7 +14,6 @@ import { Route as SignInRouteImport } from './../app/routes/sign-in'
 import { Route as AppIndexRouteImport } from './../app/routes/_app.index'
 import { Route as AppSettingsRouteImport } from './../app/routes/_app.settings'
 import { Route as AppTasksRouteImport } from './../app/routes/_app.tasks'
-import { Route as InviteTokenRouteImport } from './../app/routes/invite.$token'
 import { Route as SShareTokenRouteImport } from './../app/routes/s.$shareToken'
 import { Route as AppMeetingsIndexRouteImport } from './../app/routes/_app.meetings.index'
 import { Route as AppMeetingsMeetingIdRouteImport } from './../app/routes/_app.meetings.$meetingId'
@@ -43,11 +42,6 @@ const AppTasksRoute = AppTasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AppRoute,
 } as any)
-const InviteTokenRoute = InviteTokenRouteImport.update({
-  id: '/invite/$token',
-  path: '/invite/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SShareTokenRoute = SShareTokenRouteImport.update({
   id: '/s/$shareToken',
   path: '/s/$shareToken',
@@ -69,7 +63,6 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/settings': typeof AppSettingsRoute
   '/tasks': typeof AppTasksRoute
-  '/invite/$token': typeof InviteTokenRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
   '/meetings/': typeof AppMeetingsIndexRoute
@@ -78,7 +71,6 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/settings': typeof AppSettingsRoute
   '/tasks': typeof AppTasksRoute
-  '/invite/$token': typeof InviteTokenRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/': typeof AppIndexRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
@@ -90,7 +82,6 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/tasks': typeof AppTasksRoute
-  '/invite/$token': typeof InviteTokenRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
@@ -103,7 +94,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/settings'
     | '/tasks'
-    | '/invite/$token'
     | '/s/$shareToken'
     | '/meetings/$meetingId'
     | '/meetings/'
@@ -112,7 +102,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/settings'
     | '/tasks'
-    | '/invite/$token'
     | '/s/$shareToken'
     | '/'
     | '/meetings/$meetingId'
@@ -123,7 +112,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_app/settings'
     | '/_app/tasks'
-    | '/invite/$token'
     | '/s/$shareToken'
     | '/_app/'
     | '/_app/meetings/$meetingId'
@@ -133,7 +121,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   SignInRoute: typeof SignInRoute
-  InviteTokenRoute: typeof InviteTokenRoute
   SShareTokenRoute: typeof SShareTokenRoute
 }
 
@@ -173,13 +160,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/tasks'
       preLoaderRoute: typeof AppTasksRouteImport
       parentRoute: typeof AppRoute
-    }
-    '/invite/$token': {
-      id: '/invite/$token'
-      path: '/invite/$token'
-      fullPath: '/invite/$token'
-      preLoaderRoute: typeof InviteTokenRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/s/$shareToken': {
       id: '/s/$shareToken'
@@ -226,7 +206,6 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   SignInRoute: SignInRoute,
-  InviteTokenRoute: InviteTokenRoute,
   SShareTokenRoute: SShareTokenRoute,
 }
 export const routeTree = rootRouteImport

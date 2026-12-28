@@ -10,6 +10,10 @@ export interface MigratedDatabase {
     atMs: number;
     done: Generated<number>;
   };
+  allowedEmail: {
+    email: string;
+    createdAt: string;
+  };
   audioChunk: {
     takeId: number;
     seq: number;
@@ -22,11 +26,6 @@ export interface MigratedDatabase {
     meetingId: string;
     channel: string;
     transcribedUntilMs: number;
-  };
-  invitation: {
-    tokenHash: string;
-    makesAdmin: number;
-    expiresAt: string;
   };
   job: {
     id: Generated<number>;
@@ -93,10 +92,10 @@ export interface MigratedDatabase {
     id: Generated<number>;
     email: string;
     name: string;
-    passwordHash: string;
     isAdmin: number;
     glossary: Generated<string>;
     createdAt: string;
     noteInstructions: Generated<string>;
+    googleId: string | null;
   };
 }

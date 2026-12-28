@@ -1,67 +1,122 @@
-import { settings } from "@tlaf/settings";
 import { expect, test } from "vitest";
 
-import { createTestApp, PASSWORD, tokenOf } from "#/test/test-app.ts";
+import { createTestApp } from "#/test/test-app.ts";
 
-const { accounts } = settings;
+const COMPANY = "firma.cz";
+const resultOf = (page: URL) => page.searchParams.get("result");
 
-test("an invitation creates one account and signs it in", async () => {
+test("the first person becomes the administrator, and closes the door behind them", async () => {
+  const { createClient } = await createTestApp();
+  const [anna, boris] = [createClient(), createClient()];
+
+  const page = await anna.signIn({ email: "anna@example.com", name: "Anna" }, "/tasks");
+  expect(page.pathname).toBe("/sign-in");
+  expect(Object.fromEntries(page.searchParams)).toEqual({ next: "/tasks", result: "signed_in" });
+  expect(await anna.ok("GET", "/me")).toMatchObject({ name: "Anna", isAdmin: true });
+
+  expect(resultOf(await boris.signIn({ email: "boris@example.com" }))).toBe("no_access");
+  expect((await boris.send("GET", "/me")).status).toBe(401);
+});
+
+test("an added address waits until its owner signs in, and does not come back", async () => {
   const { signUp, createClient } = await createTestApp();
   const admin = await signUp("Anna", { isAdmin: true });
-  const { url } = await admin.ok<{ url: string }>("POST", "/invitations");
-  const token = tokenOf(url);
-  const account = { name: "Boris", email: "Boris@Example.com ", password: PASSWORD };
+  await admin.ok("POST", "/access/emails", { email: " Boris@Example.com" });
+  expect(await admin.ok("GET", "/access")).toEqual({
+    domain: null,
+    waiting: ["boris@example.com"],
+  });
 
   const boris = createClient();
-  await boris.ok("POST", `/invitations/${token}/accept`, account);
+  await boris.signIn({ email: "boris@example.com" });
 
-  expect(await boris.ok("GET", "/me")).toMatchObject({
-    ...{ name: "Boris", email: "boris@example.com", isAdmin: false },
-  });
-  const second = await createClient().send("POST", `/invitations/${token}/accept`, {
-    ...account,
-    email: "cyril@example.com",
-  });
-  expect(await second.json()).toMatchObject({ code: "invitation_invalid" });
+  const { id, isAdmin } = await boris.ok<{ id: number; isAdmin: boolean }>("GET", "/me");
+  expect(isAdmin).toBe(false);
+  expect(await admin.ok("GET", "/access")).toMatchObject({ waiting: [] });
+  await admin.ok("DELETE", `/users/${id}`);
+  expect((await boris.send("GET", "/me")).status).toBe(401);
+  expect(await admin.ok("GET", "/access")).toMatchObject({ waiting: [] });
+  expect(resultOf(await boris.signIn({ email: "boris@example.com" }))).toBe("no_access");
 });
 
-test("a taken email leaves the invitation usable", async () => {
+test("an address taken back lets nobody in", async () => {
   const { signUp, createClient } = await createTestApp();
   const admin = await signUp("Anna", { isAdmin: true });
-  const { url } = await admin.ok<{ url: string }>("POST", "/invitations");
-  const path = `/invitations/${tokenOf(url)}`;
+  await admin.ok("POST", "/access/emails", { email: "boris@example.com" });
+  await admin.ok("DELETE", "/access/emails/boris@example.com");
 
-  const refused = await createClient().send("POST", `${path}/accept`, {
-    ...{ name: "Anna", email: "anna@example.com", password: PASSWORD },
-  });
+  expect(resultOf(await createClient().signIn({ email: "boris@example.com" }))).toBe("no_access");
+});
+
+test("somebody with an account cannot be added again", async () => {
+  const { signUp } = await createTestApp();
+  const admin = await signUp("Anna", { isAdmin: true });
+  await signUp("Boris");
+
+  const refused = await admin.send("POST", "/access/emails", { email: "boris@example.com" });
 
   expect(await refused.json()).toMatchObject({ code: "email_taken" });
-  expect(await admin.ok("GET", path)).toEqual({ valid: true });
 });
 
-test("invitations expire", async () => {
-  const { signUp, advance } = await createTestApp();
-  const admin = await signUp("Anna", { isAdmin: true });
-  const { url } = await admin.ok<{ url: string }>("POST", "/invitations");
+test("the allowed domain is the one Google vouches for, also for the first person", async () => {
+  const { createClient } = await createTestApp({ allowedDomain: COMPANY });
+  const signIn = async (email: string, domain: string | null) =>
+    resultOf(await createClient().signIn({ email, domain }));
 
-  advance({ hours: accounts.invitationDays * 24 });
-
-  expect(await admin.ok("GET", `/invitations/${tokenOf(url)}`)).toEqual({ valid: false });
+  expect(await signIn("somebody@gmail.com", null)).toBe("no_access");
+  // A personal Google account can have any address.
+  expect(await signIn("former-colleague@firma.cz", null)).toBe("no_access");
+  expect(await signIn("anna@firma.cz", COMPANY)).toBe("signed_in");
+  expect(await signIn("boris@firma.cz", COMPANY)).toBe("signed_in");
 });
 
-test("only administrators see the accounts and invite", async () => {
+test("an address Google has not verified lets nobody in", async () => {
+  const { createClient } = await createTestApp();
+  const page = await createClient().signIn({ email: "anna@example.com", isEmailVerified: false });
+  expect(resultOf(page)).toBe("no_access");
+});
+
+test("an account belongs to one Google account, whatever its address becomes", async () => {
+  const { db, createClient } = await createTestApp();
+  // As the migration from passwords leaves it.
+  const old = { googleId: null, email: "anna@example.com", name: "Anna", isAdmin: 1 };
+  await db
+    .insertInto("user")
+    .values({ ...old, createdAt: "" })
+    .execute();
+  const signIn = async (googleId: string, email: string) =>
+    resultOf(await createClient().signIn({ googleId, email }));
+
+  expect(await signIn("1", "anna@example.com")).toBe("signed_in");
+  expect(await signIn("1", "anna.married@example.com")).toBe("signed_in");
+  expect(await signIn("2", "anna@example.com")).toBe("no_access");
+  expect(await db.selectFrom("user").select("googleId").execute()).toEqual([{ googleId: "1" }]);
+});
+
+test("coming back from Google needs having left from this browser", async () => {
+  const { createClient } = await createTestApp();
+  const client = createClient();
+
+  const back = await client.send("GET", "/session/google/callback?code=code-0");
+
+  expect(resultOf(new URL(back.headers.get("location") ?? ""))).toBe("failed");
+  expect((await client.send("GET", "/me")).status).toBe(401);
+});
+
+test("only administrators see and change who may sign in", async () => {
   const { signUp } = await createTestApp();
   const member = await signUp("Boris");
 
   expect((await member.send("GET", "/users")).status).toBe(403);
-  expect((await member.send("POST", "/invitations")).status).toBe(403);
+  expect((await member.send("GET", "/access")).status).toBe(403);
+  expect((await member.send("POST", "/access/emails", { email: "a@b.cz" })).status).toBe(403);
+  expect((await member.send("DELETE", "/access/emails/a@b.cz")).status).toBe(403);
 });
 
 test("signing out ends the session on the server", async () => {
   const { signUp, app } = await createTestApp();
   const anna = await signUp("Anna");
-  const before = await anna.send("GET", "/me");
-  expect(before.status).toBe(200);
+  expect((await anna.send("GET", "/me")).status).toBe(200);
 
   await anna.ok("DELETE", "/session");
 
@@ -69,62 +124,12 @@ test("signing out ends the session on the server", async () => {
   expect((await app.request("/api/me")).status).toBe(401);
 });
 
-test("password guessing is stopped, and forgiven after a while", async () => {
-  const { signUp, createClient, advance } = await createTestApp();
-  await signUp("Anna");
-  const signIn = (password: string) =>
-    createClient().send("POST", "/session", { email: "anna@example.com", password });
-
-  for (let i = 0; i < accounts.maxFailedSignIns; i++) {
-    expect(await (await signIn("wrong")).json()).toMatchObject({ code: "wrong_credentials" });
-  }
-
-  expect(await (await signIn(PASSWORD)).json()).toMatchObject({ code: "too_many_attempts" });
-  advance({ minutes: accounts.failedSignInWindowMinutes });
-  expect((await signIn(PASSWORD)).status).toBe(204);
-});
-
-test("changing the password needs the current one and signs other browsers out", async () => {
-  const { signUp, createClient } = await createTestApp();
-  const anna = await signUp("Anna");
-  const elsewhere = createClient();
-  const email = "anna@example.com";
-  await elsewhere.ok("POST", "/session", { email, password: PASSWORD });
-  const newPassword = "another password";
-
-  const refused = await anna.send("PUT", "/me/password", {
-    ...{ currentPassword: "wrong", newPassword },
-  });
-  expect(await refused.json()).toMatchObject({ code: "wrong_credentials" });
-  await anna.ok("PUT", "/me/password", { currentPassword: PASSWORD, newPassword });
-
-  expect((await anna.send("GET", "/me")).status).toBe(200);
-  expect((await elsewhere.send("GET", "/me")).status).toBe(401);
-  await createClient().ok("POST", "/session", { email, password: newPassword });
-});
-
-test("an administrator resets passwords and deletes accounts, but not their own", async () => {
-  const { signUp, createClient } = await createTestApp();
+test("only an administrator deletes accounts, and not their own", async () => {
+  const { signUp } = await createTestApp();
   const admin = await signUp("Anna", { isAdmin: true });
   const member = await signUp("Boris");
-  const idOf = async (client: typeof admin) => (await client.ok<{ id: number }>("GET", "/me")).id;
-  const [adminId, memberId] = [await idOf(admin), await idOf(member)];
+  const { id } = await admin.ok<{ id: number }>("GET", "/me");
 
-  for (const [client, id] of [
-    [member, adminId],
-    [admin, adminId],
-  ] as const) {
-    expect((await client.send("POST", `/users/${id}/password`)).status).toBe(403);
-    expect((await client.send("DELETE", `/users/${id}`)).status).toBe(403);
-  }
-
-  const { password } = await admin.ok<{ password: string }>("POST", `/users/${memberId}/password`);
-  expect((await member.send("GET", "/me")).status).toBe(401);
-  await member.ok("POST", "/session", { email: "boris@example.com", password });
-  await admin.ok("DELETE", `/users/${memberId}`);
-  expect((await member.send("GET", "/me")).status).toBe(401);
-  expect(
-    (await createClient().send("POST", "/session", { email: "boris@example.com", password }))
-      .status,
-  ).toBe(401);
+  expect((await member.send("DELETE", `/users/${id}`)).status).toBe(403);
+  expect((await admin.send("DELETE", `/users/${id}`)).status).toBe(403);
 });

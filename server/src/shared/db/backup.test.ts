@@ -23,7 +23,7 @@ test("keeps one usable copy a day, and only the latest ones", async () => {
   for (let day = 0; day <= keep; day++) {
     const now = start.add({ hours: day * 24 });
     if (day === keep) {
-      const user = { email: "anna@example.com", name: "Anna", passwordHash: "x", isAdmin: 1 };
+      const user = { email: "anna@example.com", name: "Anna", isAdmin: 1 };
       await db
         .insertInto("user")
         .values({ ...user, createdAt: "" })

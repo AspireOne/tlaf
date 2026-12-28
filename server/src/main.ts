@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 
 import { createApp } from "#/app.ts";
-import { createInvitation, hasUsers, invitationUrl } from "#/features/accounts/accounts-store.ts";
+import { hasUsers } from "#/features/accounts/accounts-store.ts";
+import { createGoogleClient } from "#/features/accounts/google-client.ts";
 import { createServiceChecks } from "#/features/administration/service-checks.ts";
 import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 import { startJobRunner } from "#/features/meetings/processing/job-runner.ts";
@@ -28,10 +29,9 @@ await migrateToLatest(db);
 const audioFiles = createAudioFiles(config.dataDir);
 
 if (!(await hasUsers(db))) {
-  const { token } = await createInvitation(db, now(), { makesAdmin: true });
   log.warn(
-    { url: invitationUrl(config.publicUrl, token) },
-    "There are no accounts yet. Open this link to create the first one",
+    { url: config.publicUrl },
+    "There are no accounts yet. The first person to sign in becomes the administrator",
   );
 }
 
@@ -52,11 +52,15 @@ const jobRunner = await startJobRunner({
 const sweeper = startSweeper(db, audioFiles, now);
 const backups = startBackups(db, config.dataDir, now);
 
-const { publicUrl, webDistDir, dataDir } = config;
+const { publicUrl, webDistDir, dataDir, allowedDomain } = config;
 const serviceChecks = createServiceChecks(config.sttUrl, config.deepseekApiKey);
 const server = serve(
   {
-    fetch: createApp({ db, audioFiles, dataDir, serviceChecks, publicUrl, webDistDir, now }).fetch,
+    fetch: createApp({
+      ...{ db, audioFiles, dataDir, serviceChecks, publicUrl, webDistDir, now },
+      google: createGoogleClient(config),
+      allowedDomain,
+    }).fetch,
     hostname: config.host ?? undefined,
     port: config.port,
   },

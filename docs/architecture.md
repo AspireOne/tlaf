@@ -43,7 +43,13 @@ Jobs live in SQLite and survive a restart. A meeting has at most one waiting job
 
 ## Access
 
-A meeting belongs to whoever recorded it. Others only reach it through its share link, whose token is random and stays the same when access is switched off and on. Accounts are created by invitation, so there is no public registration to protect.
+A meeting belongs to whoever recorded it. Others only reach it through its share link, whose token is random and stays the same when access is switched off and on.
+
+**Google is the only way to sign in.** Whoever records a Google Meet call has a Google account, and Google checks the address and guards the password for us.
+
+**Nobody can register by themselves.** Three kinds of people get an account when they first sign in: the first person on an empty server, who becomes the administrator; people whose address an administrator has added; and everybody from `GOOGLE_OAUTH_ALLOWED_DOMAIN`, when it is set. That domain is the Google Workspace that manages the account, not the text after `@`, because a personal Google account can have a company's address.
+
+**An account is tied to Google's permanent ID**, not to the address. An address that a company gives to somebody new therefore does not open its former owner's meetings.
 
 The extension uses the session cookie of the web app. Browsers attach it to the requests of an extension that people allowed to talk to the server.
 

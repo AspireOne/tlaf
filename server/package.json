@@ -8,7 +8,6 @@
   "scripts": {
     "dev": "HOST=127.0.0.1 node --watch --env-file-if-exists=../.env src/main.ts | pino-pretty",
     "start": "node --env-file-if-exists=../.env src/main.ts",
-    "accounts": "LOG_LEVEL=warn node --env-file-if-exists=../.env scripts/accounts.ts",
     "db:generate": "LOG_LEVEL=silent node scripts/generate-database-tables.ts",
     "openapi:generate": "LOG_LEVEL=silent node scripts/generate-openapi.ts"
   },
@@ -19,6 +18,7 @@
     "better-sqlite3": "^13.2.0",
     "hono": "^4.13.23",
     "kysely": "^0.29.9",
+    "openid-client": "^6.9.1",
     "pino": "^10.4.0",
     "zod": "catalog:"
   },

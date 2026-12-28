@@ -3,7 +3,6 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 /** What went wrong, for the apps: they show their own Czech text for each code. */
 export const ERROR_CODES = {
   invalid_request: 400,
-  wrong_credentials: 401,
   signed_out: 401,
   forbidden: 403,
   not_found: 404,
@@ -11,8 +10,6 @@ export const ERROR_CODES = {
   email_taken: 409,
   processing: 409,
   audio_deleted: 410,
-  invitation_invalid: 410,
-  too_many_attempts: 429,
   internal: 500,
 } as const satisfies Record<string, ContentfulStatusCode>;
 

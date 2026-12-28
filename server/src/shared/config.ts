@@ -24,6 +24,9 @@ const envSchema = z.object({
   PUBLIC_URL: z.url({ protocol: /^https?$/u }).default("http://localhost:5300"),
   STT_URL: z.url({ protocol: /^https?$/u }).default("http://127.0.0.1:8100"),
   DEEPSEEK_API_KEY: z.string().min(1, "Summaries need a DeepSeek API key"),
+  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1, "Signing in needs a Google OAuth client"),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1, "Signing in needs a Google OAuth client"),
+  GOOGLE_OAUTH_ALLOWED_DOMAIN: optional(z.hostname().toLowerCase()),
 });
 
 /** What differs per machine, and secrets. Everything tunable lives in `settings/settings.ts`. */
@@ -39,6 +42,11 @@ export type Config = {
   publicUrl: string;
   sttUrl: string;
   deepseekApiKey: string;
+  googleClientId: string;
+  googleClientSecret: string;
+  /** Everybody from this Google Workspace domain may sign in. Null lets in only people added in
+   * the app. */
+  allowedDomain: string | null;
 };
 
 /** Reads the configuration from the environment and fails fast on invalid values. */
@@ -52,5 +60,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicUrl: new URL(parsed.PUBLIC_URL).origin,
     sttUrl: parsed.STT_URL,
     deepseekApiKey: parsed.DEEPSEEK_API_KEY,
+    googleClientId: parsed.GOOGLE_OAUTH_CLIENT_ID,
+    googleClientSecret: parsed.GOOGLE_OAUTH_CLIENT_SECRET,
+    allowedDomain: parsed.GOOGLE_OAUTH_ALLOWED_DOMAIN ?? null,
   };
 }
