@@ -57,7 +57,7 @@ export const settings = {
 
   extension: {
     /** Raise it with every change of the extension: the app tells people to update an older one. */
-    version: "2.5.2",
+    version: "2.5.3",
     /** The public key browsers derive the extension's id from, and that id. It must be the same in
      * every Chromium browser, because the web app finds the extension by it. The Chrome Web Store hands out
      * a key of its own, which then belongs here. */

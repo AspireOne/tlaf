@@ -14,6 +14,7 @@ export type Trouble = { server: string; problem: UploadProblem };
 export function createUploadQueue(events: UploadEvents) {
   const store = createUploadStore();
   const senders = new Map<string, UploadSender>();
+  let isResumed = false;
 
   function senderFor(server: string): UploadSender {
     const existing = senders.get(server);
@@ -24,26 +25,30 @@ export function createUploadQueue(events: UploadEvents) {
     return sender;
   }
 
+  function send(server: string): void {
+    if (isResumed) senderFor(server).send();
+  }
+
   chrome.alarms.onAlarm.addListener(({ name }) => {
     if (!name.startsWith(RETRY_ALARM_PREFIX)) return;
-    const sender = senderFor(name.slice(RETRY_ALARM_PREFIX.length));
-    void store.save().then(() => sender.send());
+    void store.save().then(() => send(name.slice(RETRY_ALARM_PREFIX.length)));
   });
 
   return {
     /** Resolves once saving was tried, see `whenSafe`. */
     async add(upload: Upload): Promise<void> {
       await store.add(upload);
-      const sender = senderFor(upload.server);
       // Otherwise the server would have been told about the start right away.
-      if (upload.type === "start") sender.expectOffline();
-      sender.send();
+      if (upload.type === "start") senderFor(upload.server).expectOffline();
+      send(upload.server);
       events.onChange();
     },
     whenSafe: store.whenSafe,
-    /** Goes on with what an earlier run left behind, or what was in the way of. */
+    /** Goes on with what an earlier run left behind, or what was in the way of. Nothing is sent
+     * before the first call. */
     async resume(): Promise<void> {
-      for (const server of await store.servers()) senderFor(server).send();
+      isResumed = true;
+      for (const server of await store.servers()) send(server);
     },
     /** How many uploads wait, of one take or of all. */
     count: (takeId?: number) => store.count(takeId),
@@ -60,7 +65,7 @@ export function createUploadQueue(events: UploadEvents) {
     async discard(server: string): Promise<void> {
       await store.discard(server);
       // Finds that nothing is left, and that nothing is in the way anymore.
-      senderFor(server).send();
+      send(server);
     },
   };
 }

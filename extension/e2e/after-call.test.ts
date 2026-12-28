@@ -10,6 +10,8 @@ import {
   ring,
   sent,
   server,
+  starts,
+  stopBackground,
   useServer,
 } from "./harness.ts";
 
@@ -93,27 +95,37 @@ test("with the tab closed, the notes are only asked for once all audio has arriv
 
 test("a recording left behind by a crash is ended when the browser starts again", async () => {
   const context = await openBrowser();
-  const worker = await background(context);
-  await worker.evaluate(async (url) => {
+  const page = await context.newPage();
+  await page.goto(server.url);
+  // What a crash leaves of a recording that began without the server: its start waits, and nobody
+  // said that it ended. The browser itself forgets the session.
+  await (
+    await background(context)
+  ).evaluate(async (url) => {
     const take = { server: url, takeId: 7 };
-    const left = {
-      take,
-      meetingId: "m1",
-      endedAt: null,
-      stage: "transcribing",
-    };
+    const left = { take, meetingId: null, endedAt: null, stage: "transcribing" };
+    const call = { meetCode: "abc-defg-hij", title: null, startedAt: Date.now(), userId: 1 };
     await chrome.storage.local.set({ "take:7": left });
-    const { onStartup } = chrome.runtime as unknown as { onStartup: { dispatch: () => void } };
-    onStartup.dispatch();
+    await chrome.storage.session.clear();
+    const opening = indexedDB.open("tlaf");
+    await new Promise((resolve) => opening.addEventListener("success", resolve));
+    const transaction = opening.result.transaction("uploads", "readwrite");
+    transaction.objectStore("uploads").add({ type: "start", ...take, ...call });
+    await new Promise((resolve) => transaction.addEventListener("complete", resolve));
+    opening.result.close();
+    // Wakes the next background, as an alarm from before the crash does.
+    await chrome.alarms.create(`retry-uploads:${url}`, { when: Date.now() + 3000 });
   }, server.url);
-  await eventually(() =>
-    expect(finished().map(({ url }) => url.pathname)).toEqual(["/api/takes/7/finish"]),
-  );
+  await stopBackground(context, page);
+
+  await eventually(() => expect(finished()).toHaveLength(1));
+  expect(starts()).toMatchObject([{ late: { isOver: true } }]);
 
   // Its notes are waited for like any others.
   Object.assign(server.meeting, { status: "ready", hasNotes: true });
   await ring(context, "check-notes");
   await eventually(async () => expect(await readNotifications(context)).toEqual([meetingUrl()]));
+  const worker = await background(context);
   await eventually(async () =>
     expect(await worker.evaluate(() => chrome.storage.local.get(null))).not.toHaveProperty([
       "take:7",

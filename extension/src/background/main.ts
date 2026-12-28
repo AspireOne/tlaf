@@ -15,7 +15,14 @@ import {
   type Upload,
 } from "#/shared/messages.ts";
 import { hasAccess } from "#/shared/server-address.ts";
-import { forgetAccount, readServer, readUserId, saveAccount } from "#/shared/storage.ts";
+import {
+  forgetAccount,
+  isSessionKnown,
+  readServer,
+  readUserId,
+  rememberSession,
+  saveAccount,
+} from "#/shared/storage.ts";
 
 import { ApiError, createApi, NoAccessError, startTake } from "./api-client.ts";
 import {
@@ -56,7 +63,11 @@ const notes = createNotesWatch({
   onForgotten: (server) => void releaseIfUnused(server),
 });
 
-void queue.resume();
+const earlierTakesEnded = endEarlierTakes().catch((error: unknown) =>
+  console.error("Could not end the recordings of an earlier session", error),
+);
+// In this order: the start of a recording tells the server whether it is over.
+void earlierTakesEnded.then(() => queue.resume());
 void notes.resume();
 void showState();
 holdUpdatesDuringCalls();
@@ -367,13 +378,22 @@ function createTakeId(): number {
   return (high % 2 ** 16) * 2 ** 32 + low;
 }
 
-chrome.runtime.onStartup.addListener(() => void endOpenTakes());
+// Only so that the browser runs this script when it starts, which ends the earlier recordings.
+chrome.runtime.onStartup.addListener(() => undefined);
 // In this order: the old recording has ended before the bar offers a new one.
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  void endOpenTakes().then(joinOpenTabs);
+  void earlierTakesEnded.then(endOpenTakes).then(joinOpenTabs);
   // Recording needs a server first.
   if (reason === "install") void chrome.runtime.openOptionsPage();
 });
+
+/** The first run since the browser started ends what a crash left open. Later ones must not: the
+ * browser stops and restarts this script in the middle of a recording. */
+async function endEarlierTakes(): Promise<void> {
+  if (await isSessionKnown()) return;
+  await endOpenTakes();
+  await rememberSession();
+}
 
 /** No recording outlives the browser or this version of the extension, so its end is certain. */
 async function endOpenTakes(): Promise<void> {

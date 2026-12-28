@@ -1,4 +1,4 @@
-/** What the extension remembers in `chrome.storage.local`, where all its parts can read it. */
+/** What the extension remembers in `chrome.storage`, where all its parts can read it. */
 import type { Take } from "./messages.ts";
 
 /** How far the server is with a recorded meeting. */
@@ -26,6 +26,7 @@ export type Placement = { corner: Corner; isTucked: boolean };
 const SERVER = "server";
 const PLACEMENT = "placement";
 const ACCOUNT = "account";
+const SESSION = "session";
 const TAKE_PREFIX = "take:";
 const takeKey = (takeId: number) => `${TAKE_PREFIX}${takeId}`;
 
@@ -38,6 +39,13 @@ export async function readServer(): Promise<string | null> {
 export const saveServer = (server: string) => chrome.storage.local.set({ [SERVER]: server });
 
 export const forgetServer = () => chrome.storage.local.remove([SERVER, ACCOUNT]);
+
+/** Whether the background has run since the browser started. The browser forgets it by itself. */
+export async function isSessionKnown(): Promise<boolean> {
+  return SESSION in (await chrome.storage.session.get(SESSION));
+}
+
+export const rememberSession = () => chrome.storage.session.set({ [SESSION]: true });
 
 type Account = { server: string; userId: number };
 
