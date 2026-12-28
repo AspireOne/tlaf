@@ -33,6 +33,7 @@ function AppLayout() {
       <ConnectionBanner />
       <AppHeader
         user={user}
+        isSigningOut={signOut.isPending}
         onSignOut={() =>
           signOut.mutate(
             {},

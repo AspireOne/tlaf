@@ -58,14 +58,18 @@ export function ReprocessButton({ meeting, part }: { meeting: Meeting; part: Par
 /** Goes on from the step that produced nothing. The cards with the other buttons may be missing. */
 export function RetryButton({ meeting }: { meeting: Meeting }) {
   const part = meeting.transcript.length > 0 ? "summary" : "transcript";
-  const { isPossible, run } = useReprocess(meeting, part);
+  const { isPossible, isPending, run } = useReprocess(meeting, part);
   const [isConfirming, setIsConfirming] = useState(false);
   // Without notes, there is nothing to lose. A transcript still offers its choice of model.
   const isImmediate = part === "summary" && meeting.summary == null;
   if (!isPossible) return null;
   return (
     <>
-      <Button variant="outline" onClick={() => (isImmediate ? void run() : setIsConfirming(true))}>
+      <Button
+        variant="outline"
+        disabled={isPending}
+        onClick={() => (isImmediate ? void run().catch(() => undefined) : setIsConfirming(true))}
+      >
         <RefreshCwIcon />
         Zkusit znovu
       </Button>
@@ -79,11 +83,15 @@ export function RetryButton({ meeting }: { meeting: Meeting }) {
 }
 
 function useReprocess({ id, status, transcript, audioDeleted }: Meeting, from: Part) {
-  const { mutateAsync } = $api.useMutation("post", "/api/meetings/{meetingId}/reprocess");
+  const { mutateAsync, isPending } = $api.useMutation(
+    "post",
+    "/api/meetings/{meetingId}/reprocess",
+  );
   const isProcessed = status === "ready" || status === "failed";
   const hasSource = from === "summary" ? transcript.length > 0 : !audioDeleted;
   return {
     isPossible: isProcessed && hasSource,
+    isPending,
     /** Without a model, the server takes the one it uses for new meetings. */
     run: (transcriptionModel?: ModelId) =>
       mutateAsync({

@@ -17,12 +17,14 @@ export function SegmentedControl<Value extends string>({
   options,
   value,
   onValueChange,
+  disabled = false,
   className,
 }: {
   label: string;
   options: readonly Option<Value>[];
   value: Value;
   onValueChange: (value: Value) => void;
+  disabled?: boolean;
   /** `*:flex-1` stretches the options over a given width. */
   className?: string;
 }) {
@@ -32,6 +34,7 @@ export function SegmentedControl<Value extends string>({
       variant="segmented"
       spacing={0.5}
       className={cn("bg-foreground/7 p-1", className)}
+      disabled={disabled}
       value={[value]}
       // Pressing the current one again would leave none.
       onValueChange={([pressed]) => {

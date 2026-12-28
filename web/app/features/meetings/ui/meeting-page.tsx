@@ -102,7 +102,7 @@ export function MeetingPage({
             retry: <RetryButton meeting={meeting} />,
           },
           onToggleActionItem: ({ id, done }) =>
-            setActionItem.mutate({
+            setActionItem.mutateAsync({
               params: { path: { meetingId, actionItemId: id } },
               body: { done: !done },
             }),

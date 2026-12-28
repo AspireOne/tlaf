@@ -355,6 +355,36 @@ test("rewriting the notes replaces checked tasks, so it asks first", async () =>
   await waitFor(() => expect(started.mock.calls).toEqual([[{ from: "summary" }]]));
 });
 
+test("a confirmed change is sent once, and its dialog stays until the server answers", async () => {
+  const answers: ((status: 204 | 500) => void)[] = [];
+  apiMockServer.use(
+    http.post("/api/meetings/{meetingId}/reprocess", async ({ response }) => {
+      const status = await new Promise<204 | 500>((resolve) => answers.push(resolve));
+      return status === 204
+        ? response(204).empty()
+        : response.untyped(HttpResponse.json({ code: "internal", message: "" }, { status }));
+    }),
+  );
+  renderApp("/meetings/m1");
+  await userEvent.click(await screen.findByRole("button", { name: "Přegenerovat zápis" }));
+  const dialog = await screen.findByRole("dialog");
+  const confirm = within(dialog).getByRole("button", { name: "Přegenerovat" });
+
+  await userEvent.dblClick(confirm);
+  await waitFor(() => expect(answers).toHaveLength(1));
+  expect(confirm).toBeDisabled();
+  await userEvent.keyboard("{Escape}");
+  expect(within(dialog).getByRole("button", { name: "Zrušit" })).toBeDisabled();
+
+  // After a failure, it can be tried again.
+  answers[0]?.(500);
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await userEvent.click(confirm);
+  await waitFor(() => expect(answers).toHaveLength(2));
+  answers[1]?.(204);
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+});
+
 test("a new transcript is made by the server's usual model unless another is chosen", async () => {
   const started = vi.fn();
   apiMockServer.use(

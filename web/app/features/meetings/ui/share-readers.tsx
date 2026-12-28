@@ -71,7 +71,8 @@ export function ShareReaders({
           </ComboboxEmpty>
           <ComboboxList>
             {(person: Colleague) => (
-              <ComboboxItem key={person.id} value={person}>
+              // Not the whole field: the next name can be typed meanwhile.
+              <ComboboxItem key={person.id} value={person} disabled={add.isPending}>
                 <Person person={person} />
               </ComboboxItem>
             )}
@@ -88,6 +89,7 @@ export function ShareReaders({
               size="xs"
               aria-label={`Přidat ${person.name}`}
               title={person.email}
+              disabled={add.isPending}
               onClick={() => add.mutate(pathOf(person))}
             >
               <PlusIcon />
@@ -105,6 +107,7 @@ export function ShareReaders({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Odebrat ${person.name}`}
+                disabled={remove.isPending}
                 onClick={() => remove.mutate(pathOf(person))}
               >
                 <XIcon />

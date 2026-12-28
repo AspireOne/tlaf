@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { Checkbox } from "@/shared/ui/checkbox";
 
@@ -17,7 +17,7 @@ export function Summary({
   summary: components["schemas"]["Summary"];
   onPlay: ((ms: number) => void) | null;
   /** Null for visitors, who only see what is done. */
-  onToggle: ((item: ActionItem) => void) | null;
+  onToggle: ((item: ActionItem) => Promise<unknown>) | null;
 }) {
   return (
     <div className="flex max-w-3xl flex-col gap-8 text-pretty">
@@ -61,22 +61,35 @@ function ActionItemRow({
 }: {
   item: ActionItem;
   onPlay: ((ms: number) => void) | null;
-  onToggle: ((item: ActionItem) => void) | null;
+  onToggle: ((item: ActionItem) => Promise<unknown>) | null;
 }) {
   const id = useId();
+  const [isChanging, setIsChanging] = useState(false);
+  // Shown at once; the meeting is read again only after the server has saved it.
+  const done = isChanging ? !item.done : item.done;
+
+  async function toggle() {
+    if (onToggle == null) return;
+    setIsChanging(true);
+    // The query client shows the error.
+    await onToggle(item).catch(() => undefined);
+    setIsChanging(false);
+  }
+
   return (
     <li className="flex gap-3 leading-relaxed">
       <Checkbox
         id={id}
         className="mt-[0.3em]"
-        checked={item.done}
+        checked={done}
         disabled={onToggle == null}
-        onCheckedChange={() => onToggle?.(item)}
+        readOnly={isChanging}
+        onCheckedChange={() => void toggle()}
       />
       <span>
         <label
           htmlFor={id}
-          className={cn(item.done && "text-muted-foreground line-through decoration-1")}
+          className={cn(done && "text-muted-foreground line-through decoration-1")}
         >
           {item.text}
         </label>

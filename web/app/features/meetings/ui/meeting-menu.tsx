@@ -24,6 +24,13 @@ export function MeetingMenu({ meeting, onGone }: { meeting: Meeting; onGone: () 
   const { id: meetingId, title, status, hasAudio, share } = meeting;
   const [deleting, setDeleting] = useState<Meeting | null>(null);
   const remove = $api.useMutation("delete", "/api/meetings/{meetingId}");
+  // Not in its item, which is gone as soon as the menu closes.
+  const leave = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}", {
+    onSuccess: () => {
+      onGone();
+      toast.success("Schůzka už není ve vašem seznamu");
+    },
+  });
 
   return (
     <>
@@ -37,7 +44,10 @@ export function MeetingMenu({ meeting, onGone }: { meeting: Meeting; onGone: () 
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
           {share == null ? (
-            <LeaveItem meetingId={meetingId} onGone={onGone} />
+            <LeaveItem
+              isLeaving={leave.isPending}
+              onLeave={(userId) => leave.mutate({ params: { path: { meetingId, userId } } })}
+            />
           ) : (
             <>
               <DropdownMenuItem
@@ -75,20 +85,18 @@ export function MeetingMenu({ meeting, onGone }: { meeting: Meeting; onGone: () 
 }
 
 /** Takes a colleague's meeting off one's own list. */
-function LeaveItem({ meetingId, onGone }: { meetingId: string; onGone: () => void }) {
+function LeaveItem({
+  isLeaving,
+  onLeave,
+}: {
+  isLeaving: boolean;
+  onLeave: (userId: number) => void;
+}) {
   const { data: user } = $api.useQuery("get", "/api/me");
-  const leave = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}", {
-    onSuccess: () => {
-      onGone();
-      toast.success("Schůzka už není ve vašem seznamu");
-    },
-  });
   return (
     <DropdownMenuItem
-      disabled={user == null}
-      onClick={() =>
-        user != null && leave.mutate({ params: { path: { meetingId, userId: user.id } } })
-      }
+      disabled={user == null || isLeaving}
+      onClick={() => user != null && onLeave(user.id)}
     >
       <ListXIcon />
       Odebrat ze seznamu

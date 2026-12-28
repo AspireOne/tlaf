@@ -12,8 +12,8 @@ import {
 
 /**
  * Asks before something that cannot be undone happens to `target`. Open while there is a target.
- * Closes itself once `onConfirm` resolves; on failure it stays open (the query client shows the
- * error).
+ * Cannot be left or confirmed again until `onConfirm` settles. Then it closes itself; on failure
+ * it stays open (the query client shows the error).
  */
 export function ConfirmDialog<T>({
   target,
@@ -37,8 +37,18 @@ export function ConfirmDialog<T>({
   const [last, setLast] = useState(target);
   if (target != null && target !== last) setLast(target);
   const shown = target ?? last;
+  const [isPending, setIsPending] = useState(false);
+
+  async function confirm() {
+    // Clicks while it animates closed do nothing.
+    if (target == null) return;
+    setIsPending(true);
+    await onConfirm(target).then(onClose, () => undefined);
+    setIsPending(false);
+  }
+
   return (
-    <Dialog open={target != null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={target != null} onOpenChange={(open) => !open && !isPending && onClose()}>
       <DialogContent className="sm:max-w-md">
         {shown != null && (
           <>
@@ -48,17 +58,14 @@ export function ConfirmDialog<T>({
             </DialogHeader>
             {children}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
+              <Button type="button" variant="outline" disabled={isPending} onClick={onClose}>
                 Zrušit
               </Button>
               <Button
                 type="button"
                 variant="destructive"
-                onClick={() => {
-                  // Clicks while it animates closed do nothing.
-                  if (target == null) return;
-                  void onConfirm(target).then(onClose, () => undefined);
-                }}
+                disabled={isPending}
+                onClick={() => void confirm()}
               >
                 {confirmLabel}
               </Button>

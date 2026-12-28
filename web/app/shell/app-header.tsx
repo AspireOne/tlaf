@@ -22,7 +22,15 @@ import type { ReactNode } from "react";
 type User = components["schemas"]["User"];
 
 /** The bar at the top of every page. */
-export function AppHeader({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+export function AppHeader({
+  user,
+  isSigningOut,
+  onSignOut,
+}: {
+  user: User;
+  isSigningOut: boolean;
+  onSignOut: () => void;
+}) {
   return (
     <header data-theme="dark" className="bg-ink text-foreground [view-transition-name:header]">
       <div className="mx-auto flex h-16 max-w-page items-center gap-3 px-4 sm:gap-8 sm:px-6 lg:px-10">
@@ -37,7 +45,7 @@ export function AppHeader({ user, onSignOut }: { user: User; onSignOut: () => vo
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ExtensionStatus />
-          <AccountMenu user={user} onSignOut={onSignOut} />
+          <AccountMenu user={user} isSigningOut={isSigningOut} onSignOut={onSignOut} />
         </div>
       </div>
     </header>
@@ -69,7 +77,15 @@ function OpenTaskCount() {
   );
 }
 
-function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+function AccountMenu({
+  user,
+  isSigningOut,
+  onSignOut,
+}: {
+  user: User;
+  isSigningOut: boolean;
+  onSignOut: () => void;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -99,7 +115,7 @@ function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void })
           <ShieldIcon />
           Zásady ochrany soukromí
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={onSignOut}>
+        <DropdownMenuItem disabled={isSigningOut} onClick={onSignOut}>
           <LogOutIcon />
           Odhlásit se
         </DropdownMenuItem>

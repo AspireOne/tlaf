@@ -41,6 +41,7 @@ export function PersonMenu({ person }: { person: Person }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem
+            disabled={setAdmin.isPending}
             onClick={() => setAdmin.mutate({ params, body: { isAdmin: !isAdmin } })}
           >
             {isAdmin ? <ShieldOffIcon /> : <ShieldIcon />}
@@ -54,6 +55,7 @@ export function PersonMenu({ person }: { person: Person }) {
           ) : (
             <>
               <DropdownMenuItem
+                disabled={setActive.isPending}
                 onClick={() => setActive.mutate({ params, body: { isActive: true } })}
               >
                 <LockOpenIcon />

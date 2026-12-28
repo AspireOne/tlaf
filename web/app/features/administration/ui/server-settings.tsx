@@ -105,6 +105,7 @@ function TranscriptionModel() {
           label="Model pro přepis"
           options={TRANSCRIPTION_MODELS}
           value={data.transcriptionModel}
+          disabled={save.isPending}
           onValueChange={(transcriptionModel) => save.mutate({ body: { transcriptionModel } })}
         />
       )}
@@ -124,6 +125,7 @@ function NotesModel() {
           label="Model, který píše zápisy"
           options={NOTES_MODELS}
           value={data.notesModel}
+          disabled={save.isPending}
           onValueChange={(notesModel) => save.mutate({ body: { notesModel } })}
         />
       )}
