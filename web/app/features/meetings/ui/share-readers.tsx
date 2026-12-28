@@ -27,21 +27,16 @@ export function ShareReaders({
   meetingId: string;
   readers: readonly Colleague[];
 }) {
-  const { data: colleagues = [], error } = $api.useQuery(
-    "get",
-    "/api/meetings/{meetingId}/colleagues",
-    {
-      params: { path: { meetingId } },
-    },
-  );
+  const { data: colleagues, error } = $api.useQuery("get", "/api/meetings/{meetingId}/colleagues", {
+    params: { path: { meetingId } },
+  });
   const add = $api.useMutation("put", "/api/meetings/{meetingId}/readers/{userId}");
   const remove = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}");
   const pathOf = ({ id: userId }: Colleague) => ({ params: { path: { meetingId, userId } } });
 
-  // Somebody who uses the app alone has nobody to pick.
-  if (colleagues.length === 0 && readers.length === 0 && error == null) return null;
   const added = new Set(readers.map(({ id }) => id));
-  const others = colleagues.filter(({ id }) => !added.has(id));
+  const others = (colleagues ?? []).filter(({ id }) => !added.has(id));
+  const isAlone = colleagues?.length === 0 && readers.length === 0;
   const fromCall = others.filter(({ wasInCall }) => wasInCall);
   return (
     <section aria-labelledby="share-readers" className="flex flex-col gap-3">
@@ -49,7 +44,11 @@ export function ShareReaders({
         <h3 id="share-readers" className="font-medium">
           Lidé
         </h3>
-        <p className="text-sm text-muted-foreground">Schůzku uvidí mezi svými, jen ke čtení.</p>
+        <p className="text-sm text-muted-foreground">
+          {isAlone
+            ? "Kromě vás se sem zatím nikdo nepřihlásil. Pak půjde schůzku sdílet s konkrétními lidmi."
+            : "Schůzku uvidí mezi svými, jen ke čtení."}
+        </p>
       </div>
       {error != null && (
         <p role="alert" className="text-sm text-destructive">
@@ -58,6 +57,7 @@ export function ShareReaders({
       )}
       <Combobox
         items={others}
+        disabled={isAlone}
         // Adds whoever is picked, and is ready for the next one.
         value={null}
         onValueChange={(person: Colleague | null) => person != null && add.mutate(pathOf(person))}

@@ -117,7 +117,7 @@ function AddPerson() {
           {
             onSuccess: () => {
               form.reset();
-              toast.success(`Přidáno. Pošlete ${email} adresu ${window.location.origin}`);
+              toast.success("Přidáno. Teď se může přihlásit.");
             },
           },
         );
