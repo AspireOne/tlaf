@@ -71,6 +71,19 @@ test("the allowed domain is the one Google vouches for, also for the first perso
   expect(await signIn("boris@firma.cz", COMPANY)).toBe("signed_in");
 });
 
+test("an added company address is only for the company's own Google account", async () => {
+  const { signUp, createClient } = await createTestApp({ allowedDomain: COMPANY });
+  const admin = await signUp("Anna", { isAdmin: true });
+  await admin.ok("POST", "/access/emails", { email: "boris@firma.cz" });
+  await admin.ok("POST", "/access/emails", { email: "friend@example.org" });
+  const signIn = async (googleId: string, email: string, domain: string | null) =>
+    resultOf(await createClient().signIn({ googleId, email, domain }));
+
+  expect(await signIn("former", "boris@firma.cz", null)).toBe("no_access");
+  expect(await signIn("boris", "boris@firma.cz", COMPANY)).toBe("signed_in");
+  expect(await signIn("friend", "friend@example.org", null)).toBe("signed_in");
+});
+
 test("an address Google has not verified lets nobody in", async () => {
   const { createClient } = await createTestApp();
   const page = await createClient().signIn({ email: "anna@example.com", isEmailVerified: false });

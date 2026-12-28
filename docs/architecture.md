@@ -50,7 +50,7 @@ A meeting belongs to whoever recorded it, and only they can change it. They can 
 
 **Google is the only way to sign in.** Whoever records a Google Meet call has a Google account, and Google checks the address and guards the password for us.
 
-**Nobody can register by themselves.** Three kinds of people get an account when they first sign in: the first person on an empty server, who becomes the administrator; people whose address an administrator has added; and everybody from `GOOGLE_OAUTH_ALLOWED_DOMAIN`, when it is set. That domain is the Google Workspace that manages the account, not the text after `@`, because a personal Google account can have a company's address.
+**Nobody can register by themselves.** Three kinds of people get an account when they first sign in: the first person on an empty server, who becomes the administrator and, when a domain is set, has to be from it; people whose address an administrator has added; and everybody from `GOOGLE_OAUTH_ALLOWED_DOMAIN`, when it is set. That domain is the Google Workspace that manages the account, not the text after `@`, because a personal Google account can have a company's address, and keep it after its owner has left. That is also why adding an address of that domain by hand lets in only the company's own account.
 
 **An account is tied to Google's permanent ID**, not to the address. An address that a company gives to somebody new therefore does not open its former owner's meetings.
 

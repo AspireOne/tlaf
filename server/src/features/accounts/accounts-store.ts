@@ -49,13 +49,19 @@ export async function admit(
       return { userId: known.id };
     }
 
+    const isFromDomain = allowedDomain != null && domain === allowedDomain;
+    // A personal Google account can keep the company address of somebody who has left, even when
+    // an administrator adds the address for whoever has it now.
+    if (allowedDomain != null && !isFromDomain && email.endsWith(`@${allowedDomain}`)) {
+      return { refusal: "no_access" };
+    }
     const isFirst = !(await hasUsers(trx));
     const added = await trx
       .deleteFrom("allowedEmail")
       .where("email", "=", email)
       .returning("email")
       .executeTakeFirst();
-    const mayJoin = added != null || (allowedDomain == null ? isFirst : domain === allowedDomain);
+    const mayJoin = added != null || isFromDomain || (allowedDomain == null && isFirst);
     if (!mayJoin) return { refusal: "no_access" };
     const { id } = await trx
       .insertInto("user")
