@@ -27,8 +27,8 @@ export type TranscribeDependencies = {
 };
 
 /**
- * Takes one slice per channel, earliest first, and yields after `channelsPerTurn` slices
- * so other meetings get a turn. When a finished meeting has nothing left, it
+ * Transcribes one slice of up to `channelsPerTurn` channels, then queues itself again, so
+ * meetings recorded at the same time take turns. When a finished meeting has nothing left, it
  * names the speakers and hands over to the summary.
  */
 export function createTranscribeHandler({ db, audioFiles, stt, now }: TranscribeDependencies) {
@@ -52,32 +52,31 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
       (
         await db
           .selectFrom("channelProgress")
-          .select(["channel", "transcribedUntilMs", "lastSliceEndMs"])
+          .select(["channel", "transcribedUntilMs"])
           .where("meetingId", "=", meetingId)
           .execute()
-      ).map((row) => [row.channel, row]),
+      ).map((row) => [row.channel, row.transcribedUntilMs]),
     );
 
     const ready = [];
     for (const [channel, channelChunks] of Map.groupBy(chunks, (chunk) => chunk.channel)) {
-      const last = progress.get(channel);
-      const slice = nextSlice(channelChunks, last?.transcribedUntilMs ?? 0, heardUntilMs);
+      const slice = nextSlice(channelChunks, progress.get(channel) ?? 0, heardUntilMs);
       if (slice == null) continue;
-      // The worker may leave a whole sentence unfinished. Let other channels through until
-      // more audio arrives or a pause makes this slice final.
-      if (!slice.isFinal && !slice.isCut && slice.endMs === last?.lastSliceEndMs) continue;
-      ready.push({ channel, slice });
+      // An unfinished sentence waits for the audio that completes it.
+      ready.push({ channel, slice, isUnfinished: !slice.isFinal && !slice.isCut });
     }
-    ready.sort((a, b) => a.slice.startMs - b.slice.startMs);
-    let hasMore = ready.length > channelsPerTurn;
+    // Unfinished speech comes last: it may take a place in every turn without getting any further.
+    ready.sort(
+      (a, b) =>
+        Number(a.isUnfinished) - Number(b.isUnfinished) || a.slice.startMs - b.slice.startMs,
+    );
     for (const { channel, slice } of ready.slice(0, channelsPerTurn)) {
       const consumedMs = await transcribeSlice(model, meetingId, channel, slice, signal);
       if (slice.isCut && consumedMs <= 0) throw new Error("The speech worker made no progress");
-      // An unfinished sentence waits for the audio that completes it.
-      hasMore ||= slice.isFinal || slice.isCut;
     }
 
-    if (hasMore) await enqueueJob(db, meetingId, "transcribe", now());
+    if (ready.some(({ isUnfinished }) => !isUnfinished))
+      await enqueueJob(db, meetingId, "transcribe", now());
     else if (meeting.status === "transcribing") await finishTranscript(db, meetingId, now());
   };
 
@@ -116,11 +115,12 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
           )
           .execute();
       }
-      const progress = { transcribedUntilMs: untilMs, lastSliceEndMs: slice.endMs };
       await trx
         .insertInto("channelProgress")
-        .values({ meetingId, channel, ...progress })
-        .onConflict((conflict) => conflict.columns(["meetingId", "channel"]).doUpdateSet(progress))
+        .values({ meetingId, channel, transcribedUntilMs: untilMs })
+        .onConflict((conflict) =>
+          conflict.columns(["meetingId", "channel"]).doUpdateSet({ transcribedUntilMs: untilMs }),
+        )
         .execute();
     });
     log.info(

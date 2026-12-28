@@ -138,8 +138,6 @@ interface ChannelProgressTable {
   meetingId: string;
   channel: string;
   transcribedUntilMs: number;
-  /** An unfinished sentence may have been heard further than it was transcribed. */
-  lastSliceEndMs: Generated<number>;
 }
 
 export interface SegmentTable {

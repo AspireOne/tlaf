@@ -808,15 +808,21 @@ test("each transcription turn takes the earliest pending slices and finishes eve
   expect(await starts()).toEqual([...first, MINUTE_MS]);
 });
 
-test("unfinished live speech lets other channels through and waits for more audio", async () => {
+test("unfinished speech on many channels neither holds up finished speech nor gets lost", async () => {
   const app = await createTestApp();
   const { db, now } = app;
   const anna = await app.signUp("Anna");
   const take = await startRecording(anna);
-  for (let i = 0; i < 9; i++) {
-    await anna.ok("PUT", uploadPath(take, i, 0, `remote-${i}`), tone());
+  const { channelsPerTurn, duringCallEverySeconds } = settings.transcription;
+  for (let i = 0; i < channelsPerTurn; i++) {
+    await anna.ok("PUT", uploadPath(take, 2 * i, 0, `remote-${i}`), tone());
+    await anna.ok("PUT", uploadPath(take, 2 * i + 1, CHUNK_MS, `remote-${i}`), tone());
   }
-  const listen = vi.fn(async () => ({ segments: [], consumedMs: 0 }));
+  // Begins after the others, but a pause has ended its first sentence.
+  const seq = 2 * channelsPerTurn;
+  await anna.ok("PUT", uploadPath(take, seq, 1000, "paused"), tone());
+  await anna.ok("PUT", uploadPath(take, seq + 1, 6500, "paused"), tone());
+  const listen = vi.fn(() => Promise.resolve({ segments: [], consumedMs: 0 }));
   const transcribe = createTranscribeHandler({ ...app, stt: { transcribe: listen } });
   const turn = async () => {
     const job = await claimJob(db, "transcribe", now());
@@ -824,20 +830,22 @@ test("unfinished live speech lets other channels through and waits for more audi
     await transcribe(take.meetingId, new AbortController().signal);
     await completeJob(db, job);
   };
-  app.advance({ seconds: settings.transcription.duringCallEverySeconds });
+
+  app.advance({ seconds: duringCallEverySeconds });
   await turn();
-  expect(listen).toHaveBeenCalledTimes(8);
+  const paused = db.selectFrom("channelProgress").where("channel", "=", "paused");
+  expect(await paused.select("transcribedUntilMs").executeTakeFirst()).toEqual({
+    transcribedUntilMs: 1000 + CHUNK_MS,
+  });
   await turn();
-  expect(listen).toHaveBeenCalledTimes(9);
+  expect(listen).toHaveBeenCalledTimes(2 * channelsPerTurn);
+  // Nothing gets further before more audio arrives.
   expect(await claimJob(db, "transcribe", now())).toBeNull();
 
-  await anna.ok("PUT", uploadPath(take, 9, CHUNK_MS, "remote-0"), tone());
-  app.advance({ seconds: settings.transcription.duringCallEverySeconds });
-  await turn();
-  expect(listen).toHaveBeenCalledTimes(10);
   await finishRecording(anna, take);
   await processUntil(app, take.meetingId, "ready");
-  expect(await db.selectFrom("segment").select("id").execute()).toHaveLength(9);
+  const heard = await db.selectFrom("segment").select("channel").distinct().execute();
+  expect(heard).toHaveLength(channelsPerTurn + 1);
 });
 
 /**
