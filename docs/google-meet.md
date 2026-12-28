@@ -1,12 +1,15 @@
 # Google Meet
 
-What the extension relies on inside Meet's page. None of it is an official interface, so an update of Meet can break any of it. Last checked with a real call of five people on 22 December 2026.
+What the extension relies on inside Meet's page. None of it is an official interface, so an update of Meet can break any of it. Last checked with real calls in December 2026: on the 22nd with five people in Chromium, on the 28th in Firefox.
 
 ## Sound
 
 Meet mixes the remote people into **three audio channels** and reuses them: a channel carries whoever is among the loudest at the moment. A channel is not a person.
 
-Meet decodes the audio itself: encoded frames go to an `AudioWorkletNode` (`neteq-processor`) with three outputs, and each output through a gain node to the speakers. There are no `<audio>` elements with the call's sound, and WebRTC's statistics for the audio stay at zero. `meet-audio.ts` therefore notes every node that is connected to the speakers. It also takes sound from media elements: in Firefox, Meet plays the same three channels through three `<audio>` elements (checked with a real call on 28 December 2026).
+How they reach the speakers depends on the browser, and `meet-audio.ts` listens to both ways:
+
+- **Chromium:** Meet decodes the audio itself. Encoded frames go to an `AudioWorkletNode` (`neteq-processor`) with three outputs, and each output through a gain node to the speakers. There are no `<audio>` elements with the call's sound, and WebRTC's statistics for the audio stay at zero.
+- **Firefox:** Meet plays the three channels through three `<audio>` elements.
 
 The microphone is the audio track Meet sends to the call. While muted in Meet, the track is silent.
 

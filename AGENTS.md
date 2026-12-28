@@ -23,7 +23,7 @@ pnpm --filter extension build     # Into extension/dist ("Load unpacked") and ex
 
 | Package      | What it is                                                                                                                                                                                                      |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings/`  | Every value worth tuning, for all packages. Secrets and what differs per machine are environment variables instead.                                                                                             |
+| `settings/`  | Every value worth tuning, for all packages. What belongs elsewhere: [where a setting lives](docs/architecture.md#where-a-setting-lives).                                                                        |
 | `server/`    | Hono, Kysely on SQLite, pino. Node runs the TypeScript directly: erasable syntax only, `.ts` in imports.                                                                                                        |
 | `stt/`       | The speech worker in Python. Keeps nothing; every request brings its audio and settings.                                                                                                                        |
 | `web/`       | React 19, TanStack Router and Query, Tailwind 4, shadcn/ui on Base UI.                                                                                                                                          |

@@ -26,7 +26,7 @@
 - **No bot in the call.** A browser extension records the call you are already in. Nobody has to let a stranger named "Notetaker" in. It does not announce itself, so tell the others that you are recording.
 - **Notes you can check.** AI notes are only useful if you can trust them. Every point has a timestamp that plays the recording from there, for as long as you keep the audio (a year, unless you change it).
 - **It knows who said what.** The transcript names the speakers, and you see how much each of them talked.
-- **Your recordings stay with you.** Speech is transcribed on your own machine, without a graphics card. [DeepSeek](https://platform.deepseek.com) writes the notes and gets only text: the transcript with the speakers' names, the meeting's name, and your own glossary and instructions.
+- **Your recordings stay with you.** Speech is transcribed on your own machine, without a graphics card. [DeepSeek](https://platform.deepseek.com) writes the notes and gets only text: the transcript with the speakers' names, the meeting's name and length, and your own glossary and instructions.
 - **Private until shared.** Pick the people who should see a meeting, or open it by a link to everybody with an account, or to anyone.
 
 ## A look inside
@@ -70,7 +70,7 @@ docker compose up --build --detach
 
 Open http://localhost:3300 and sign in. The first person to do so becomes the administrator, and nobody else gets in until you add them in the settings. Then follow the steps on the page to install the extension in Chrome, Brave or Firefox and connect it. The first start also downloads the speech model, about 1 GB.
 
-The speech worker needs 2 GB of memory. An eight-core laptop processor transcribes about nine times faster than people talk, and does so during the call, so the notes are ready soon after it ends.
+An eight-core laptop processor transcribes about nine times faster than people talk, and does so during the call, so the notes are ready soon after it ends. How much memory and disk it takes: [size](docs/deployment.md#size).
 
 To run it for several people, see [deployment](docs/deployment.md). To work on it, see [AGENTS.md](AGENTS.md).
 

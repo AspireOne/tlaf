@@ -1,10 +1,8 @@
 # Speech model
 
-The worker runs its models quantized to 8 bits, through ONNX Runtime on the CPU. Administrators choose from three in the app: **Fluid Speech Pro**, which is the default, Parakeet Ultra and Canary. The first use of each downloads up to 1 GB.
+The worker runs its models quantized to 8 bits, through ONNX Runtime on the CPU. Administrators choose from three in the app: **Fluid Speech Pro**, which is the default, Parakeet Ultra and Canary. The first use of each downloads up to 1 GB. Who made them, and their licence: [README](../README.md#license).
 
-Fluid Speech Pro is by FluidVoice, built on NVIDIA Parakeet TDT 0.6B v3 and Moondream Parakeet Ultra, and licensed under CC-BY-4.0.
-
-It was chosen in December 2026, on four threads of a Ryzen 7 7735HS. The clips are Czech, from FLEURS, VoxPopuli and Common Voice, 100 of each. "Call" is the same clips with background noise, compressed the way calls are. Lower is better for wrong words:
+Fluid was chosen in December 2026, on four threads of a Ryzen 7 7735HS. The clips are Czech, from FLEURS, VoxPopuli and Common Voice, 100 of each. "Call" is the same clips with background noise, compressed the way calls are. Lower is better for wrong words:
 
 | Model                         | Wrong words, clean | Wrong words, call | Speed      | Memory |
 | ----------------------------- | ------------------ | ----------------- | ---------- | ------ |
@@ -30,7 +28,7 @@ Longer segments give better transcripts: with a limit of 12 seconds instead of 2
 
 ## Threads
 
-The worker uses four threads, and they sleep while they wait (ONNX Runtime calls the opposite "spinning"). Measured with the previous model, Canary, on 45 seconds of a real meeting and the same processor:
+The worker uses four threads, and they sleep while they wait (ONNX Runtime calls the opposite "spinning"). Measured with Canary, the default at the time, on 45 seconds of a real meeting and the same processor:
 
 | Threads         | Speed      | Processor time |
 | --------------- | ---------- | -------------- |

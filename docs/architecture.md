@@ -39,7 +39,7 @@ Jobs live in SQLite and survive a restart. A meeting has at most one waiting job
 
 **The model that writes the notes refers to transcript lines by number**, and the server turns the numbers into timestamps. A number that does not exist fails the job, which asks again. The model never writes a time itself.
 
-**One model transcribes a whole meeting**, the one the server used when it began, so a change in the settings never leaves half a transcript from each. The speech worker keeps one model in memory. When meetings need different ones, it swaps them, which takes a few seconds.
+**One model transcribes a whole meeting**, so a change in the settings never leaves half a transcript from each. It is the one the server used when the recording began, until the owner has the meeting transcribed again. How the models compare: [Speech model](speech-model.md). The speech worker keeps one model in memory. When meetings need different ones, it swaps them, which takes a few seconds.
 
 **The transcript is what the speech model heard.** Letting a language model correct it fixed many words but also replaced some with a confident wrong guess, which nobody would notice. The notes are written with the instruction to see through such errors, and follow the owner's glossary and own instructions.
 
@@ -72,7 +72,7 @@ The extension uses the session cookie of the web app. Browsers attach it to the 
 
 **Only the extension's own page changes the server**, after a click there. A website can propose itself by a link, but the page shows the full address first, cannot be put into a frame, and checks that Tl;Af answers. Uploads never follow a redirect, because it could lead to an address nobody confirmed. Plain http to another computer needs an extra yes, because others on the network could listen in.
 
-**An update from a store waits until no tab shows Meet**, because it would end a recording and make every open call ask for a reload. Firefox leaves the moment to us, or installs it when it restarts. Chromium may also install it whenever the extension is idle, which it is not while recording.
+**An update from a store waits until no tab shows Meet or the extension's own page.** It would end a recording, make every open call ask for a reload, and close that page. Firefox leaves the moment to us, or installs it when it restarts. Chromium may also install it whenever the extension is idle, which it is not while recording.
 
 ## Firefox
 
