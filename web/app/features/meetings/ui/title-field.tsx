@@ -16,8 +16,8 @@ export function TitleField({ meetingId, title }: { meetingId: string; title: str
     }
     rename.mutate(
       { params: { path: { meetingId } }, body: { title: next } },
-      // The draft stays until the new name has been read back.
-      { onSettled: () => setDraft(null) },
+      // The draft stays until the new name has been read back, or for another try if saving fails.
+      { onSuccess: () => setDraft(null) },
     );
   }
 

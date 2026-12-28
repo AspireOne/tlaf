@@ -145,6 +145,29 @@ test("a new title is saved on Enter, an empty one is not", async () => {
   await waitFor(() => expect(saved.mock.calls).toEqual([[{ title: "Plán na pátek" }]]));
 });
 
+test("a title that could not be saved stays to be tried again", async () => {
+  const saved = vi.fn();
+  apiMockServer.use(
+    http.put("/api/meetings/{meetingId}/title", async ({ request, response }) => {
+      saved(await request.json());
+      return saved.mock.calls.length === 1
+        ? response.untyped(HttpResponse.json({ code: "internal", message: "" }, { status: 500 }))
+        : response(204).empty();
+    }),
+  );
+  renderApp("/meetings/m1");
+  const title = await screen.findByRole("textbox", { name: "Název schůzky" });
+
+  await userEvent.clear(title);
+  await userEvent.type(title, "Plán na pátek{Enter}");
+  await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  await waitFor(() => expect(title).not.toHaveAttribute("readonly"));
+  expect(title).toHaveValue("Plán na pátek");
+
+  await userEvent.type(title, "{Enter}");
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+});
+
 test("a link the browser refuses to copy can be copied by hand", async () => {
   const share = { ...SHARE, access: "anyone" as const, url: "http://localhost/s/token" };
   apiMockServer.use(
