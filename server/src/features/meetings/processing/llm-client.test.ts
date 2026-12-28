@@ -45,6 +45,12 @@ test.each([401, 402, 429, 503])("status %d means that the job should wait", asyn
   await expect(ask()).rejects.toThrow(ServiceUnavailableError);
 });
 
+test("an overload in the middle of a reply means that the job should wait", async () => {
+  answerWith("insufficient_system_resource", "");
+
+  await expect(ask()).rejects.toThrow(ServiceUnavailableError);
+});
+
 test("no network means that the job should wait", async () => {
   server.use(http.post(`${settings.summary.baseUrl}/chat/completions`, () => HttpResponse.error()));
   await expect(ask()).rejects.toThrow(ServiceUnavailableError);

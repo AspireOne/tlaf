@@ -60,6 +60,10 @@ export function createLlmClient(apiKey: string): LlmClient {
       }
       const { choices, usage } = ReplySchema.parse(await response.json());
       const [choice] = choices;
+      // An overload can also come up while the model is already writing.
+      if (choice?.finish_reason === "insufficient_system_resource") {
+        throw new ServiceUnavailableError("The language model ran out of resources");
+      }
       if (choice?.finish_reason !== "stop") {
         throw new Error(`The language model stopped early: ${choice?.finish_reason ?? "no reply"}`);
       }

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { z } from "zod";
 
@@ -15,7 +15,9 @@ const envSchema = z
     DATA_DIR: z
       .string()
       .min(1)
-      .default(join(import.meta.dirname, "../../../data")),
+      .default(join(import.meta.dirname, "../../../data"))
+      // Serving the recordings needs an absolute path.
+      .transform((dir) => resolve(dir)),
     // The built web app (`web/dist`). In development Vite serves it instead.
     WEB_DIST_DIR: optional(
       z
