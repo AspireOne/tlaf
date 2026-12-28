@@ -20,7 +20,12 @@ const log = logger.child({ module: "job-runner" });
 
 const IDLE_POLL_MS = 500;
 
-type JobHandlers = Record<JobKind, (meetingId: string, signal: AbortSignal) => Promise<void>>;
+type Deferred = { retryAt: Temporal.Instant };
+
+type JobHandlers = Record<
+  JobKind,
+  (meetingId: string, signal: AbortSignal) => Promise<void> | Promise<Deferred | undefined>
+>;
 
 type Options = {
   db: Kysely<Database>;
@@ -50,7 +55,12 @@ export async function startJobRunner({ db, handlers, concurrency, now }: Options
     const { kind, meetingId } = job;
     const startedAt = performance.now();
     try {
-      await handlers[kind](meetingId, signal);
+      const deferred = await handlers[kind](meetingId, signal);
+      if (deferred != null) {
+        await releaseJob(db, job, deferred.retryAt);
+        log.info({ kind, meetingId, retryAt: deferred.retryAt }, "Job deferred");
+        return;
+      }
       await completeJob(db, job);
       log.info({ kind, meetingId, ms: Math.round(performance.now() - startedAt) }, "Job done");
     } catch (error) {

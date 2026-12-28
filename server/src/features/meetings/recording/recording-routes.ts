@@ -8,7 +8,7 @@ import {
   jsonResponse,
   noContent,
 } from "#/shared/http/openapi-helpers.ts";
-import { createRouter } from "#/shared/http/router.ts";
+import { createRouter, requestArray } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
 import { addActivity, addAudio, finishRecording, startRecording } from "./recording-store.ts";
@@ -100,8 +100,10 @@ const addActivityRoute = createRoute({
     body: jsonBody(
       z.object({
         untilMs: Position,
-        participants: z.array(z.object({ deviceId: DeviceId, name: ParticipantName })),
-        speaking: z.array(z.object({ deviceId: DeviceId, startMs: Position, endMs: Position })),
+        participants: requestArray(z.object({ deviceId: DeviceId, name: ParticipantName })),
+        speaking: requestArray(
+          z.object({ deviceId: DeviceId, startMs: Position, endMs: Position }),
+        ),
       }),
     ),
   },

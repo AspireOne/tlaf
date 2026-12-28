@@ -21,10 +21,6 @@ export function createAudioFiles(dataDir: string) {
       await rename(`${path}.part`, path);
     },
 
-    async deleteChunk(meetingId: string, takeId: number, seq: number) {
-      await rm(chunkPath(meetingId, takeId, seq), { force: true });
-    },
-
     async readChunk(meetingId: string, takeId: number, seq: number): Promise<Int16Array> {
       // Copied, because `readFile` may return a view that is not aligned to 2 bytes.
       const bytes = new Uint8Array(await readFile(chunkPath(meetingId, takeId, seq)));

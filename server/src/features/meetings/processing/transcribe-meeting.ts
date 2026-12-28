@@ -1,3 +1,5 @@
+import { settings } from "@tlaf/settings";
+
 import { createWindow } from "#/features/meetings/pcm.ts";
 import { toSearchText } from "#/features/meetings/search-text.ts";
 import { findTranscriptionModel, type TranscriptionModel } from "#/shared/db/server-settings.ts";
@@ -14,6 +16,7 @@ import type { Clock } from "#/shared/time.ts";
 import type { SttClient } from "./stt-client.ts";
 import type { Kysely } from "kysely";
 
+const { channelsPerTurn } = settings.transcription;
 const log = logger.child({ module: "transcribe" });
 
 export type TranscribeDependencies = {
@@ -24,8 +27,8 @@ export type TranscribeDependencies = {
 };
 
 /**
- * Transcribes one slice of every channel that has new audio, then queues itself again, so
- * meetings recorded at the same time take turns. When a finished meeting has nothing left, it
+ * Takes one slice per channel, earliest first, and yields after `channelsPerTurn` slices
+ * so other meetings get a turn. When a finished meeting has nothing left, it
  * names the speakers and hands over to the summary.
  */
 export function createTranscribeHandler({ db, audioFiles, stt, now }: TranscribeDependencies) {
@@ -49,16 +52,25 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
       (
         await db
           .selectFrom("channelProgress")
-          .select(["channel", "transcribedUntilMs"])
+          .select(["channel", "transcribedUntilMs", "lastSliceEndMs"])
           .where("meetingId", "=", meetingId)
           .execute()
-      ).map((row) => [row.channel, row.transcribedUntilMs]),
+      ).map((row) => [row.channel, row]),
     );
 
-    let hasMore = false;
+    const ready = [];
     for (const [channel, channelChunks] of Map.groupBy(chunks, (chunk) => chunk.channel)) {
-      const slice = nextSlice(channelChunks, progress.get(channel) ?? 0, heardUntilMs);
+      const last = progress.get(channel);
+      const slice = nextSlice(channelChunks, last?.transcribedUntilMs ?? 0, heardUntilMs);
       if (slice == null) continue;
+      // The worker may leave a whole sentence unfinished. Let other channels through until
+      // more audio arrives or a pause makes this slice final.
+      if (!slice.isFinal && !slice.isCut && slice.endMs === last?.lastSliceEndMs) continue;
+      ready.push({ channel, slice });
+    }
+    ready.sort((a, b) => a.slice.startMs - b.slice.startMs);
+    let hasMore = ready.length > channelsPerTurn;
+    for (const { channel, slice } of ready.slice(0, channelsPerTurn)) {
       const consumedMs = await transcribeSlice(model, meetingId, channel, slice, signal);
       if (slice.isCut && consumedMs <= 0) throw new Error("The speech worker made no progress");
       // An unfinished sentence waits for the audio that completes it.
@@ -104,12 +116,11 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
           )
           .execute();
       }
+      const progress = { transcribedUntilMs: untilMs, lastSliceEndMs: slice.endMs };
       await trx
         .insertInto("channelProgress")
-        .values({ meetingId, channel, transcribedUntilMs: untilMs })
-        .onConflict((conflict) =>
-          conflict.columns(["meetingId", "channel"]).doUpdateSet({ transcribedUntilMs: untilMs }),
-        )
+        .values({ meetingId, channel, ...progress })
+        .onConflict((conflict) => conflict.columns(["meetingId", "channel"]).doUpdateSet(progress))
         .execute();
     });
     log.info(

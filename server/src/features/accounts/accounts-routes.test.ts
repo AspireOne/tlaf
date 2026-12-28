@@ -221,11 +221,29 @@ test("over HTTPS, a neighbouring site cannot plant a session", async () => {
   expect(anna.cookies.size).toBe(0);
 });
 
-test("a huge request is refused before anybody asks who sent it", async () => {
-  const { createClient } = await createTestApp();
+test("over HTTPS, a plain cookie cannot start a Google sign-in for another browser", async () => {
+  const { createClient } = await createTestApp({ publicUrl: "https://tlaf.test" });
+  const [browser, other] = [createClient(), createClient()];
+  const state = await browser.leave("/");
+  const [attempt = ""] = browser.cookies.values();
+  other.cookies.set(`tlaf_sign_in_${state}`, attempt);
+
+  expect(resultOf(await other.comeBack(state, { email: "anna@example.com" }))).toBe("failed");
+  expect((await other.send("GET", "/me")).status).toBe(401);
+  expect(resultOf(await browser.comeBack(state, { email: "anna@example.com" }))).toBe("signed_in");
+  expect([...browser.cookies.keys()]).toEqual(["__Host-tlaf_session"]);
+});
+
+test("a session is checked before the body limit, which still applies after sign-in", async () => {
+  const { createClient, signUp } = await createTestApp();
   const email = "a".repeat(settings.recording.maxChunkBytes);
 
-  const refused = await createClient().send("POST", "/access/emails", { email });
+  const anonymous = await createClient().send("POST", "/access/emails", { email });
+  expect(anonymous.status).toBe(401);
+  expect(anonymous.headers.has("content-security-policy")).toBe(true);
+
+  const admin = await signUp("Anna", { isAdmin: true });
+  const refused = await admin.send("POST", "/access/emails", { email });
 
   expect(refused.status).toBe(400);
   expect(refused.headers.has("content-security-policy")).toBe(true);

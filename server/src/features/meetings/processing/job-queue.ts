@@ -95,14 +95,14 @@ export async function failJob(
   return { gaveUp };
 }
 
-/** Hands a job back that a stopping server did not finish. That uses up no attempt. */
+/** Hands back a deferred or interrupted job without using up an attempt. */
 export async function releaseJob(
   db: Kysely<Database>,
   job: Job,
-  now: Temporal.Instant,
+  runAfter: Temporal.Instant,
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
-    if (await deleteJob(trx, job)) await requeueJob(trx, job, now, false);
+    if (await deleteJob(trx, job)) await requeueJob(trx, job, runAfter, false);
   });
 }
 

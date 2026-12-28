@@ -21,7 +21,7 @@ const log = logger.child({ module: "recording" });
 
 const { duringCallEverySeconds } = settings.transcription;
 const { resumeWithinMinutes, minSeconds } = settings.recording;
-const { maxHours, maxChannels, maxDevices, maxSpeakingSpans } = settings.recording;
+const { maxHours, maxDevices, maxSpeakingSpans } = settings.recording;
 
 /** No browser waits this long. It means that its clock was wrong and has been set since. */
 const MAX_AGE_DAYS = 365;
@@ -217,8 +217,7 @@ export async function addAudio(
   const startMs = offsetMs + chunk.startMs;
   const endMs = startMs + samplesToMs(pcm.length / BYTES_PER_SAMPLE);
 
-  const isKept = await db.transaction().execute(async (trx) => {
-    if (!(await hasRoomFor(trx, meetingId, channel))) return false;
+  await db.transaction().execute(async (trx) => {
     await trx
       .insertInto("audioChunk")
       .values({ takeId, seq, meetingId, channel, startMs, endMs })
@@ -237,29 +236,7 @@ export async function addAudio(
       // enough for all of it.
       await enqueueJob(trx, meetingId, "mix", now.add({ seconds: duringCallEverySeconds }));
     }
-    return true;
   });
-  if (isKept) return;
-  // Not refused, for the same reason as in `withinLimits`.
-  log.warn({ meetingId, takeId, channel }, "Audio of a channel beyond the limit ignored");
-  await audioFiles.deleteChunk(meetingId, takeId, seq);
-}
-
-/** Whether the meeting has this channel already, or can get another one. */
-async function hasRoomFor(
-  trx: Transaction<Database>,
-  meetingId: string,
-  channel: string,
-): Promise<boolean> {
-  const ofMeeting = trx.selectFrom("audioChunk").where("meetingId", "=", meetingId);
-  const known = await ofMeeting
-    .select("channel")
-    .where("channel", "=", channel)
-    .limit(1)
-    .executeTakeFirst();
-  if (known != null) return true;
-  const channels = await ofMeeting.select("channel").distinct().execute();
-  return channels.length < maxChannels;
 }
 
 export type Activity = {

@@ -46,7 +46,7 @@ const jobRunner = await startJobRunner({
   handlers: {
     transcribe: createTranscribeHandler({ db, audioFiles, now, stt }),
     mix: createMixHandler(db, audioFiles),
-    summarize: createSummarizeHandler(db, createLlmClient(config.deepseekApiKey)),
+    summarize: createSummarizeHandler(db, createLlmClient(config.deepseekApiKey), now),
   },
   // The speech worker takes one request at a time.
   concurrency: { transcribe: 1, mix: 1, summarize: 3 },

@@ -152,10 +152,11 @@ export function PrivacyPage() {
       </Section>
       <Section title="Co zůstává v prohlížeči">
         <p>
-          Aplikace používá jen cookies nutné k přihlášení: <code>__Host-tlaf_session</code> (bez
-          HTTPS jen <code>tlaf_session</code>) platí {settings.accounts.sessionDays} dní a{" "}
-          <code>tlaf_sign_in_…</code> nejvýš {settings.accounts.signInMinutes} minut během
-          přihlašování. Prohlížeč si také pamatuje zvolený vzhled a rychlost přehrávání.
+          Aplikace používá jen cookies nutné k přihlášení. <code>__Host-tlaf_session</code> platí{" "}
+          {settings.accounts.sessionDays} dní a <code>__Host-tlaf_sign_in_…</code> nejvýš{" "}
+          {settings.accounts.signInMinutes} minut během přihlašování. Bez HTTPS se obě jména
+          používají bez předpony <code>__Host-</code>. Prohlížeč si také pamatuje zvolený vzhled a
+          rychlost přehrávání.
         </p>
         <p>
           Rozšíření si pamatuje adresu serveru, číslo účtu, umístění své lišty a schůzky, na jejichž

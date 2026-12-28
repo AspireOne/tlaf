@@ -1,6 +1,10 @@
+import { settings } from "@tlaf/settings";
+
+import { createDailyLimit } from "#/features/meetings/daily-limit.ts";
 import { type Topics } from "#/features/meetings/topics.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 
+import { ServiceUnavailableError } from "./service-unavailable.ts";
 import {
   lineOf,
   summaryInput,
@@ -10,15 +14,17 @@ import {
 } from "./summary-prompt.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
+import type { Clock } from "#/shared/time.ts";
 import type { LlmClient } from "./llm-client.ts";
 import type { Kysely } from "kysely";
 
-export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient) {
-  return async (meetingId: string, signal: AbortSignal): Promise<void> => {
+export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient, now: Clock) {
+  const reserve = createDailyLimit(now, settings.jobs.maxNotesPerDay);
+  return async (meetingId: string, signal: AbortSignal) => {
     const meeting = await db
       .selectFrom("meeting")
       .innerJoin("user", "user.id", "meeting.ownerId")
-      .select(["meeting.title", "meeting.status"])
+      .select(["meeting.title", "meeting.status", "meeting.ownerId"])
       .select(["user.glossary", "user.noteInstructions"])
       .where("meeting.id", "=", meetingId)
       .executeTakeFirst();
@@ -31,15 +37,24 @@ export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient) {
       .execute();
 
     const { notesModel } = await readServerSettings(db);
-    const reply = SummaryReplySchema.parse(
-      await llm.completeJson(
+    // Even an unusable answer can cost credit.
+    const slot = reserve(meeting.ownerId);
+    if ("retryAt" in slot) return slot;
+    let answer: unknown;
+    try {
+      answer = await llm.completeJson(
         notesModel,
         summaryInstructions(meeting),
         summaryInput(meeting.title, segments),
         signal,
-      ),
-    );
+      );
+    } catch (error) {
+      if (error instanceof ServiceUnavailableError) slot.cancel();
+      throw error;
+    }
+    const reply = SummaryReplySchema.parse(answer);
     await saveSummary(db, meetingId, reply, segments);
+    return undefined;
   };
 }
 

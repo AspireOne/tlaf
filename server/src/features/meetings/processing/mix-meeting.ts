@@ -16,12 +16,17 @@ const WINDOW_MS = 30_000;
 /** Joins all channels into the one recording people play back. */
 export function createMixHandler(db: Kysely<Database>, audioFiles: AudioFiles) {
   return async (meetingId: string, signal: AbortSignal): Promise<void> => {
+    // One mix runs at a time, so an endless one would keep everybody else's waiting.
+    const timeout = AbortSignal.timeout(settings.playback.timeoutMinutes * 60_000);
+    const failure = new AbortController();
+    const stop = AbortSignal.any([signal, timeout, failure.signal]);
     const chunks = await db
       .selectFrom("audioChunk")
       .selectAll()
       .where("meetingId", "=", meetingId)
       .orderBy("startMs")
       .execute();
+    stop.throwIfAborted();
     if (chunks.length === 0) return;
     const { durationMs, audioDeletedAt } = await db
       .selectFrom("meeting")
@@ -31,20 +36,16 @@ export function createMixHandler(db: Kysely<Database>, audioFiles: AudioFiles) {
     if (audioDeletedAt != null) return;
 
     const outputPath = audioFiles.playbackPath(meetingId);
-    const failure = new AbortController();
-    // One mix runs at a time, so an endless one would keep everybody else's waiting.
-    const timeout = AbortSignal.timeout(settings.playback.timeoutMinutes * 60_000);
-    const encoder = startEncoder(
-      `${outputPath}.part`,
-      AbortSignal.any([signal, timeout, failure.signal]),
-    );
+    const encoder = startEncoder(`${outputPath}.part`, stop);
     try {
       for (let startMs = 0; startMs < durationMs; startMs += WINDOW_MS) {
-        timeout.throwIfAborted();
+        stop.throwIfAborted();
         const endMs = Math.min(startMs + WINDOW_MS, durationMs);
         const window = createWindow(startMs, endMs);
         for (const chunk of chunks) {
-          if (chunk.startMs >= endMs || chunk.endMs <= startMs) continue;
+          stop.throwIfAborted();
+          if (chunk.startMs >= endMs) break;
+          if (chunk.endMs <= startMs) continue;
           window.add(await audioFiles.readChunk(meetingId, chunk.takeId, chunk.seq), chunk.startMs);
         }
         await encoder.write(window.toPcm());

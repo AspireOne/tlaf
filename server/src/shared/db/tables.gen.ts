@@ -26,6 +26,7 @@ export interface MigratedDatabase {
     meetingId: string;
     channel: string;
     transcribedUntilMs: number;
+    lastSliceEndMs: Generated<number>;
   };
   job: {
     id: Generated<number>;

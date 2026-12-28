@@ -50,9 +50,6 @@ export const settings = {
     maxSpeakingSpans: 100_000,
     /** The longest take, and how long after its beginning a meeting can still get another one. */
     maxHours: 24,
-    /** The most audio channels of one meeting; more are ignored. Meet has about four, but every
-     * reconnection can bring new ones. */
-    maxChannels: 100,
     /** With less free space, the server takes no audio, so that its database can still be written.
      * The audio waits in the browser. */
     minFreeDiskBytes: 2_000_000_000,
@@ -121,6 +118,8 @@ export const settings = {
     duringCallEverySeconds: 60,
     /** The most audio one step takes, so that calls at the same time share the model fairly. */
     maxSliceSeconds: 120,
+    /** A meeting with many channels must give the speech worker back to the others. */
+    channelsPerTurn: 8,
     /** Speech closer together than this belongs to one segment. */
     joinGapMs: 600,
     /** Longer speech is cut at its quietest moment. Shorter pieces give the model less context. */
@@ -192,6 +191,8 @@ export const settings = {
     /** How often a person can have notes or transcripts made again in 24 hours. Everybody shares
      * the speech worker and the credit at DeepSeek. */
     maxRedosPerDay: 20,
+    /** Automatic notes and retries count too, except when the service is unavailable. */
+    maxNotesPerDay: 100,
   },
 
   /** Daily copies of the database, next to it. They do not contain the audio. */

@@ -1,12 +1,11 @@
 import { z } from "@hono/zod-openapi";
 import { settings } from "@tlaf/settings";
 
+import { createDailyLimit } from "#/features/meetings/daily-limit.ts";
 import { enqueueJob } from "#/features/meetings/processing/job-queue.ts";
 import { restartProcessing } from "#/features/meetings/processing/start-processing.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
-
-import { createRedoLimit } from "./redo-limit.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
 import type { Clock } from "#/shared/time.ts";
@@ -27,9 +26,19 @@ type Step = z.infer<typeof ReprocessSchema>;
 
 /** Does the chosen step again, and the ones after it. Each owner can do so only so often. */
 export function createReprocessing(db: Kysely<Database>, now: Clock) {
-  const withinRedoLimit = createRedoLimit(now);
-  return (meeting: MeetingRow, step: Step): Promise<void> =>
-    withinRedoLimit(meeting.ownerId, () => reprocessMeeting(db, now(), meeting, step));
+  const reserve = createDailyLimit(now, settings.jobs.maxRedosPerDay);
+  return async (meeting: MeetingRow, step: Step): Promise<void> => {
+    const slot = reserve(meeting.ownerId);
+    if ("retryAt" in slot) {
+      throw new AppError("redo_limit", "Too many notes and transcripts made again in a day");
+    }
+    try {
+      await reprocessMeeting(db, now(), meeting, step);
+    } catch (error) {
+      slot.cancel();
+      throw error;
+    }
+  };
 }
 
 async function reprocessMeeting(

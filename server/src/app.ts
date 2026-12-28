@@ -69,7 +69,13 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
   const app = new OpenAPIHono();
   // Before the routes: middleware registered later does not run for them.
   app.use(secureHeaders({ contentSecurityPolicy: CONTENT_SECURITY_POLICY }));
-  app.use(`${API_PREFIX}/*`, logRequest, limitBody);
+  app.use(`${API_PREFIX}/*`, logRequest);
+  // Even the body limit may read the entire stream before the route validates it.
+  app.on(["POST", "PUT", "PATCH"], `${API_PREFIX}/*`, async (c, next) => {
+    await sessions.requireUser(c);
+    await next();
+  });
+  app.use(`${API_PREFIX}/*`, limitBody);
   app
     .route(API_PREFIX, createHealthRoutes(deps.db))
     .route(API_PREFIX, createSignInRoutes({ ...deps, sessions }))
@@ -101,8 +107,6 @@ const logRequest: MiddlewareHandler = async (c, next) => {
   else log.info(context, "Request");
 };
 
-/** Bodies are read before the routes check who is asking, so without this anybody could fill the
- * memory. */
 const limitBody = bodyLimit({
   maxSize: settings.recording.maxChunkBytes,
   onError: () => {

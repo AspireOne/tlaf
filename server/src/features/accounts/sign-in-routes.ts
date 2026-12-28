@@ -18,7 +18,6 @@ const log = logger.child({ module: "sign-in" });
 
 /** One for each attempt, because people open several links at once. */
 const cookieName = (state: string) => `tlaf_sign_in_${state}`;
-const COOKIE_PATH = "/api/session/google";
 /** A cookie holds 4 kB. Whoever wanted a longer address starts at the first page. */
 const MAX_NEXT_LENGTH = 1000;
 
@@ -44,6 +43,8 @@ export type SignInDependencies = {
 export function createSignInRoutes(deps: SignInDependencies) {
   const { db, sessions, google, allowedDomain, publicUrl, now } = deps;
 
+  const { cookieOptions } = sessions;
+
   function toSignInPage(c: Context, next: string | undefined, result?: SignInResult) {
     const query = new URLSearchParams({
       ...(next != null && { next }),
@@ -59,11 +60,7 @@ export function createSignInRoutes(deps: SignInDependencies) {
     try {
       const { url, attempt } = await google.begin();
       setCookie(c, cookieName(attempt.state), JSON.stringify({ ...attempt, next }), {
-        httpOnly: true,
-        secure: publicUrl.startsWith("https:"),
-        // Google leads the browser back here from its own site.
-        sameSite: "Lax",
-        path: COOKIE_PATH,
+        ...cookieOptions,
         maxAge: settings.accounts.signInMinutes * 60,
       });
       return c.redirect(url.href);
@@ -75,8 +72,8 @@ export function createSignInRoutes(deps: SignInDependencies) {
 
   router.get(GOOGLE_CALLBACK_PATH, async (c) => {
     const cookie = cookieName(c.req.query("state") ?? "");
-    const pending = readPending(getCookie(c, cookie));
-    if (pending != null) deleteCookie(c, cookie, { path: COOKIE_PATH });
+    const pending = readPending(getCookie(c, cookie, cookieOptions.prefix));
+    if (pending != null) deleteCookie(c, cookie, cookieOptions);
     if (pending == null) {
       log.warn("Somebody came back from Google without having left, or too late");
       return toSignInPage(c, undefined, "failed");

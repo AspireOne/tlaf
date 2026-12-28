@@ -48,16 +48,24 @@ export function attributeSpeakers(
       .slice(0, MAX_CANDIDATES),
   );
   const speakers = new Map<SpokenSegment, string>();
+  const assigned = new Map<string, SpokenSegment[]>();
+  function assign(segment: SpokenSegment, deviceId: string) {
+    speakers.set(segment, deviceId);
+    const segmentsOfDevice = assigned.get(deviceId) ?? [];
+    segmentsOfDevice.push(segment);
+    assigned.set(deviceId, segmentsOfDevice);
+  }
   const isElsewhere = (segment: SpokenSegment, deviceId: string) =>
-    [...speakers].some(
-      ([other, speaker]) =>
-        speaker === deviceId &&
-        other.channel !== segment.channel &&
-        overlapMs(other, segment) > Math.min(durationMs(other), durationMs(segment)) / 2,
-    );
+    assigned
+      .get(deviceId)
+      ?.some(
+        (other) =>
+          other.channel !== segment.channel &&
+          overlapMs(other, segment) > Math.min(durationMs(other), durationMs(segment)) / 2,
+      );
   for (const { segment, deviceId } of matches.toSorted((a, b) => b.score - a.score)) {
     if (speakers.has(segment) || isElsewhere(segment, deviceId)) continue;
-    speakers.set(segment, deviceId);
+    assign(segment, deviceId);
   }
 
   // Nobody lit up (a hidden tile, a short "yes"): most likely the channel's last speaker.
@@ -65,7 +73,7 @@ export function attributeSpeakers(
   for (const segment of remote) {
     const previous = lastOnChannel.get(segment.channel);
     if (!speakers.has(segment) && previous != null && !isElsewhere(segment, previous)) {
-      speakers.set(segment, previous);
+      assign(segment, previous);
     }
     const speaker = speakers.get(segment);
     if (speaker != null) lastOnChannel.set(segment.channel, speaker);

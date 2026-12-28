@@ -5,11 +5,13 @@ import { sql } from "kysely";
 import { expect, test, vi } from "vitest";
 
 import { readServerSettings } from "#/shared/db/server-settings.ts";
+import { formatInstant } from "#/shared/time.ts";
 import { createTestApp, tokenOf, type TestApp, type TestClient } from "#/test/test-app.ts";
 
-import { enqueueJob } from "./processing/job-queue.ts";
+import { claimJob, completeJob, enqueueJob } from "./processing/job-queue.ts";
 import { startJobRunner } from "./processing/job-runner.ts";
 import { createMixHandler } from "./processing/mix-meeting.ts";
+import { ServiceUnavailableError } from "./processing/service-unavailable.ts";
 import { createSummarizeHandler } from "./processing/summarize-meeting.ts";
 import { createTranscribeHandler } from "./processing/transcribe-meeting.ts";
 import { sweep } from "./sweeper.ts";
@@ -104,7 +106,7 @@ async function processUntil(
     handlers: {
       transcribe: createTranscribeHandler({ db, audioFiles, now, stt: clients.stt }),
       mix: createMixHandler(db, audioFiles),
-      summarize: createSummarizeHandler(db, clients.llm),
+      summarize: createSummarizeHandler(db, clients.llm, now),
     },
     concurrency: { transcribe: 1, mix: 1, summarize: 1 },
   });
@@ -247,25 +249,19 @@ test("a long name is shortened, and a position no call reaches is refused", asyn
   }
 });
 
-test("audio of a channel beyond the limit is ignored and leaves nothing behind", async () => {
-  const { audioFiles, db, signUp } = await createTestApp();
+test.each([100, 70_000])("%i invalid participants get a short explanation", async (length) => {
+  const { signUp } = await createTestApp();
   const anna = await signUp("Anna");
-  const take = await startRecording(anna);
-  const { maxChannels } = settings.recording;
-  for (let i = 0; i < maxChannels; i++) {
-    await anna.ok("PUT", uploadPath(take, i, 0, `remote-${i}`), tone());
-  }
-
-  await anna.ok("PUT", uploadPath(take, maxChannels, MINUTE_MS, "beyond"), tone());
-  await anna.ok("PUT", uploadPath(take, maxChannels + 1, CHUNK_MS, "remote-0"), tone());
-
-  const { meetingId, takeId } = take;
-  await expect(audioFiles.readChunk(meetingId, takeId, maxChannels)).rejects.toThrow("ENOENT");
-  const beyond = db.selectFrom("audioChunk").select("seq").where("channel", "=", "beyond");
-  expect(await beyond.execute()).toEqual([]);
-  expect(await anna.ok("GET", `/meetings/${meetingId}`)).toMatchObject({
-    durationMs: 2 * CHUNK_MS,
+  const response = await anna.send("POST", "/takes/1/activity", {
+    untilMs: 0,
+    participants: Array.from({ length }, () => ({})),
+    speaking: [],
   });
+
+  expect(response.status).toBe(400);
+  const message = await response.text();
+  expect(message).toContain("participants[0]");
+  expect(message.length).toBeLessThan(1000);
 });
 
 test("a server short of disk space takes the audio once there is room again", async () => {
@@ -782,6 +778,68 @@ test("a meeting is deleted even when its files cannot be right away", async () =
   expect(await anna.ok("GET", "/meetings")).toEqual([]);
 });
 
+test("each transcription turn takes the earliest pending slices and finishes every channel", async () => {
+  const app = await createTestApp();
+  const { db, now } = app;
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  const transcribe = createTranscribeHandler({ ...app, stt });
+  const signal = new AbortController().signal;
+  // This channel starts first, but its next slice is the last one due.
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await anna.ok("PUT", uploadPath(take, 1, MINUTE_MS), tone());
+  await transcribe(take.meetingId, signal);
+  for (let i = 1; i <= 8; i++) {
+    await anna.ok("PUT", uploadPath(take, i + 1, i * CHUNK_MS, `remote-${i}`), tone());
+  }
+  await finishRecording(anna, take);
+
+  const job = await claimJob(db, "transcribe", now());
+  if (job == null) throw new Error("Missing transcription job");
+  await transcribe(take.meetingId, signal);
+  await completeJob(db, job);
+  const starts = async () =>
+    (await db.selectFrom("segment").select("startMs").orderBy("startMs").execute()).map(
+      ({ startMs }) => startMs,
+    );
+  const first = [0, 5000, 10000, 15000, 20000, 25000, 30000, 35000, 40000];
+  expect(await starts()).toEqual(first);
+  await processUntil(app, take.meetingId, "ready");
+  expect(await starts()).toEqual([...first, MINUTE_MS]);
+});
+
+test("unfinished live speech lets other channels through and waits for more audio", async () => {
+  const app = await createTestApp();
+  const { db, now } = app;
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  for (let i = 0; i < 9; i++) {
+    await anna.ok("PUT", uploadPath(take, i, 0, `remote-${i}`), tone());
+  }
+  const listen = vi.fn(async () => ({ segments: [], consumedMs: 0 }));
+  const transcribe = createTranscribeHandler({ ...app, stt: { transcribe: listen } });
+  const turn = async () => {
+    const job = await claimJob(db, "transcribe", now());
+    if (job == null) throw new Error("Missing transcription job");
+    await transcribe(take.meetingId, new AbortController().signal);
+    await completeJob(db, job);
+  };
+  app.advance({ seconds: settings.transcription.duringCallEverySeconds });
+  await turn();
+  expect(listen).toHaveBeenCalledTimes(8);
+  await turn();
+  expect(listen).toHaveBeenCalledTimes(9);
+  expect(await claimJob(db, "transcribe", now())).toBeNull();
+
+  await anna.ok("PUT", uploadPath(take, 9, CHUNK_MS, "remote-0"), tone());
+  app.advance({ seconds: settings.transcription.duringCallEverySeconds });
+  await turn();
+  expect(listen).toHaveBeenCalledTimes(10);
+  await finishRecording(anna, take);
+  await processUntil(app, take.meetingId, "ready");
+  expect(await db.selectFrom("segment").select("id").execute()).toHaveLength(9);
+});
+
 /**
  * A recorded meeting with its audio transcribed, and the last step of its transcript: naming the
  * speakers. `meanwhile` happens in the middle of that step.
@@ -903,6 +961,28 @@ test("the end of an old take does not end a newer one", async () => {
   expect(refused.status).toBe(409);
 });
 
+test.each(["timeout", "shutdown"])("a mix stops reading within a window on %s", async (reason) => {
+  const { db, audioFiles, signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await anna.ok("PUT", uploadPath(take, 1), tone());
+
+  const stop = new AbortController();
+  const deadline = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+  const read = audioFiles.readChunk.bind(audioFiles);
+  const reads = vi.spyOn(audioFiles, "readChunk").mockImplementationOnce(async (...args) => {
+    const chunk = await read(...args);
+    if (reason === "timeout") deadline.abort();
+    else stop.abort();
+    return chunk;
+  });
+  const mix = createMixHandler(db, audioFiles);
+  await expect(mix(take.meetingId, stop.signal)).rejects.toThrow();
+  expect(reads).toHaveBeenCalledTimes(1);
+});
+
 test("a mix that takes too long is an attempt that failed", async () => {
   const app = await createTestApp();
   const anna = await app.signUp("Anna");
@@ -926,6 +1006,68 @@ test("a mix that takes too long is an attempt that failed", async () => {
     expect(await jobs.execute()).toEqual([{ state: "queued", attempts: 1 }]),
   );
   await runner.stop();
+});
+
+test("an outage leaves the notes budget intact when the model comes back", async () => {
+  const { app, take, read } = await arrangeReadyMeeting();
+  const { maxNotesPerDay, unavailableRetrySeconds } = settings.jobs;
+  const completeJson = vi.fn(llm.completeJson);
+  const summarize = createSummarizeHandler(app.db, { completeJson }, app.now);
+  const signal = new AbortController().signal;
+  await app.db.updateTable("meeting").set({ status: "summarizing", overview: null }).execute();
+
+  for (let i = 0; i <= maxNotesPerDay; i++) {
+    completeJson.mockRejectedValueOnce(new ServiceUnavailableError("Out of credit"));
+    await expect(summarize(take.meetingId, signal)).rejects.toThrow(ServiceUnavailableError);
+    app.advance({ seconds: unavailableRetrySeconds });
+  }
+
+  await summarize(take.meetingId, signal);
+  expect(await read()).toMatchObject({ status: "ready", summary: { overview: REPLY.overview } });
+});
+
+test("the notes budget counts unusable answers and a waiting job resumes tomorrow", async () => {
+  const { app, anna, path, take } = await arrangeReadyMeeting();
+  const { db, now } = app;
+  const completeJson = vi.fn(llm.completeJson);
+  const summarize = createSummarizeHandler(db, { completeJson }, now);
+  const signal = new AbortController().signal;
+  const { maxNotesPerDay } = settings.jobs;
+  const meeting = db.updateTable("meeting").where("id", "=", take.meetingId);
+  // A bad answer costs credit too.
+  completeJson.mockResolvedValueOnce({});
+  await meeting.set({ status: "summarizing" }).execute();
+  await expect(summarize(take.meetingId, signal)).rejects.toThrow();
+  for (let i = 1; i < maxNotesPerDay; i++) {
+    await meeting.set({ status: "summarizing" }).execute();
+    await summarize(take.meetingId, signal);
+  }
+  await anna.ok("POST", `${path}/reprocess`, { from: "summary" });
+
+  const idle = () => Promise.resolve();
+  const runner = await startJobRunner({
+    db,
+    now,
+    handlers: { transcribe: idle, mix: idle, summarize },
+    concurrency: { transcribe: 1, mix: 1, summarize: 1 },
+  });
+  try {
+    const jobs = db.selectFrom("job").select(["state", "attempts"]).where("kind", "=", "summarize");
+    await vi.waitFor(async () =>
+      expect(await jobs.where("runAfter", ">", formatInstant(now())).execute()).toEqual([
+        { state: "queued", attempts: 0 },
+      ]),
+    );
+    expect(completeJson).toHaveBeenCalledTimes(maxNotesPerDay);
+    expect(await anna.ok("GET", path)).toMatchObject({ status: "summarizing" });
+
+    app.advance({ hours: 24 });
+    await vi.waitFor(async () => expect(await jobs.execute()).toEqual([]));
+    expect(completeJson).toHaveBeenCalledTimes(maxNotesPerDay + 1);
+    expect(await anna.ok("GET", path)).toMatchObject({ status: "ready" });
+  } finally {
+    await runner.stop();
+  }
 });
 
 test("notes can be written again only so many times a day", async () => {

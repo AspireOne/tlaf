@@ -28,10 +28,14 @@ export type Sessions = ReturnType<typeof createSessions>;
  */
 export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clock) {
   const secure = publicUrl.startsWith("https:");
-  // `__Host-` keeps sites on neighbouring subdomains from planting a session of their own, which
-  // would send this person's recordings to somebody else's account. Browsers accept it only over
-  // HTTPS.
-  const prefix = secure ? "host" : undefined;
+  // A sibling domain must not be able to supply either a session or a pending Google sign-in.
+  const cookieOptions = {
+    prefix: secure ? "host" : undefined,
+    httpOnly: true,
+    secure,
+    sameSite: "Lax",
+    path: "/",
+  } as const;
 
   async function start(c: Context, userId: number): Promise<void> {
     const token = createToken();
@@ -44,25 +48,21 @@ export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clo
       })
       .execute();
     setCookie(c, COOKIE, token, {
-      prefix,
-      httpOnly: true,
-      secure,
-      sameSite: "Lax",
-      path: "/",
+      ...cookieOptions,
       maxAge: SESSION.total("seconds"),
     });
   }
 
   async function end(c: Context): Promise<void> {
-    const token = getCookie(c, COOKIE, prefix);
+    const token = getCookie(c, COOKIE, cookieOptions.prefix);
     if (token != null) {
       await db.deleteFrom("session").where("tokenHash", "=", hashToken(token)).execute();
     }
-    deleteCookie(c, COOKIE, { prefix, path: "/", secure });
+    deleteCookie(c, COOKIE, cookieOptions);
   }
 
   async function findUser(c: Context): Promise<SignedInUser | null> {
-    const token = getCookie(c, COOKIE, prefix);
+    const token = getCookie(c, COOKIE, cookieOptions.prefix);
     if (token == null) return null;
     const row = await db
       .selectFrom("session")
@@ -87,5 +87,5 @@ export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clo
     return user;
   }
 
-  return { start, end, findUser, requireUser, requireAdmin };
+  return { cookieOptions, start, end, findUser, requireUser, requireAdmin };
 }
