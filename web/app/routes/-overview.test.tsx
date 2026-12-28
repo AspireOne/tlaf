@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
 import { installExtension } from "@/test/extension";
-import { apiDefaults, LISTED, TASK, USER } from "@/test/fixtures";
+import { apiDefaults, LISTED, TASK, USER, SHARE } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
 const EXTENSION = "data-tlaf-extension";
@@ -34,7 +34,7 @@ test("sharing is changed right on a meeting's card, which then says so", async (
   let access: "none" | "members" | "anyone" = "none";
   apiMockServer.use(
     http.get("/api/meetings", ({ response }) =>
-      response(200).json([{ ...LISTED, share: { ...LISTED.share, access } }]),
+      response(200).json([{ ...LISTED, share: { ...SHARE, access } }]),
     ),
     http.put("/api/meetings/{meetingId}/share", async ({ request, response }) => {
       ({ access } = await request.json());

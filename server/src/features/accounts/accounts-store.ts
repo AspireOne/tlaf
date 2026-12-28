@@ -45,6 +45,7 @@ export async function admit(
       }
       if (known.deactivatedAt != null) return { refusal: "deactivated" };
       await trx.updateTable("user").set({ googleId }).where("id", "=", known.id).execute();
+      await followEmail(trx, known.id, email);
       return { userId: known.id };
     }
 
@@ -70,6 +71,20 @@ export async function admit(
     log.info({ userId: id, isAdmin: isFirst }, "Account created");
     return { userId: id };
   });
+}
+
+/** People can change the address of their Google account. Another account may still have it here. */
+async function followEmail(trx: Kysely<Database>, userId: number, email: string): Promise<void> {
+  const others = await trx
+    .selectFrom("user")
+    .select("id")
+    .where("email", "=", email)
+    .where("id", "!=", userId)
+    .execute();
+  if (others.length > 0) return;
+  await trx.updateTable("user").set({ email }).where("id", "=", userId).execute();
+  // An administrator may have added the new address, not knowing whose it is.
+  await trx.deleteFrom("allowedEmail").where("email", "=", email).execute();
 }
 
 /** Lets somebody sign in. Adding an address twice changes nothing. */

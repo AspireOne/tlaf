@@ -326,6 +326,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** A meeting of yours, or one that its owner added you to. */
         get: operations["getMeeting"];
         put?: never;
         post?: never;
@@ -380,6 +381,41 @@ export interface paths {
         put: operations["shareMeeting"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meetings/{meetingId}/colleagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everybody you can add to your meeting. */
+        get: operations["listColleagues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meetings/{meetingId}/readers/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Puts your meeting among somebody else's, for reading. */
+        put: operations["addReader"];
+        post?: never;
+        /** Takes that back. Readers can also remove themselves. */
+        delete: operations["removeReader"];
         options?: never;
         head?: never;
         patch?: never;
@@ -525,16 +561,24 @@ export interface components {
             overview: string | null;
             people: string[];
             topics: string[];
-            share: components["schemas"]["Share"];
             openActionItems: number;
+            ownerName: string;
+            share: components["schemas"]["Share"] | null;
         };
         Share: {
             /** @enum {string} */
             access: "none" | "members" | "anyone";
             url: string;
+            readers: components["schemas"]["Colleague"][];
         };
-        OwnMeeting: components["schemas"]["MeetingContent"] & {
-            share: components["schemas"]["Share"];
+        Colleague: {
+            id: number;
+            name: string;
+            email: string;
+        };
+        Meeting: components["schemas"]["MeetingContent"] & {
+            ownerName: string;
+            share: components["schemas"]["Share"] | null;
         };
         Summary: {
             overview: string;
@@ -1248,7 +1292,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Your meetings, newest first. */
+            /** @description Your meetings and those you were added to, newest first. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1279,13 +1323,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One of your meetings. */
+            /** @description The meeting. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OwnMeeting"];
+                    "application/json": components["schemas"]["Meeting"];
                 };
             };
             /** @description The request failed. `code` says why. */
@@ -1339,7 +1383,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Quotes from your meetings, newest meetings first. */
+            /** @description Quotes from the meetings you may read, newest meetings first. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1411,6 +1455,99 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listColleagues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The other accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["Colleague"] & {
+                        wasInCall: boolean;
+                    })[];
+                };
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addReader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed. `code` says why. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeReader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meetingId: string;
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Done. */
             204: {

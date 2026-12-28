@@ -19,7 +19,7 @@ export function LatestNotes({ meeting }: { meeting: components["schemas"]["Meeti
         <span>
           Poslední zápis, {formatDay(startedAt)} v {formatTime(startedAt)}
         </span>
-        <ShareStatus meetingId={id} share={meeting.share} />
+        <ShareStatus meeting={meeting} />
       </span>
       <span className="max-w-[36ch] font-heading text-2xl leading-tight font-semibold text-balance sm:text-3xl">
         <MeetingLink meetingId={id}>{title ?? UNTITLED}</MeetingLink>

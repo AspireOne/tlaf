@@ -7,6 +7,7 @@ import { initials } from "@/shared/lib/initials";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { LoadError } from "@/shared/ui/load-error";
 import { SettingsSection } from "@/shared/ui/settings-section";
 
 import { FormField } from "./form-field";
@@ -16,18 +17,16 @@ import type { ReactNode } from "react";
 
 /** Who may sign in: the accounts, and added people who have not come yet. For administrators. */
 export function PeopleCard({ ownId }: { ownId: number }) {
-  const { data: users } = $api.useQuery("get", "/api/users");
-  const { data: access } = $api.useQuery("get", "/api/access");
+  const { data: users, error: usersError } = $api.useQuery("get", "/api/users");
+  const { data: access, error: accessError } = $api.useQuery("get", "/api/access");
+  const error = usersError ?? accessError;
   const disallow = $api.useMutation("delete", "/api/access/emails/{email}");
   return (
     <SettingsSection
       title="Lidé"
-      description={`${
-        access?.domain == null
-          ? "Přihlásit se můžou jen lidé z tohoto seznamu."
-          : `Přihlásit se můžou lidé z tohoto seznamu a každý z ${access.domain}.`
-      } Každý vidí jen své schůzky a ty, na které dostane odkaz.`}
+      description={`${access == null ? "" : describeAccess(access.domain)} Každý vidí jen své schůzky a ty, které s ním někdo sdílí.`}
     >
+      {error != null && <LoadError error={error} />}
       {users != null && access != null && (
         <ul className="divide-y rounded-lg border">
           {users.map((user) => (
@@ -36,12 +35,11 @@ export function PeopleCard({ ownId }: { ownId: number }) {
               picture={initials(user.name)}
               name={user.name}
               detail={user.email}
-              badge={
-                user.isActive ? (
-                  user.isAdmin && <Badge variant="secondary">správce</Badge>
-                ) : (
-                  <Badge variant="outline">deaktivovaný</Badge>
-                )
+              badges={
+                <>
+                  {!user.isActive && <Badge variant="outline">deaktivovaný</Badge>}
+                  {user.isAdmin && <Badge variant="secondary">správce</Badge>}
+                </>
               }
             >
               {user.id !== ownId && <PersonMenu person={user} />}
@@ -72,17 +70,22 @@ export function PeopleCard({ ownId }: { ownId: number }) {
   );
 }
 
+const describeAccess = (domain: string | null) =>
+  domain == null
+    ? "Přihlásit se můžou jen lidé z tohoto seznamu."
+    : `Přihlásit se můžou lidé z tohoto seznamu a každý z ${domain}.`;
+
 function Person({
   picture,
   name,
   detail,
-  badge,
+  badges,
   children,
 }: {
   picture: ReactNode;
   name: string;
   detail: string;
-  badge?: ReactNode;
+  badges?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -94,7 +97,7 @@ function Person({
         <p className="truncate font-medium">{name}</p>
         <p className="truncate text-sm text-muted-foreground">{detail}</p>
       </div>
-      {badge}
+      {badges}
       {children}
     </li>
   );

@@ -13,6 +13,7 @@ export interface Database {
   session: SessionTable;
   allowedEmail: AllowedEmailTable;
   meeting: MeetingTable;
+  meetingReader: MeetingReaderTable;
   take: TakeTable;
   audioChunk: AudioChunkTable;
   participant: ParticipantTable;
@@ -63,7 +64,7 @@ export const MEETING_STATUSES = [
 ] as const;
 export type MeetingStatus = (typeof MEETING_STATUSES)[number];
 
-/** Who may open the share link: nobody, people with an account, or anyone. */
+/** Who may open the share link, besides the readers the owner added: nobody, people with an account, or anyone. */
 export const SHARE_ACCESS = ["none", "members", "anyone"] as const;
 export type ShareAccess = (typeof SHARE_ACCESS)[number];
 
@@ -88,6 +89,12 @@ export interface MeetingTable {
   shareAccess: Generated<ShareAccess>;
   hasPlayback: Generated<number>;
   audioDeletedAt: string | null;
+}
+
+/** Somebody the owner let read the meeting. It is among their meetings too. */
+interface MeetingReaderTable {
+  meetingId: string;
+  userId: number;
 }
 
 /** One uninterrupted run of the recorder. Reloading the Meet tab starts another. */

@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { LinkIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { SHARE_ACCESS } from "@/features/meetings/lib/share-access";
+import { describeShare } from "@/features/meetings/lib/share-access";
 import { copyText } from "@/shared/lib/copy-text";
 import { Button } from "@/shared/ui/button";
 
@@ -14,8 +14,7 @@ type Share = components["schemas"]["Share"];
 
 /** Says who can open the meeting, lets its owner change that, and copies the link once it works. */
 export function ShareControl({ meetingId, share }: { meetingId: string; share: Share }) {
-  const { label, hint, Icon } = SHARE_ACCESS[share.access];
-  const isShared = share.access !== "none";
+  const { isShared, label, hint, Icon } = describeShare(share);
   return (
     <div className="flex h-12 min-w-0 divide-x overflow-hidden rounded-lg bg-card shadow-xs ring-1 ring-foreground/10 max-sm:flex-1">
       <ShareDialog

@@ -90,8 +90,37 @@ test("an account belongs to one Google account, whatever its address becomes", a
 
   expect(await signIn("1", "anna@example.com")).toBe("signed_in");
   expect(await signIn("1", "anna.married@example.com")).toBe("signed_in");
+  const accounts = await db.selectFrom("user").select(["googleId", "email"]).execute();
+  expect(accounts).toEqual([{ googleId: "1", email: "anna.married@example.com" }]);
+  // Whoever gets the old address does not get the account.
   expect(await signIn("2", "anna@example.com")).toBe("no_access");
-  expect(await db.selectFrom("user").select("googleId").execute()).toEqual([{ googleId: "1" }]);
+});
+
+test("adding somebody's new address leaves nothing waiting once they come back", async () => {
+  const { signUp } = await createTestApp();
+  const [admin, boris] = [await signUp("Anna", { isAdmin: true }), await signUp("Boris")];
+  await admin.ok("POST", "/access/emails", { email: "boris@new.example" });
+
+  await boris.signIn({ googleId: "boris@example.com", email: "boris@new.example" });
+
+  expect(await admin.ok("GET", "/access")).toMatchObject({ waiting: [] });
+});
+
+test("signing in from two tabs at once works in both", async () => {
+  const { createClient } = await createTestApp();
+  const anna = createClient();
+  const [first, second] = [await anna.leave("/meetings/a"), await anna.leave("/meetings/b")];
+
+  const pages = [
+    await anna.comeBack(first, { email: "anna@example.com" }),
+    await anna.comeBack(second, { email: "anna@example.com" }),
+  ];
+
+  expect(pages.map((page) => resultOf(page))).toEqual(["signed_in", "signed_in"]);
+  expect(pages.map((page) => page.searchParams.get("next"))).toEqual([
+    "/meetings/a",
+    "/meetings/b",
+  ]);
 });
 
 test("coming back from Google needs having left from this browser", async () => {
@@ -171,4 +200,17 @@ test("members manage nobody, and administrators not themselves", async () => {
     ].map(({ status }) => status);
     expect(statuses).toEqual([403, 403, 403]);
   }
+});
+
+test("two administrators cannot take the role from each other at the same moment", async () => {
+  const { admin, member, adminId, memberId } = await administratorAndMember();
+  await admin.ok("PUT", `/users/${memberId}/admin`, { isAdmin: true });
+
+  await Promise.all([
+    admin.send("PUT", `/users/${memberId}/admin`, { isAdmin: false }),
+    member.send("PUT", `/users/${adminId}/active`, { isActive: false }),
+  ]);
+
+  const statuses = [await admin.send("GET", "/users"), await member.send("GET", "/users")];
+  expect(statuses.filter(({ status }) => status === 200)).toHaveLength(1);
 });

@@ -65,11 +65,22 @@ export async function createTestApp({
     }
     return {
       send,
+      /** Leaves for Google. Returns what comes back with the answer. */
+      async leave(next: string): Promise<string> {
+        const left = await send(
+          "GET",
+          `/session/google?${new URLSearchParams({ next }).toString()}`,
+        );
+        return new URL(left.headers.get("location") ?? "").searchParams.get("state") ?? "";
+      },
+      async comeBack(state: string, person: Partial<GoogleIdentity> & { email: string }) {
+        const query = new URLSearchParams({ state, code: google.codeFor(person) });
+        const back = await send("GET", `/session/google/callback?${query.toString()}`);
+        return new URL(back.headers.get("location") ?? "");
+      },
       /** Goes through Google as `person`. Returns the address of the page it ends at. */
       async signIn(person: Partial<GoogleIdentity> & { email: string }, next = "/") {
-        await send("GET", `/session/google?${new URLSearchParams({ next }).toString()}`);
-        const back = await send("GET", `/session/google/callback?code=${google.codeFor(person)}`);
-        return new URL(back.headers.get("location") ?? "");
+        return this.comeBack(await this.leave(next), person);
       },
       /** Sends a request that must succeed and returns its JSON. */
       async ok<T = unknown>(method: string, path: string, body?: object): Promise<T> {

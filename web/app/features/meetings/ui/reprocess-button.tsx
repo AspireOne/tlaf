@@ -9,7 +9,7 @@ import { PanelAction } from "./panel-header";
 
 import type { components } from "@generated/api/schema";
 
-type Meeting = components["schemas"]["OwnMeeting"];
+type Meeting = components["schemas"]["Meeting"];
 
 type Part = "summary" | "transcript";
 

@@ -5,6 +5,7 @@ import { PageSpinner } from "@/shared/ui/page-spinner";
 
 import { MeetingView } from "./meeting-view";
 import { UNTITLED } from "./title-field";
+import { TitleHeading } from "./title-heading";
 
 /** What people see who were sent a link. */
 export function SharedMeetingPage({ shareToken }: { shareToken: string }) {
@@ -25,9 +26,7 @@ export function SharedMeetingPage({ shareToken }: { shareToken: string }) {
       <MeetingView
         meeting={meeting}
         audioUrl={`/api/shared/${shareToken}/audio`}
-        title={
-          <h1 className="text-3xl leading-tight font-bold text-balance sm:text-4xl">{title}</h1>
-        }
+        title={<TitleHeading title={title} />}
       />
     </>
   );

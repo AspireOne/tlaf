@@ -1,5 +1,6 @@
-import { DownloadIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, EllipsisIcon, ListXIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { $api } from "@/shared/api/client";
 import { download } from "@/shared/lib/download";
@@ -17,10 +18,11 @@ import { UNTITLED } from "./title-field";
 
 import type { components } from "@generated/api/schema";
 
-type Meeting = components["schemas"]["OwnMeeting"];
+type Meeting = components["schemas"]["Meeting"];
 
-export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDeleted: () => void }) {
-  const { id: meetingId, title, status, hasAudio } = meeting;
+/** What else can be done with a meeting. `onGone` leads away from one that is not there anymore. */
+export function MeetingMenu({ meeting, onGone }: { meeting: Meeting; onGone: () => void }) {
+  const { id: meetingId, title, status, hasAudio, share } = meeting;
   const [deleting, setDeleting] = useState<Meeting | null>(null);
   const remove = $api.useMutation("delete", "/api/meetings/{meetingId}");
 
@@ -45,14 +47,18 @@ export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDelete
             Stáhnout zvuk
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={status === "recording"}
-            onClick={() => setDeleting(meeting)}
-          >
-            <Trash2Icon />
-            Smazat schůzku
-          </DropdownMenuItem>
+          {share == null ? (
+            <LeaveItem meetingId={meetingId} onGone={onGone} />
+          ) : (
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={status === "recording"}
+              onClick={() => setDeleting(meeting)}
+            >
+              <Trash2Icon />
+              Smazat schůzku
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmDialog
@@ -61,8 +67,30 @@ export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDelete
         title={() => "Smazat schůzku?"}
         description="Smaže se nahrávka, přepis i zápis. Sdílený odkaz přestane fungovat. Nejde to vrátit."
         confirmLabel="Smazat"
-        onConfirm={() => remove.mutateAsync({ params: { path: { meetingId } } }).then(onDeleted)}
+        onConfirm={() => remove.mutateAsync({ params: { path: { meetingId } } }).then(onGone)}
       />
     </>
+  );
+}
+
+/** Takes a colleague's meeting off one's own list. */
+function LeaveItem({ meetingId, onGone }: { meetingId: string; onGone: () => void }) {
+  const { data: user } = $api.useQuery("get", "/api/me");
+  const leave = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}", {
+    onSuccess: () => {
+      onGone();
+      toast.success("Schůzka už není ve vašem seznamu");
+    },
+  });
+  return (
+    <DropdownMenuItem
+      disabled={user == null}
+      onClick={() =>
+        user != null && leave.mutate({ params: { path: { meetingId, userId: user.id } } })
+      }
+    >
+      <ListXIcon />
+      Odebrat ze seznamu
+    </DropdownMenuItem>
   );
 }

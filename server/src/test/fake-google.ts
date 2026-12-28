@@ -5,12 +5,15 @@ export function createFakeGoogle(): GoogleClient & {
   codeFor: (person: Partial<GoogleIdentity> & { email: string }) => string;
 } {
   const people = new Map<string, GoogleIdentity>();
+  let attempts = 0;
   return {
-    begin: () =>
-      Promise.resolve({
-        url: new URL("https://google.test/"),
-        attempt: { state: "state", nonce: "nonce", codeVerifier: "verifier" },
-      }),
+    begin: () => {
+      const state = `state-${attempts++}`;
+      return Promise.resolve({
+        url: new URL(`https://google.test/?state=${state}`),
+        attempt: { state, nonce: "nonce", codeVerifier: "verifier" },
+      });
+    },
     finish: (query) => {
       const person = people.get(query.get("code") ?? "");
       return person == null

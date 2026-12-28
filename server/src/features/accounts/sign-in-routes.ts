@@ -16,7 +16,8 @@ import type { Kysely } from "kysely";
 
 const log = logger.child({ module: "sign-in" });
 
-const COOKIE = "tlaf_sign_in";
+/** One for each attempt, because people open several links at once. */
+const cookieName = (state: string) => `tlaf_sign_in_${state}`;
 const COOKIE_PATH = "/api/session/google";
 /** A cookie holds 4 kB. Whoever wanted a longer address starts at the first page. */
 const MAX_NEXT_LENGTH = 1000;
@@ -57,7 +58,7 @@ export function createSignInRoutes(deps: SignInDependencies) {
     const next = wanted != null && wanted.length <= MAX_NEXT_LENGTH ? wanted : undefined;
     try {
       const { url, attempt } = await google.begin();
-      setCookie(c, COOKIE, JSON.stringify({ ...attempt, next }), {
+      setCookie(c, cookieName(attempt.state), JSON.stringify({ ...attempt, next }), {
         httpOnly: true,
         secure: publicUrl.startsWith("https:"),
         // Google leads the browser back here from its own site.
@@ -73,8 +74,9 @@ export function createSignInRoutes(deps: SignInDependencies) {
   });
 
   router.get(GOOGLE_CALLBACK_PATH, async (c) => {
-    const pending = readPending(getCookie(c, COOKIE));
-    deleteCookie(c, COOKIE, { path: COOKIE_PATH });
+    const cookie = cookieName(c.req.query("state") ?? "");
+    const pending = readPending(getCookie(c, cookie));
+    if (pending != null) deleteCookie(c, cookie, { path: COOKIE_PATH });
     if (pending == null) {
       log.warn("Somebody came back from Google without having left, or too late");
       return toSignInPage(c, undefined, "failed");

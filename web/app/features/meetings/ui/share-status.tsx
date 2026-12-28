@@ -1,17 +1,23 @@
 import { cn } from "cn";
 
-import { SHARE_ACCESS } from "@/features/meetings/lib/share-access";
+import { describeShare } from "@/features/meetings/lib/share-access";
 import { Button } from "@/shared/ui/button";
 
 import { ShareDialog } from "./share-dialog";
+import { SharedBy } from "./shared-by";
 
 import type { components } from "@generated/api/schema";
 
-type Share = components["schemas"]["Share"];
+type Meeting = components["schemas"]["MeetingListItem"];
 
-/** Who else can open a meeting, and a button to change it. A shared one stands out. */
-export function ShareStatus({ meetingId, share }: { meetingId: string; share: Share }) {
-  const { label, Icon } = SHARE_ACCESS[share.access];
+/** Who else can open a meeting, and a button to change it. In somebody else's, whose it is. */
+export function ShareStatus({
+  meeting: { id: meetingId, share, ownerName },
+}: {
+  meeting: Meeting;
+}) {
+  if (share == null) return <SharedBy ownerName={ownerName} />;
+  const { isShared, label, Icon } = describeShare(share);
   return (
     <ShareDialog
       meetingId={meetingId}
@@ -24,7 +30,7 @@ export function ShareStatus({ meetingId, share }: { meetingId: string; share: Sh
           title="Změnit sdílení"
           className={cn(
             "relative z-1 -my-0.5 -mr-2",
-            share.access === "none" ? "text-muted-foreground" : "text-link hover:text-link",
+            isShared ? "text-link hover:text-link" : "text-muted-foreground",
           )}
         >
           <Icon />

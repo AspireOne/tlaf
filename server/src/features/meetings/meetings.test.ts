@@ -457,6 +457,99 @@ test("a meeting is private to its owner until they share it", async () => {
   expect(await status(stranger, sharedPath)).toBe(404);
 });
 
+const idOf = async (client: TestClient) => (await client.ok<{ id: number }>("GET", "/me")).id;
+
+test("somebody the owner adds has the meeting among theirs, for reading only", async () => {
+  const { app, anna, path, sharedPath, read } = await arrangeReadyMeeting();
+  const [boris, cyril] = [await app.signUp("Boris"), await app.signUp("Cyril")];
+  const readerPath = `${path}/readers/${await idOf(boris)}`;
+  const itemId = (await read()).summary?.actionItems[0]?.id ?? 0;
+  const words = (await read()).transcript[0]?.text ?? "";
+  const search = `/transcripts/search?${new URLSearchParams({ words }).toString()}`;
+
+  await anna.ok("PUT", readerPath);
+
+  for (const address of [path, `${path}/audio`, sharedPath, `${sharedPath}/audio`]) {
+    expect((await boris.send("GET", address)).status).toBe(200);
+    expect((await cyril.send("GET", address)).status).toBe(404);
+  }
+  expect(await boris.ok("GET", "/meetings")).toMatchObject([{ ownerName: "Anna", share: null }]);
+  expect(await boris.ok("GET", path)).toMatchObject({ ownerName: "Anna", share: null });
+  expect(await boris.ok("GET", search)).not.toEqual([]);
+  expect(await cyril.ok("GET", search)).toEqual([]);
+  expect(await boris.ok("GET", "/action-items?done=false")).toMatchObject({ items: [] });
+  const attempts = [
+    boris.send("PUT", `${path}/title`, { title: "Jiný název" }),
+    boris.send("PUT", `${path}/share`, { access: "anyone" }),
+    boris.send("PUT", `${path}/readers/${await idOf(cyril)}`),
+    boris.send("GET", `${path}/colleagues`),
+    boris.send("PUT", `${path}/action-items/${itemId}`, { done: true }),
+    boris.send("POST", `${path}/reprocess`, { from: "summary" }),
+    boris.send("DELETE", path),
+    cyril.send("DELETE", readerPath),
+  ];
+  expect((await Promise.all(attempts)).map(({ status }) => status)).toEqual(
+    attempts.map(() => 404),
+  );
+  expect(await read()).toMatchObject({ share: { readers: [{ name: "Boris" }] } });
+});
+
+test("a reader stops seeing the meeting when the owner removes them, or they do", async () => {
+  const { app, anna, path } = await arrangeReadyMeeting();
+  const boris = await app.signUp("Boris");
+  const readerPath = `${path}/readers/${await idOf(boris)}`;
+
+  for (const client of [anna, boris]) {
+    await anna.ok("PUT", readerPath);
+    expect(await boris.ok("GET", "/meetings")).toHaveLength(1);
+    await client.ok("DELETE", readerPath);
+    expect(await boris.ok("GET", "/meetings")).toEqual([]);
+    expect((await boris.send("GET", path)).status).toBe(404);
+  }
+  expect(await anna.ok("GET", "/meetings")).toHaveLength(1);
+});
+
+test("people of the names Meet showed are suggested, and nobody without access", async () => {
+  const { app, anna, path } = await arrangeReadyMeeting();
+  const meetingId = tokenOf(path);
+  await app.signUp("Boris");
+  const former = await app.signUp("Cyril");
+  const formerId = await idOf(former);
+  await app.db
+    .updateTable("user")
+    .set({ name: "Novotný Radim" })
+    .where("name", "=", "Boris")
+    .execute();
+  await app.db
+    .insertInto("participant")
+    .values({ meetingId, deviceId: "radim", name: "Radim Novotny" })
+    .execute();
+  await app.db
+    .updateTable("user")
+    .set({ deactivatedAt: "2026-11-02T09:00:00Z" })
+    .where("id", "=", formerId)
+    .execute();
+
+  expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([
+    { name: "Novotný Radim", wasInCall: true },
+  ]);
+  expect((await anna.send("PUT", `${path}/readers/${formerId}`)).status).toBe(404);
+});
+
+test("what a deactivated colleague shared stays shared", async () => {
+  const { app, anna, path, sharedPath } = await arrangeReadyMeeting();
+  const [boris, admin] = [await app.signUp("Boris"), await app.signUp("Dana", { isAdmin: true })];
+  await anna.ok("PUT", `${path}/readers/${await idOf(boris)}`);
+  await anna.ok("PUT", `${path}/share`, { access: "anyone" });
+
+  await admin.ok("PUT", `/users/${await idOf(anna)}/active`, { isActive: false });
+
+  expect((await anna.send("GET", path)).status).toBe(401);
+  expect((await boris.send("GET", path)).status).toBe(200);
+  expect((await app.createClient().send("GET", sharedPath)).status).toBe(200);
+  expect((await admin.send("GET", path)).status).toBe(404);
+});
+
 test("the recorder learns when the notes are ready, others learn nothing", async () => {
   const { app, anna, path } = await arrangeReadyMeeting();
 

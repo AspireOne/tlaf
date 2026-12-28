@@ -15,12 +15,18 @@ import {
 import { Input } from "@/shared/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 
+import { ShareReaders } from "./share-readers";
+
 import type { components } from "@generated/api/schema";
 
 type Share = components["schemas"]["Share"];
 
 const ACCESS: { value: Share["access"]; label: string; description: string }[] = [
-  { value: "none", label: "Jen já", description: "Odkaz nikomu jinému nefunguje." },
+  {
+    value: "none",
+    label: "Vypnutý",
+    description: "Funguje jen vám a lidem, které jste přidali.",
+  },
   {
     value: "members",
     label: "Kdokoli s účtem v Tl;Af",
@@ -54,8 +60,12 @@ export function ShareDialog({
           <DialogTitle>Sdílet schůzku</DialogTitle>
           <DialogDescription>Přístup můžete kdykoli změnit nebo zrušit.</DialogDescription>
         </DialogHeader>
+        <ShareReaders meetingId={meetingId} readers={share.readers} />
+        <h3 id="share-link-access" className="-mb-2 font-medium">
+          Odkaz
+        </h3>
         <RadioGroup
-          aria-label="Kdo může schůzku otevřít"
+          aria-labelledby="share-link-access"
           value={access}
           onValueChange={(value: Share["access"]) =>
             setAccess.mutate({ params: { path: { meetingId } }, body: { access: value } })
@@ -76,7 +86,10 @@ export function ShareDialog({
             </label>
           ))}
         </RadioGroup>
-        <CopyLinkButton url={share.url} disabled={access === "none"} />
+        <CopyLinkButton
+          url={share.url}
+          disabled={access === "none" && share.readers.length === 0}
+        />
       </DialogContent>
     </Dialog>
   );

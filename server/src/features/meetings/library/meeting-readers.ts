@@ -1,0 +1,84 @@
+import { toSearchText } from "#/features/meetings/search-text.ts";
+import { AppError } from "#/shared/http/errors.ts";
+
+import type { Database } from "#/shared/db/schema.ts";
+import type { ExpressionBuilder, Kysely } from "kysely";
+
+/** For queries: the person recorded the meeting, or its owner added them. */
+export const whereReadableBy = (userId: number) => (eb: ExpressionBuilder<Database, "meeting">) =>
+  eb.or([
+    eb("meeting.ownerId", "=", userId),
+    eb.exists(
+      eb
+        .selectFrom("meetingReader")
+        .select("meetingReader.userId")
+        .whereRef("meetingReader.meetingId", "=", "meeting.id")
+        .where("meetingReader.userId", "=", userId),
+    ),
+  ]);
+
+/** The people the owner has added, by meeting. */
+export async function readersOf(db: Kysely<Database>, meetingIds: readonly string[]) {
+  const readers = await db
+    .selectFrom("meetingReader")
+    .innerJoin("user", "user.id", "meetingReader.userId")
+    .select(["meetingReader.meetingId", "user.id", "user.name", "user.email"])
+    .where("meetingReader.meetingId", "in", meetingIds)
+    .orderBy("user.name")
+    .execute();
+  return Map.groupBy(readers, ({ meetingId }) => meetingId);
+}
+
+/** Everybody a meeting can be shared with, and whether the call seems to have had them in it. */
+export async function listColleagues(db: Kysely<Database>, ownerId: number, meetingId: string) {
+  const colleagues = await db
+    .selectFrom("user")
+    .select(["id", "name", "email"])
+    .where("id", "!=", ownerId)
+    .where("deactivatedAt", "is", null)
+    .orderBy("name")
+    .execute();
+  const participants = await db
+    .selectFrom("participant")
+    .select("name")
+    .where("meetingId", "=", meetingId)
+    .execute();
+  const inCall = new Set(participants.map(({ name }) => nameKey(name)));
+  return colleagues.map((user) => ({ ...user, wasInCall: inCall.has(nameKey(user.name)) }));
+}
+
+/** The same for "Radim Novotný" and "Novotny Radim". */
+const nameKey = (name: string) => toSearchText(name).split(/\s+/u).toSorted().join(" ");
+
+export async function addReader(
+  db: Kysely<Database>,
+  meetingId: string,
+  userId: number,
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    const user = await trx
+      .selectFrom("user")
+      .select("id")
+      .where("id", "=", userId)
+      .where("deactivatedAt", "is", null)
+      .executeTakeFirst();
+    if (user == null) throw new AppError("not_found", "No such account");
+    await trx
+      .insertInto("meetingReader")
+      .values({ meetingId, userId })
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
+  });
+}
+
+export async function removeReader(
+  db: Kysely<Database>,
+  meetingId: string,
+  userId: number,
+): Promise<void> {
+  await db
+    .deleteFrom("meetingReader")
+    .where("meetingId", "=", meetingId)
+    .where("userId", "=", userId)
+    .execute();
+}

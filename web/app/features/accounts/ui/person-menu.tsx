@@ -40,19 +40,17 @@ export function PersonMenu({ person }: { person: Person }) {
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem
+            onClick={() => setAdmin.mutate({ params, body: { isAdmin: !isAdmin } })}
+          >
+            {isAdmin ? <ShieldOffIcon /> : <ShieldIcon />}
+            {isAdmin ? "Odebrat roli správce" : "Udělat správcem"}
+          </DropdownMenuItem>
           {isActive ? (
-            <>
-              <DropdownMenuItem
-                onClick={() => setAdmin.mutate({ params, body: { isAdmin: !isAdmin } })}
-              >
-                {isAdmin ? <ShieldOffIcon /> : <ShieldIcon />}
-                {isAdmin ? "Odebrat roli správce" : "Udělat správcem"}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLocking(person)}>
-                <LockIcon />
-                Deaktivovat účet
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem onClick={() => setLocking(person)}>
+              <LockIcon />
+              Deaktivovat účet
+            </DropdownMenuItem>
           ) : (
             <>
               <DropdownMenuItem

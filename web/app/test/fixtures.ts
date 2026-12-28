@@ -11,7 +11,13 @@ export const USER: Schemas["User"] = {
   isAdmin: false,
 };
 
-export const MEETING: Schemas["OwnMeeting"] = {
+export const SHARE: Schemas["Share"] = {
+  access: "none",
+  url: "https://tlaf.test/s/token",
+  readers: [],
+};
+
+export const MEETING: Schemas["Meeting"] = {
   id: "m1",
   title: "Porada týmu",
   status: "ready",
@@ -34,7 +40,8 @@ export const MEETING: Schemas["OwnMeeting"] = {
     ],
     topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", atMs: 65_000 }] }],
   },
-  share: { access: "none", url: "https://tlaf.test/s/token" },
+  ownerName: "Anna Nová",
+  share: SHARE,
 };
 
 export const LISTED: Schemas["MeetingListItem"] = {
@@ -62,6 +69,7 @@ export const apiDefaults = () => [
   http.get("/api/me", ({ response }) => response(200).json(USER)),
   http.get("/api/meetings", ({ response }) => response(200).json([LISTED])),
   http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(MEETING)),
+  http.get("/api/meetings/{meetingId}/colleagues", ({ response }) => response(200).json([])),
   http.get("/api/transcripts/search", ({ response }) => response(200).json([])),
   http.get("/api/action-items", ({ response }) =>
     response(200).json({ items: [TASK], hasMore: false }),

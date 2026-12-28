@@ -26,7 +26,7 @@ export function MeetingRow({ meeting }: { meeting: components["schemas"]["Meetin
             </span>
             <span className="flex shrink-0 items-center gap-3">
               <StatusBadge status={status} />
-              <ShareStatus meetingId={id} share={meeting.share} />
+              <ShareStatus meeting={meeting} />
             </span>
           </span>
           {overview != null && (

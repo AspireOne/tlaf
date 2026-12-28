@@ -243,11 +243,21 @@
               "type": "string"
             }
           },
-          "share": {
-            "$ref": "#/components/schemas/Share"
-          },
           "openActionItems": {
             "type": "integer"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Share"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -262,8 +272,9 @@
           "overview",
           "people",
           "topics",
-          "share",
-          "openActionItems"
+          "openActionItems",
+          "ownerName",
+          "share"
         ]
       },
       "Share": {
@@ -279,14 +290,40 @@
           },
           "url": {
             "type": "string"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Colleague"
+            }
           }
         },
         "required": [
           "access",
-          "url"
+          "url",
+          "readers"
         ]
       },
-      "OwnMeeting": {
+      "Colleague": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ]
+      },
+      "Meeting": {
         "allOf": [
           {
             "$ref": "#/components/schemas/MeetingContent"
@@ -294,11 +331,22 @@
           {
             "type": "object",
             "properties": {
+              "ownerName": {
+                "type": "string"
+              },
               "share": {
-                "$ref": "#/components/schemas/Share"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Share"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
+              "ownerName",
               "share"
             ]
           }
@@ -1402,7 +1450,7 @@
         "operationId": "listMeetings",
         "responses": {
           "200": {
-            "description": "Your meetings, newest first.",
+            "description": "Your meetings and those you were added to, newest first.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1430,6 +1478,7 @@
     "/api/meetings/{meetingId}": {
       "get": {
         "operationId": "getMeeting",
+        "summary": "A meeting of yours, or one that its owner added you to.",
         "parameters": [
           {
             "schema": {
@@ -1442,11 +1491,11 @@
         ],
         "responses": {
           "200": {
-            "description": "One of your meetings.",
+            "description": "The meeting.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OwnMeeting"
+                  "$ref": "#/components/schemas/Meeting"
                 }
               }
             }
@@ -1510,7 +1559,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Quotes from your meetings, newest meetings first.",
+            "description": "Quotes from the meetings you may read, newest meetings first.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1622,6 +1671,140 @@
             }
           }
         },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meetings/{meetingId}/colleagues": {
+      "get": {
+        "operationId": "listColleagues",
+        "summary": "Everybody you can add to your meeting.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "meetingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The other accounts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Colleague"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "wasInCall": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "wasInCall"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meetings/{meetingId}/readers/{userId}": {
+      "put": {
+        "operationId": "addReader",
+        "summary": "Puts your meeting among somebody else's, for reading.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "meetingId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeReader",
+        "summary": "Takes that back. Readers can also remove themselves.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "meetingId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "userId",
+            "in": "path"
+          }
+        ],
         "responses": {
           "204": {
             "description": "Done."

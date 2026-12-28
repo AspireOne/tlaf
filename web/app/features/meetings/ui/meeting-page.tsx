@@ -17,9 +17,12 @@ import { MeetingMenu } from "./meeting-menu";
 import { MeetingView } from "./meeting-view";
 import { ReprocessButton, RetryButton } from "./reprocess-button";
 import { ShareControl } from "./share-control";
+import { SharedBy } from "./shared-by";
 import { TitleField, UNTITLED } from "./title-field";
+import { TitleHeading } from "./title-heading";
 
-export function OwnMeetingPage({
+/** A meeting in the app: one's own, or for reading only one that a colleague shares. */
+export function MeetingPage({
   meetingId,
   openAtMs,
 }: {
@@ -42,6 +45,9 @@ export function OwnMeetingPage({
   if (meeting == null || isRefusal(error)) {
     return error == null ? <PageSpinner /> : <LoadError error={error} />;
   }
+  const { share, ownerName } = meeting;
+  const name = meeting.title ?? UNTITLED;
+  const leave = () => void navigate({ to: "/" });
   return (
     <>
       <title>{`${meeting.title ?? "Schůzka"} · Tl;Af`}</title>
@@ -57,29 +63,40 @@ export function OwnMeetingPage({
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="truncate">{meeting.title ?? UNTITLED}</BreadcrumbPage>
+                <BreadcrumbPage className="truncate">{name}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
         }
-        title={<TitleField meetingId={meetingId} title={meeting.title} />}
+        title={
+          share == null ? (
+            <TitleHeading title={name} />
+          ) : (
+            <TitleField meetingId={meetingId} title={meeting.title} />
+          )
+        }
         actions={
           <div className="flex shrink-0 items-center gap-2">
-            <ShareControl meetingId={meetingId} share={meeting.share} />
-            <MeetingMenu meeting={meeting} onDeleted={() => void navigate({ to: "/" })} />
+            {share == null ? (
+              <SharedBy ownerName={ownerName} />
+            ) : (
+              <ShareControl meetingId={meetingId} share={share} />
+            )}
+            <MeetingMenu meeting={meeting} onGone={leave} />
           </div>
         }
-        reprocess={{
-          summary: <ReprocessButton meeting={meeting} part="summary" />,
-          transcript: <ReprocessButton meeting={meeting} part="transcript" />,
-          retry: <RetryButton meeting={meeting} />,
-        }}
-        onToggleActionItem={({ id, done }) =>
-          setActionItem.mutate({
-            params: { path: { meetingId, actionItemId: id } },
-            body: { done: !done },
-          })
-        }
+        {...(share != null && {
+          reprocess: {
+            summary: <ReprocessButton meeting={meeting} part="summary" />,
+            transcript: <ReprocessButton meeting={meeting} part="transcript" />,
+            retry: <RetryButton meeting={meeting} />,
+          },
+          onToggleActionItem: ({ id, done }) =>
+            setActionItem.mutate({
+              params: { path: { meetingId, actionItemId: id } },
+              body: { done: !done },
+            }),
+        })}
       />
     </>
   );

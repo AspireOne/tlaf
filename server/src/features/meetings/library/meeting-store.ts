@@ -5,10 +5,15 @@ import { TopicsSchema } from "#/features/meetings/topics.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
 
+import { readersOf, whereReadableBy } from "./meeting-readers.ts";
+
 import type { Database, MeetingTable } from "#/shared/db/schema.ts";
 import type { ExpressionBuilder, Kysely, Selectable } from "kysely";
 
 export type MeetingRow = Selectable<MeetingTable>;
+
+/** Account IDs start at 1. */
+const NOBODY = 0;
 
 export async function requireOwnMeeting(
   db: Kysely<Database>,
@@ -25,6 +30,22 @@ export async function requireOwnMeeting(
   return meeting;
 }
 
+/** A meeting of one's own, or one that its owner added this person to. */
+export async function requireReadableMeeting(
+  db: Kysely<Database>,
+  userId: number,
+  meetingId: string,
+): Promise<MeetingRow> {
+  const meeting = await db
+    .selectFrom("meeting")
+    .selectAll()
+    .where("id", "=", meetingId)
+    .where(whereReadableBy(userId))
+    .executeTakeFirst();
+  if (meeting == null) throw new AppError("not_found", "No such meeting");
+  return meeting;
+}
+
 /** The meeting behind a share link, as far as its access setting lets this visitor in. */
 export async function requireSharedMeeting(
   db: Kysely<Database>,
@@ -34,10 +55,11 @@ export async function requireSharedMeeting(
   const meeting = await db
     .selectFrom("meeting")
     .selectAll()
+    .select((eb) => whereReadableBy(visitorId ?? NOBODY)(eb).as("isReadable"))
     .where("shareToken", "=", shareToken)
     .executeTakeFirst();
-  // The owner's own link works before they share it. For others it does not exist.
-  if (meeting != null && meeting.ownerId === visitorId) return meeting;
+  // The link always works for the owner and the people they added. For others it does not exist.
+  if (meeting?.isReadable) return meeting;
   if (meeting == null || meeting.shareAccess === "none") {
     throw new AppError("not_found", "This meeting is not shared");
   }
@@ -47,25 +69,28 @@ export async function requireSharedMeeting(
   return meeting;
 }
 
-export async function listMeetings(db: Kysely<Database>, publicUrl: string, ownerId: number) {
+/** One's own meetings and those one was added to. */
+export async function listMeetings(db: Kysely<Database>, publicUrl: string, userId: number) {
   const meetings = await db
     .selectFrom("meeting")
-    .selectAll()
-    .where("ownerId", "=", ownerId)
+    .innerJoin("user as owner", "owner.id", "meeting.ownerId")
+    .selectAll("meeting")
+    .select("owner.name as ownerName")
+    .where(whereReadableBy(userId))
     .orderBy("startedAt", "desc")
     .execute();
   const people = await db
     .selectFrom("participant")
     .innerJoin("meeting", "meeting.id", "participant.meetingId")
     .select(["participant.meetingId", "participant.name"])
-    .where("meeting.ownerId", "=", ownerId)
+    .where(whereReadableBy(userId))
     // The owner speaks under their account's name when Meet did not show who it was.
     .union(
       db
         .selectFrom("segment")
         .innerJoin("meeting", "meeting.id", "segment.meetingId")
         .select(["segment.meetingId", "segment.speaker as name"])
-        .where("meeting.ownerId", "=", ownerId)
+        .where(whereReadableBy(userId))
         .where("segment.speaker", "is not", null)
         .$narrowType<{ name: string }>(),
     )
@@ -75,10 +100,14 @@ export async function listMeetings(db: Kysely<Database>, publicUrl: string, owne
     .selectFrom("actionItem")
     .innerJoin("meeting", "meeting.id", "actionItem.meetingId")
     .select((eb) => ["actionItem.meetingId", eb.fn.countAll<number>().as("count")])
-    .where("meeting.ownerId", "=", ownerId)
+    .where(whereReadableBy(userId))
     .where("actionItem.done", "=", 0)
     .groupBy("actionItem.meetingId")
     .execute();
+  const readers = await readersOf(
+    db,
+    meetings.filter(({ ownerId }) => ownerId === userId).map(({ id }) => id),
+  );
   const { audioDays } = await readServerSettings(db);
   const peopleOf = Map.groupBy(people, (row) => row.meetingId);
   const openItemsOf = new Map(openItems.map((row) => [row.meetingId, row.count]));
@@ -87,7 +116,11 @@ export async function listMeetings(db: Kysely<Database>, publicUrl: string, owne
     overview: meeting.overview,
     people: (peopleOf.get(meeting.id) ?? []).map((row) => row.name),
     topics: parseTopics(meeting.topics).map(({ heading }) => heading),
-    share: toShare(meeting, publicUrl),
+    ownerName: meeting.ownerName,
+    share:
+      meeting.ownerId === userId
+        ? toShare(meeting, publicUrl, readers.get(meeting.id) ?? [])
+        : null,
     openActionItems: openItemsOf.get(meeting.id) ?? 0,
   }));
 }
@@ -154,10 +187,31 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
   };
 }
 
-/** For the owner only: visitors must not learn who else may open the link. */
-export const toShare = ({ shareAccess, shareToken }: MeetingRow, publicUrl: string) => ({
+/** Whose meeting it is, and to them who else may read it. Nobody else learns that. */
+export async function readSharing(
+  db: Kysely<Database>,
+  meeting: MeetingRow,
+  publicUrl: string,
+  userId: number,
+) {
+  const { name: ownerName } = await db
+    .selectFrom("user")
+    .select("name")
+    .where("id", "=", meeting.ownerId)
+    .executeTakeFirstOrThrow();
+  if (meeting.ownerId !== userId) return { ownerName, share: null };
+  const readers = await readersOf(db, [meeting.id]);
+  return { ownerName, share: toShare(meeting, publicUrl, readers.get(meeting.id) ?? []) };
+}
+
+const toShare = (
+  { shareAccess, shareToken }: MeetingRow,
+  publicUrl: string,
+  readers: readonly { id: number; name: string; email: string }[],
+) => ({
   access: shareAccess,
   url: `${publicUrl}/s/${shareToken}`,
+  readers: readers.map(({ id, name, email }) => ({ id, name, email })),
 });
 
 const parseTopics = (stored: string | null) =>

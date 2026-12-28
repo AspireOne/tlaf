@@ -53,6 +53,10 @@ export interface MigratedDatabase {
     hasPlayback: Generated<number>;
     audioDeletedAt: string | null;
   };
+  meetingReader: {
+    meetingId: string;
+    userId: number;
+  };
   participant: {
     meetingId: string;
     deviceId: string;

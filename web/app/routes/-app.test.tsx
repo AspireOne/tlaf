@@ -4,7 +4,7 @@ import { HttpResponse } from "msw";
 import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
-import { apiDefaults, LISTED, MEETING } from "@/test/fixtures";
+import { apiDefaults, LISTED, MEETING, SHARE } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
 import type { components } from "@generated/api/schema";
@@ -110,7 +110,7 @@ test("a new title is saved on Enter, an empty one is not", async () => {
 });
 
 test("a link the browser refuses to copy can be copied by hand", async () => {
-  const share = { ...MEETING.share, access: "anyone" as const, url: "http://localhost/s/token" };
+  const share = { ...SHARE, access: "anyone" as const, url: "http://localhost/s/token" };
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>
       response(200).json({ ...MEETING, share }),
@@ -293,4 +293,71 @@ test("a meeting that waits for a service says that nothing is lost", async () =>
   renderApp("/meetings/m1");
 
   expect(await screen.findByText(/Nic se neztratilo/u)).toBeVisible();
+});
+
+test("the owner adds somebody from the call, picks another by name, and removes them", async () => {
+  const radim = { id: 2, name: "Radim Novotný", email: "radim@example.com" };
+  const marek = { id: 3, name: "Marek Kazda", email: "marek@example.com" };
+  const added = new Set<number>();
+  const people = [radim, marek];
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({
+        ...MEETING,
+        share: { ...SHARE, readers: people.filter(({ id }) => added.has(id)) },
+      }),
+    ),
+    http.get("/api/meetings/{meetingId}/colleagues", ({ response }) =>
+      response(200).json([
+        { ...radim, wasInCall: true },
+        { ...marek, wasInCall: false },
+      ]),
+    ),
+    http.put("/api/meetings/{meetingId}/readers/{userId}", ({ params, response }) => {
+      added.add(Number(params.userId));
+      return response(204).empty();
+    }),
+    http.delete("/api/meetings/{meetingId}/readers/{userId}", ({ params, response }) => {
+      added.delete(Number(params.userId));
+      return response(204).empty();
+    }),
+  );
+  renderApp("/meetings/m1");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: /změnit sdílení/u }));
+
+  await user.click(await screen.findByRole("button", { name: "Přidat Radim Novotný" }));
+  await user.type(screen.getByRole("combobox", { name: "Přidat člověka" }), "kazda");
+  await user.click(await screen.findByRole("option", { name: /Marek Kazda/u }));
+  await user.click(await screen.findByRole("button", { name: "Odebrat Radim Novotný" }));
+
+  await waitFor(() => expect([...added]).toEqual([marek.id]));
+  expect(await screen.findByRole("button", { name: "Odebrat Marek Kazda" })).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Přidat člověka" })).toHaveValue("");
+});
+
+test("a colleague's meeting is for reading, and can be taken off the list", async () => {
+  const left = vi.fn();
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({ ...MEETING, ownerName: "Radim Novotný", share: null }),
+    ),
+    http.delete("/api/meetings/{meetingId}/readers/{userId}", ({ params, response }) => {
+      left(params);
+      return response(204).empty();
+    }),
+  );
+  const { history } = renderApp("/meetings/m1");
+
+  expect(await screen.findByText("Sdílí Radim Novotný")).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1, name: "Porada týmu" })).toBeVisible();
+  for (const name of [/změnit sdílení/u, /^Přegenerovat/u]) {
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Další možnosti" }));
+  expect(screen.queryByRole("menuitem", { name: "Smazat schůzku" })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Odebrat ze seznamu" }));
+
+  await waitFor(() => expect(history.location.pathname).toBe("/"));
+  expect(left).toHaveBeenCalledWith({ meetingId: "m1", userId: "1" });
 });

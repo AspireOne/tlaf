@@ -6,7 +6,7 @@ _Too long; already forgot._ Records Google Meet calls from the browser, writes t
 - **Notes you can check.** Every point has a timestamp that plays the recording from there.
 - **Nothing forgotten.** The overview collects the open tasks from all meetings.
 - **Search what was said.** Every quote it finds opens the recording at that moment.
-- **Private until shared.** A link can open a meeting to people with an account, or to anyone.
+- **Private until shared.** Pick the people who should see a meeting, or open it by a link to everybody with an account, or to anyone.
 
 ## Run it on your computer
 

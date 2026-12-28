@@ -43,7 +43,10 @@ Jobs live in SQLite and survive a restart. A meeting has at most one waiting job
 
 ## Access
 
-A meeting belongs to whoever recorded it. Others only reach it through its share link, whose token is random and stays the same when access is switched off and on.
+A meeting belongs to whoever recorded it, and only they can change it. They can let others read it in two independent ways:
+
+- **By adding people** who have an account. The meeting then appears among theirs. The app suggests people whose names were in the call but never adds them by itself, because a name can belong to somebody else.
+- **By its share link**, for everybody with an account or for anybody. Its token is random and stays the same when access is switched off and on. It always works for the people who were added.
 
 **Google is the only way to sign in.** Whoever records a Google Meet call has a Google account, and Google checks the address and guards the password for us.
 
