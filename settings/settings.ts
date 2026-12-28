@@ -62,10 +62,10 @@ export const settings = {
      * and the new one is in both stores, or people are told to get what is not there yet. */
     minimumVersion: "2.6.0",
     /** The public key browsers derive the extension's id from, and that id. It must be the same in
-     * every Chromium browser, because the web app finds the extension by it. The Chrome Web Store hands out
-     * a key of its own, which then belongs here. */
-    key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2I2Dvlx5WqciUOf26vmK1Drw2UBUNJGCFg86oewG7lytaegl5krQRz2kVq8vX/1VSyBL0vQKnvffwX0B0RSutu8WK4dWTWz0Uuv7vCLccz3qKFE58DsoUBhrASogiYWMkSrOlTNktNNHiw6wgkMhE0lG4fF5LwGMRHRjPnf7Uz6bf7iunhCOSAQAj8ArvSVkJiuknDAN0HvGiYUvO/LXAWu0FPaVi9yyNKit5r+A2fLBVoMD+XV95m2Ao+VW0BQTPzC5fDzSsb2OaSD0mXZdPaR8L8iWRP1Z3anWlSZ0i7V7cU3Oa/3JQpgJ6PUh39U+RLOdRi3OV8MjT39ZBsjniQIDAQAB",
-    id: "bdbnemgkmdonbecenkmjhekjeoddndpl",
+     * every Chromium browser, because the web app finds the extension by it. The Chrome Web Store
+     * chose both. */
+    key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqe4XihPlGzi30S4XDlARrm+Uf7tUgx1Skae4ZUUw5hCf6rbVzPCdFRqaAgQy7trH3AzN7HMtRBwoGYt5HoTcdZPWCXkSYrqI9IV+JgqtHKSEee9/kOZqhr1oGookSZsagdlcjwMQXduZYveX0XFxELUF+JD22a7NRMK0vmyMvxnX9h/pZpzpAjfotRJhXVrPAgbHDsUb6rg9u1lSbf9YJIPgymkWYBbxnUec/CJw75XSNdGS1acDBaRMT/6fpzz4WIky6fjQy4xSZ2QPuGCkJmZbylfhqPEohx11vElsXMmsHFlDQ/txDqoseo5VK02LL/JiKBACzdTv6XUcaQvYHwIDAQAB",
+    id: "pngipiobbanhokcafkjndppofebfhgmd",
     /** Its id in Firefox, which signs it under this name and keeps its data by it. Never change it:
      * people would get a second extension. */
     firefoxId: "recorder@tlaf",
