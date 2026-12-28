@@ -143,7 +143,10 @@ export async function stopBackground(context: BrowserContext, page: Page) {
 }
 
 /** Lets an alarm of the background go off now. */
-export async function ring(context: BrowserContext, alarm: "retry-uploads" | "check-notes") {
+export async function ring(
+  context: BrowserContext,
+  alarm: "retry-uploads" | "check-notes" | "install-update",
+) {
   const worker = await background(context);
   const name = alarm === "retry-uploads" ? `${alarm}:${server.url}` : alarm;
   await worker.evaluate((alarmName) => chrome.alarms.create(alarmName, { when: Date.now() }), name);

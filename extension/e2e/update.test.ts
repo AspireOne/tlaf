@@ -16,6 +16,7 @@ import {
   openBrowser,
   openCall,
   recordCall,
+  ring,
   sent,
   server,
   stopBackground,
@@ -106,4 +107,29 @@ test("nothing is lost when the background stops while the disk is full and the s
   await meet.close();
   await eventually(() => expect(finished()).toHaveLength(1));
   expect(uploads().map(({ url }) => url.pathname)).toEqual(unbroken());
+});
+
+test("an update waits until the call's tab is closed", async () => {
+  const context = await openBrowser();
+  const { meet } = await recordCall(context);
+  const worker = await background(context);
+  const waiting = () =>
+    worker.evaluate(async () => (await chrome.alarms.get("install-update")) != null);
+  // Only the store can bring a real one; this is what the browser does then.
+  await worker.evaluate(() => {
+    chrome.runtime.reload = () => Object.assign(globalThis, { isUpdated: true });
+    type Offered = { dispatch: (details: { version: string }) => void };
+    (chrome.runtime.onUpdateAvailable as unknown as Offered).dispatch({ version: "9.8.7" });
+  });
+  const isUpdated = () => worker.evaluate(() => "isUpdated" in globalThis);
+  await eventually(async () => expect(await waiting()).toBe(true));
+  await ring(context, "install-update");
+  await meet.waitForTimeout(1000);
+  expect(await isUpdated()).toBe(false);
+
+  await meet.close();
+  await eventually(() => expect(finished()).toHaveLength(1));
+  await ring(context, "install-update");
+  await eventually(async () => expect(await isUpdated()).toBe(true));
+  expect(await waiting()).toBe(false);
 });

@@ -31,6 +31,7 @@ import {
 import { createNotesWatch } from "./notes-watch.ts";
 import { notifyAboutNotes, notifySignedOut } from "./notifications.ts";
 import { showOnToolbar } from "./toolbar.ts";
+import { holdUpdatesDuringCalls } from "./updates.ts";
 import { createUploadQueue } from "./upload-queue.ts";
 
 /** A Meet tab that records, or whose recording is still being sent. */
@@ -58,6 +59,7 @@ const notes = createNotesWatch({
 void queue.resume();
 void notes.resume();
 void showState();
+holdUpdatesDuringCalls();
 
 /** Its meeting is gone, so nothing is sent or asked for it anymore. */
 async function forgetTake(

@@ -70,6 +70,8 @@ The extension uses the session cookie of the web app. Browsers attach it to the 
 
 **Only the extension's own page changes the server**, after a click there. A website can propose itself by a link, but the page shows the full address first, cannot be put into a frame, and checks that Tl;Af answers. Uploads never follow a redirect, because it could lead to an address nobody confirmed. Plain http to another computer needs an extra yes, because others on the network could listen in.
 
+**An update from a store waits until no tab shows Meet**, because it would end a recording and make every open call ask for a reload. Firefox leaves the moment to us, or installs it when it restarts. Chromium may also install it whenever the extension is idle, which it is not while recording.
+
 ## Firefox
 
 The extension's code is the same; only the manifests differ. What Firefox does its own way:

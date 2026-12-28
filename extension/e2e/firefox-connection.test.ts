@@ -18,12 +18,15 @@ import {
   connect,
   findBar,
   installExtension,
+  isUpdated,
   MEET_URL,
+  offerUpdate,
   openConnectedFirefox,
   openFirefox,
   openTab,
   press,
   recordCall,
+  stopBackground,
   switchToTab,
   updateExtension,
   type Browser,
@@ -109,3 +112,31 @@ test("the web app opened before the extension learns about it, and tells it who 
   await driver.switchTo().window(meet);
   await findBar(browser).waitFor("Nahrávat půjde, až obnovíte stránku");
 });
+
+test("an update waits until no call and no page of ours is open, even if the background stops", async () => {
+  const browser = await openConnectedFirefox();
+  const { driver } = browser;
+  await recordCall(browser);
+  expect(await offerUpdate(browser)).toBe(true);
+  await driver.sleep(1000);
+  await stopBackground(browser);
+  expect(await isUpdated(browser)).toBe(false);
+
+  // Only the alarm knows about it now. On our own page, it can be made to go off right away.
+  await driver.close();
+  await switchToTab(browser, settings.extension.connectionPage);
+  const alarm = "install-update";
+  const ringNow = `chrome.alarms.get("${alarm}").then((waiting) => {
+    if (waiting != null) return chrome.alarms.create("${alarm}", { when: Date.now() }).then(() => true);
+  }).then(arguments[0])`;
+  expect(await driver.executeAsyncScript(ringNow)).toBe(true);
+  await driver.sleep(2000);
+  expect(await isUpdated(browser)).toBe(false);
+
+  for (const handle of await driver.getAllWindowHandles()) {
+    await driver.switchTo().window(handle);
+    const url = await driver.getCurrentUrl();
+    if (url.includes(settings.extension.connectionPage)) await driver.close();
+  }
+  await expect.poll(() => isUpdated(browser), { timeout: 70_000, interval: 1000 }).toBe(true);
+}, 120_000);

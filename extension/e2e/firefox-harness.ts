@@ -161,6 +161,22 @@ export const stopBackground = ({ runInBrowser }: Browser) =>
     firefoxId,
   );
 
+/** Offers an update as the browser does after downloading it. Whether the extension lets it in is
+ * written down, not carried out. False when the browser would not have asked the extension. */
+export const offerUpdate = ({ runInBrowser }: Browser) =>
+  runInBrowser<boolean>(
+    `const { AddonManagerPrivate } = ChromeUtils.importESModule(
+       "resource://gre/modules/AddonManager.sys.mjs");
+     if (!AddonManagerPrivate.hasUpgradeListener(input)) return false;
+     const install = () => Services.prefs.setBoolPref("tlaf.test.updated", true);
+     AddonManagerPrivate.getUpgradeListener(input)({ version: "9.8.7", install });
+     return true;`,
+    firefoxId,
+  );
+
+export const isUpdated = ({ runInBrowser }: Browser) =>
+  runInBrowser<boolean>(`return Services.prefs.getBoolPref("tlaf.test.updated", false);`);
+
 /** Switches to the tab with the address, which something else has opened. */
 export async function switchToTab({ driver }: Browser, address: string): Promise<void> {
   await vi.waitFor(
