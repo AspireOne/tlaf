@@ -35,6 +35,7 @@ export function MeetingView({
   meeting,
   audioUrl,
   openAtMs = null,
+  breadcrumbs,
   title,
   actions,
   reprocess,
@@ -44,6 +45,8 @@ export function MeetingView({
   audioUrl: string;
   /** The moment to show first. */
   openAtMs?: number | null;
+  /** The way back, for those who came from somewhere in the app. */
+  breadcrumbs?: ReactNode;
   title: ReactNode;
   actions?: ReactNode;
   /** Buttons that make the parts of the meeting again, for its owner. */
@@ -64,6 +67,7 @@ export function MeetingView({
     <>
       <Page size={hasTranscript ? "wide" : "default"} className="flex-1">
         <header>
+          {breadcrumbs}
           <div className="flex flex-col justify-between gap-x-6 gap-y-5 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-5">
               <CalendarLeaf instant={startedAt} />

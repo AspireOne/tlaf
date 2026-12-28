@@ -1,7 +1,15 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
 import { $api, isRefusal } from "@/shared/api/client";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/shared/ui/breadcrumb";
 import { LoadError } from "@/shared/ui/load-error";
 import { PageSpinner } from "@/shared/ui/page-spinner";
 
@@ -9,7 +17,7 @@ import { MeetingMenu } from "./meeting-menu";
 import { MeetingView } from "./meeting-view";
 import { ReprocessButton, RetryButton } from "./reprocess-button";
 import { ShareControl } from "./share-control";
-import { TitleField } from "./title-field";
+import { TitleField, UNTITLED } from "./title-field";
 
 export function OwnMeetingPage({
   meetingId,
@@ -41,6 +49,19 @@ export function OwnMeetingPage({
         meeting={meeting}
         openAtMs={openAtMs}
         audioUrl={`/api/meetings/${meetingId}/audio`}
+        breadcrumbs={
+          <Breadcrumb className="mb-5">
+            <BreadcrumbList className="flex-nowrap">
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link to="/meetings" />}>Schůzky</BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="truncate">{meeting.title ?? UNTITLED}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        }
         title={<TitleField meetingId={meetingId} title={meeting.title} />}
         actions={
           <div className="flex shrink-0 items-center gap-2">
