@@ -22,3 +22,9 @@ Open http://localhost:3300 and sign in. The first person to do so becomes the ad
 The speech worker needs 2 GB of memory. An eight-core laptop processor transcribes about nine times faster than people talk, and does so during the call, so the notes are ready soon after it ends.
 
 To run it for several people, see [deployment](docs/deployment.md). To work on it, see [AGENTS.md](AGENTS.md).
+
+## License
+
+[FSL-1.1-MIT](LICENSE), © 2026 Matěj Pešl. You may use, change and share Tl;Af, also inside a company, but not offer it to others as a competing commercial product or service. Two years after its release, each version is also available under the MIT license.
+
+Speech is transcribed by [Fluid Speech Pro](https://huggingface.co/FluidVoice-Labs/fluid-speech-pro) by FluidVoice, built on [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and [Moondream Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra), in a [version adapted for processors](https://huggingface.co/rhasspy/fluid-speech-pro-onnx-int8). It is not part of this repository and has its own license, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
