@@ -22,7 +22,13 @@ function answerWith(finishReason: string, content: string) {
   );
 }
 
-const ask = () => createLlmClient("key").completeJson("", "", new AbortController().signal);
+const ask = () =>
+  createLlmClient("key").completeJson(
+    settings.summary.models[0],
+    "",
+    "",
+    new AbortController().signal,
+  );
 
 test("returns the JSON the model wrote", async () => {
   answerWith("stop", '{"title":"Porada"}');

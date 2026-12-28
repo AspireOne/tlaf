@@ -178,4 +178,6 @@ interface ServerSettingsTable {
   id: Generated<number>;
   /** Audio is deleted this many days after the last of it arrived. Transcripts and notes stay. */
   audioDays: number;
+  /** The id of the model that writes the notes, from `settings.summary.models`. */
+  notesModel: Generated<string>;
 }

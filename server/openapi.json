@@ -139,10 +139,17 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 3650
+          },
+          "notesModel": {
+            "type": "string",
+            "enum": [
+              "deepseek-flash-high"
+            ]
           }
         },
         "required": [
-          "audioDays"
+          "audioDays",
+          "notesModel"
         ]
       },
       "ServerStatus": {

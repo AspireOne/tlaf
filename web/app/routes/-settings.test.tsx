@@ -14,6 +14,8 @@ const COLLEAGUE = {
   isActive: true,
 };
 
+const SERVER_SETTINGS = { audioDays: 30, notesModel: "deepseek-flash-high" as const };
+
 beforeEach(() => apiMockServer.use(...apiDefaults()));
 afterEach(() => {
   localStorage.clear();
@@ -28,7 +30,7 @@ function signInAsAdmin() {
       response(200).json([{ ...admin, isActive: true }, COLLEAGUE]),
     ),
     http.get("/api/access", ({ response }) => response(200).json({ domain: null, waiting: [] })),
-    http.get("/api/server/settings", ({ response }) => response(200).json({ audioDays: 30 })),
+    http.get("/api/server/settings", ({ response }) => response(200).json(SERVER_SETTINGS)),
     http.get("/api/server/status", ({ response }) =>
       response(200).json({
         speechWorkerReady: true,
@@ -99,7 +101,7 @@ test("keeping audio for a shorter time deletes some now, so it asks first", asyn
   expect(saved).not.toHaveBeenCalled();
   await userEvent.click(within(dialog).getByRole("button", { name: "Zkrátit a smazat" }));
 
-  await waitFor(() => expect(saved.mock.calls).toEqual([[{ audioDays: 7 }]]));
+  await waitFor(() => expect(saved.mock.calls).toEqual([[{ ...SERVER_SETTINGS, audioDays: 7 }]]));
 });
 
 test("an administrator adds a person and takes them back, but cannot delete themselves", async () => {

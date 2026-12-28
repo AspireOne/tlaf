@@ -1,3 +1,4 @@
+import { settings } from "@tlaf/settings";
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { SettingsSection } from "@/shared/ui/settings-section";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -23,6 +25,7 @@ export function ServerCard() {
       description="Když některá služba neodpovídá, nahrávky počkají a zpracují se samy, až bude zpátky."
     >
       <ServerStatus />
+      <NotesModelPicker />
       <AudioDaysForm />
     </SettingsSection>
   );
@@ -75,6 +78,43 @@ function StatusRow({
   );
 }
 
+const NOTES_MODELS = settings.summary.models.map(({ id, name }) => ({ value: id, label: name }));
+
+function NotesModelPicker() {
+  const { data } = $api.useQuery("get", "/api/server/settings");
+  const id = useId();
+  const save = $api.useMutation("put", "/api/server/settings", {
+    onSuccess: () => toast.success("Uloženo"),
+  });
+  return (
+    <div className="mt-5">
+      <Label htmlFor={id}>Model, který píše zápisy</Label>
+      <Select
+        items={NOTES_MODELS}
+        value={data?.notesModel ?? null}
+        disabled={data == null || save.isPending}
+        onValueChange={(notesModel) => {
+          if (data != null && notesModel != null) save.mutate({ body: { ...data, notesModel } });
+        }}
+      >
+        <SelectTrigger id={id} aria-describedby={`${id}-hint`} className="mt-1.5 w-full sm:w-64">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {NOTES_MODELS.map(({ value, label }) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted-foreground">
+        Platí pro nové a přegenerované zápisy.
+      </p>
+    </div>
+  );
+}
+
 function AudioDaysForm() {
   const { data } = $api.useQuery("get", "/api/server/settings");
   const [draft, setDraft] = useState<number | null>(null);
@@ -86,7 +126,9 @@ function AudioDaysForm() {
       toast.success("Uloženo");
     },
   });
-  const saveDays = (audioDays: number) => save.mutateAsync({ body: { audioDays } });
+  const saveDays = async (audioDays: number) => {
+    if (data != null) await save.mutateAsync({ body: { ...data, audioDays } });
+  };
   return (
     <form
       className="mt-5"

@@ -75,6 +75,7 @@ export interface MigratedDatabase {
   serverSettings: {
     id: Generated<number>;
     audioDays: number;
+    notesModel: Generated<string>;
   };
   session: {
     tokenHash: string;

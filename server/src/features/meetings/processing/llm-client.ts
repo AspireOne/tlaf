@@ -5,6 +5,8 @@ import { logger } from "#/shared/logger.ts";
 
 import { ServiceUnavailableError } from "./service-unavailable.ts";
 
+import type { NotesModel } from "#/shared/db/server-settings.ts";
+
 const log = logger.child({ module: "llm" });
 
 const ReplySchema = z.object({
@@ -16,14 +18,19 @@ const ReplySchema = z.object({
 
 export type LlmClient = {
   /** Asks for a JSON object and returns it parsed, not validated. */
-  completeJson: (instructions: string, input: string, signal: AbortSignal) => Promise<unknown>;
+  completeJson: (
+    model: NotesModel,
+    instructions: string,
+    input: string,
+    signal: AbortSignal,
+  ) => Promise<unknown>;
 };
 
 /** DeepSeek's chat API. It has no schema mode, so the instructions describe the JSON. */
 export function createLlmClient(apiKey: string): LlmClient {
-  const { baseUrl, model, effort, timeoutSeconds } = settings.summary;
+  const { baseUrl, timeoutSeconds } = settings.summary;
   return {
-    async completeJson(instructions, input, signal) {
+    async completeJson({ model, effort }, instructions, input, signal) {
       const request = fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },

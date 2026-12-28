@@ -536,6 +536,8 @@ export interface components {
         };
         ServerSettings: {
             audioDays: number;
+            /** @enum {string} */
+            notesModel: "deepseek-flash-high";
         };
         ServerStatus: {
             speechWorkerReady: boolean;

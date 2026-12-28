@@ -118,9 +118,17 @@ export const settings = {
 
   summary: {
     baseUrl: "https://api.deepseek.com",
-    model: "deepseek-flash",
-    /** "low", "high" or "max". */
-    effort: "high",
+    /** What administrators choose from in the app. The first one stands in for a chosen one that is
+     * not here anymore. The id is stored, so keep it; `name` is what people see. */
+    models: [
+      {
+        id: "deepseek-flash-high",
+        name: "DeepSeek Flash",
+        model: "deepseek-flash",
+        /** "low", "high" or "max". */
+        effort: "high",
+      },
+    ],
     language: "Czech",
     /** An hour-long meeting takes one to three minutes. */
     timeoutSeconds: 600,

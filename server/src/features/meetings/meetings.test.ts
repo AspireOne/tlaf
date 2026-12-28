@@ -847,7 +847,10 @@ test("audio is deleted when it is old, the transcript and the notes stay", async
   const { app, anna, path, read } = await arrangeReadyMeeting();
   const days = 3;
   const admin = await app.signUp("Dana", { isAdmin: true });
-  await admin.ok("PUT", "/server/settings", { audioDays: days });
+  await admin.ok("PUT", "/server/settings", {
+    audioDays: days,
+    notesModel: settings.summary.models[0].id,
+  });
   expect(await read()).toMatchObject({ audioExpiresAt: "2026-11-05T09:00:00Z" });
 
   app.advance({ hours: days * 24 });
@@ -890,9 +893,9 @@ test("the notes follow what their owner asks for", async () => {
   await processUntil(app, take.meetingId, "ready", {
     stt,
     llm: {
-      completeJson(instructions, input, signal) {
+      completeJson(model, instructions, input, signal) {
         asked.push(instructions);
-        return llm.completeJson(instructions, input, signal);
+        return llm.completeJson(model, instructions, input, signal);
       },
     },
   });
@@ -911,7 +914,7 @@ test("late audio during the summary leads to a new summary, not to a lost senten
   await processUntil(app, take.meetingId, "ready", {
     stt,
     llm: {
-      async completeJson(_instructions, input) {
+      async completeJson(_model, _instructions, input) {
         inputs.push(input);
         if (inputs.length === 1) {
           await anna.ok("PUT", uploadPath(take, 1, 60_000), tone());

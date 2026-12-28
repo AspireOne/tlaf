@@ -1,4 +1,5 @@
 import { type Topics } from "#/features/meetings/topics.ts";
+import { readServerSettings } from "#/shared/db/server-settings.ts";
 
 import {
   lineOf,
@@ -29,8 +30,10 @@ export function createSummarizeHandler(db: Kysely<Database>, llm: LlmClient) {
       .orderBy("startMs")
       .execute();
 
+    const { notesModel } = await readServerSettings(db);
     const reply = SummaryReplySchema.parse(
       await llm.completeJson(
+        notesModel,
         summaryInstructions(meeting),
         summaryInput(meeting.title, segments),
         signal,

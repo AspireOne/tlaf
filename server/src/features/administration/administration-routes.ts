@@ -1,6 +1,7 @@
 import { statfs } from "node:fs/promises";
 
 import { createRoute, z } from "@hono/zod-openapi";
+import { settings } from "@tlaf/settings";
 
 import { latestBackup } from "#/shared/db/backup.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
@@ -21,7 +22,11 @@ import type { Kysely } from "kysely";
 const log = logger.child({ module: "administration" });
 
 const ServerSettingsSchema = z
-  .object({ audioDays: z.int().min(1).max(3650) })
+  .object({
+    audioDays: z.int().min(1).max(3650),
+    /** Writes the notes from now on. Finished ones stay as they are. */
+    notesModel: z.enum(settings.summary.models.map(({ id }) => id)),
+  })
   .openapi("ServerSettings");
 
 const ServerStatusSchema = z
@@ -77,7 +82,8 @@ export function createAdministrationRoutes({
   return createRouter()
     .openapi(getServerSettingsRoute, async (c) => {
       await sessions.requireAdmin(c);
-      return c.json(await readServerSettings(db), 200);
+      const { audioDays, notesModel } = await readServerSettings(db);
+      return c.json({ audioDays, notesModel: notesModel.id }, 200);
     })
     .openapi(setServerSettingsRoute, async (c) => {
       const { id } = await sessions.requireAdmin(c);

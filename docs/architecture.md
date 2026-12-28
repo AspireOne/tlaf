@@ -72,7 +72,7 @@ The extension uses the session cookie of the web app. Browsers attach it to the 
 
 - **Environment variables:** secrets, and what differs per machine.
 - **`settings/settings.ts`:** technical tuning. A wrong value there ruins transcripts or loses audio quietly, so a change belongs in a commit.
-- **The app:** what people decide about their own notes, and what an administrator decides for everybody. Only what is safe to change while the app runs.
+- **The app:** what people decide about their own notes, and what an administrator decides for everybody. Only what is safe to change while the app runs. The models offered for writing notes are listed in `settings/settings.ts`; their keys are environment variables.
 - **The browser:** the theme and the playback speed.
 
 ## Deleting audio
