@@ -95,6 +95,15 @@ test("an added company address is only for the company's own Google account", as
   expect(await signIn("former", "boris@firma.cz", null)).toBe("no_access");
 });
 
+test("the sign-in page learns who may join, and nothing about who is here", async () => {
+  const { createClient, signUp } = await createTestApp({ allowedDomain: COMPANY });
+  const readRules = () => createClient().ok("GET", "/access/newcomers");
+
+  expect(await readRules()).toEqual({ domain: COMPANY, isEmpty: true });
+  await signUp("Anna");
+  expect(await readRules()).toEqual({ domain: COMPANY, isEmpty: false });
+});
+
 test("an address Google has not verified lets nobody in", async () => {
   const { createClient } = await createTestApp();
   const page = await createClient().signIn({ email: "anna@example.com", isEmailVerified: false });

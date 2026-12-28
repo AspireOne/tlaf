@@ -9,7 +9,14 @@ import {
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import { allowEmail, deleteUser, MAX_NAME_LENGTH, setActive, setAdmin } from "./accounts-store.ts";
+import {
+  allowEmail,
+  deleteUser,
+  hasUsers,
+  MAX_NAME_LENGTH,
+  setActive,
+  setAdmin,
+} from "./accounts-store.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Database } from "#/shared/db/schema.ts";
@@ -134,6 +141,25 @@ const getAccessRoute = createRoute({
   responses: { 200: jsonResponse(AccessSchema, "Who may sign in."), ...errorResponses },
 });
 
+const getNewcomerRulesRoute = createRoute({
+  method: "get",
+  path: "/access/newcomers",
+  operationId: "getNewcomerRules",
+  summary: "Who may sign in for the first time. For the sign-in page, so it needs no account.",
+  responses: {
+    200: jsonResponse(
+      z.object({
+        /** Everybody from this Google Workspace domain. Null lets in only added people. */
+        domain: z.string().nullable(),
+        /** Nobody has signed in yet: the first person becomes the administrator. */
+        isEmpty: z.boolean(),
+      }),
+      "The rules.",
+    ),
+    ...errorResponses,
+  },
+});
+
 const allowEmailRoute = createRoute({
   method: "post",
   path: "/access/emails",
@@ -234,6 +260,9 @@ export function createAccountsRoutes({ db, sessions, allowedDomain, now }: Accou
         .execute();
       return c.json({ domain: allowedDomain, waiting: waiting.map(({ email }) => email) }, 200);
     })
+    .openapi(getNewcomerRulesRoute, async (c) =>
+      c.json({ domain: allowedDomain, isEmpty: !(await hasUsers(db)) }, 200),
+    )
     .openapi(allowEmailRoute, async (c) => {
       const { id } = await sessions.requireAdmin(c);
       const { email } = c.req.valid("json");

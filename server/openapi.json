@@ -984,6 +984,49 @@
         }
       }
     },
+    "/api/access/newcomers": {
+      "get": {
+        "operationId": "getNewcomerRules",
+        "summary": "Who may sign in for the first time. For the sign-in page, so it needs no account.",
+        "responses": {
+          "200": {
+            "description": "The rules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "domain": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "isEmpty": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "domain",
+                    "isEmpty"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/access/emails": {
       "post": {
         "operationId": "allowEmail",

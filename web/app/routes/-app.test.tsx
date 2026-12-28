@@ -50,6 +50,19 @@ test("coming back from Google leads on to the page somebody wanted", async () =>
   expect(history.location.pathname).toBe("/meetings/m1");
 });
 
+test.each([
+  [{ domain: null, isEmpty: false }, /musí přidat správce/u],
+  [{ domain: "firma.cz", isEmpty: false }, /Stačí účet Google z firma\.cz/u],
+  // Nobody is here who could add them.
+  [{ domain: null, isEmpty: true }, /Správcem bude první/u],
+])("the sign-in page says who may join: %o", async (rules, text) => {
+  apiMockServer.use(http.get("/api/access/newcomers", ({ response }) => response(200).json(rules)));
+  renderApp("/sign-in");
+
+  expect(await screen.findByText(text)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Přihlásit se přes Google" })).toBeVisible();
+});
+
 test("somebody without access is told so, and can try another account", async () => {
   renderApp("/sign-in?next=%2Ftasks&result=no_access");
 
