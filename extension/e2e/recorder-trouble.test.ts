@@ -31,6 +31,25 @@ test("a call that ends while its recording is starting leaves no recording runni
   expect((await bar.read()).names).not.toContain("Ukončit nahrávání");
 });
 
+test("a start that breaks in the background says so at once, and can be tried again", async () => {
+  const context = await openBrowser();
+  const { bar } = await openCall(context);
+  const worker = await background(context);
+  await worker.evaluate(() => {
+    const { local } = chrome.storage;
+    const get = local.get.bind(local);
+    local.get = () => {
+      local.get = get;
+      return Promise.reject(new Error("The storage is broken"));
+    };
+  });
+  await bar.press("Nahrávat");
+  await bar.waitFor("Nahrávání se nepodařilo spustit");
+  await bar.press("Zkusit znovu");
+  await bar.waitFor("Ukončit nahrávání");
+  expect(sent(/\/recordings$/u)).toHaveLength(1);
+});
+
 test("deleting the meeting ends its recording, and says so", async () => {
   const { bar } = await recordCall(await openBrowser());
   server.intercept = (path) => (path.includes("/takes/") ? refusal(404, "not_found") : null);

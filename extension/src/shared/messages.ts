@@ -58,7 +58,7 @@ type UploadContent =
       title: string | null;
       /** By this browser's clock, in milliseconds since 1970. */
       startedAt: number;
-      /** Who was signed in. Null only in what a version before 2.3.0 has left waiting. */
+      /** Who was signed in. Null only in what a version before 2.3.1 has left waiting. */
       userId: number | null;
     }
   | {
@@ -132,7 +132,7 @@ type OpenAppRequest = { type: "open-app"; path: string; server?: string | undefi
 
 /** Only the extension's own page may ask for these. */
 export type ConnectionRequest =
-  /** Answered with a `ConnectionState`. */
+  /** Answered with a `ConnectionState`, or null when it cannot be read. */
   | { type: "read-connection" }
   /** Answered with a `ConnectReply`. */
   | { type: "connect"; server: string }

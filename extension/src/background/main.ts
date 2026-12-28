@@ -139,6 +139,22 @@ async function endTake({ server, takeId }: Take, finish?: Upload): Promise<void>
 const reportNoNotes = (error: unknown) =>
   console.error("Nobody will be told when the notes are ready", error);
 
+const FAILED = { ok: false, reason: "failed" } as const;
+
+/** Replies in any case: without an answer, the sender waits until the browser stops this script. */
+async function answer<Reply>(
+  { type }: BackgroundRequest,
+  work: Promise<Reply>,
+  { reply, onFailure }: { reply: (response: Reply) => void; onFailure: Reply },
+): Promise<void> {
+  reply(
+    await work.catch((error: unknown) => {
+      console.error("Could not do what was asked", type, error);
+      return onFailure;
+    }),
+  );
+}
+
 chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab, origin }, reply) => {
   switch (request.type) {
     case "open-app":
@@ -151,15 +167,18 @@ chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab, origin 
       void checkAccount(request.hasChanged);
       return false;
     case "start-recording":
-      void startRecording(request, tab?.id).then(reply);
+      void answer(request, startRecording(request, tab?.id), { reply, onFailure: FAILED });
       break;
     case "read-connection":
+      // Meet's tabs also run a part of the extension. Nothing there may see or redirect recordings.
+      if (origin !== location.origin) return false;
+      void answer(request, readConnection(), { reply, onFailure: null });
+      break;
     case "connect":
     case "disconnect":
     case "discard":
-      // Meet's tabs also run a part of the extension. Nothing there may redirect recordings.
       if (origin !== location.origin) return false;
-      void queueRequest(request).then(reply);
+      void answer(request, queueChange(request), { reply, onFailure: FAILED });
   }
   // Keeps the channel open for the reply.
   return true;
@@ -185,18 +204,16 @@ async function openApp(path: string, server?: string): Promise<void> {
 /** The last change of the connection. They come one after another, from however many tabs. */
 let lastChange: Promise<unknown> = Promise.resolve();
 
-function queueRequest(request: ConnectionRequest) {
-  if (request.type === "read-connection") return readConnection();
+type ConnectionChange = Exclude<ConnectionRequest, { type: "read-connection" }>;
+
+function queueChange(request: ConnectionChange) {
   const change = lastChange.then(() => manageConnection(request));
-  lastChange = change.catch((error: unknown) => {
-    console.error("Could not change the connection", request.type, error);
-  });
+  // Whoever asked hears about a failure. The next change must not.
+  lastChange = change.catch(() => undefined);
   return change;
 }
 
-async function manageConnection(
-  request: Exclude<ConnectionRequest, { type: "read-connection" }>,
-): Promise<ConnectReply | undefined> {
+async function manageConnection(request: ConnectionChange): Promise<ConnectReply | undefined> {
   const before = await readServer();
   let reply: ConnectReply | undefined;
   switch (request.type) {
@@ -305,7 +322,10 @@ async function startRecording(
       console.error("Could not start recording", error);
       return { ok: false, reason };
     }
-    const userId = await readUserId(server);
+    const userId = await readUserId(server).catch((unreadable: unknown) => {
+      release();
+      throw unreadable;
+    });
     if (userId == null) {
       release();
       console.error("Not recording: the server does not answer, and nobody is signed in", error);

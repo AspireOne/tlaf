@@ -75,11 +75,12 @@ const allow = (server: string) =>
 
 /** Learns how the server and the recordings for others are doing. */
 async function refresh(): Promise<void> {
-  const { connected, backlogs } = await sendToBackground<ConnectionState>({
-    type: "read-connection",
-  });
-  if (screen.view === "connected" && connected != null) show({ view: "connected", ...connected });
-  drawBacklogs(backlogArea, backlogs, handlers);
+  const state = await sendToBackground<ConnectionState | null>({ type: "read-connection" });
+  if (state != null) {
+    const { connected, backlogs } = state;
+    if (screen.view === "connected" && connected != null) show({ view: "connected", ...connected });
+    drawBacklogs(backlogArea, backlogs, handlers);
+  }
   // Only one, however many refreshes met.
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => void refreshIfSeen(), REFRESH_MS);

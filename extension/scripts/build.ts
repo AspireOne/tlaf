@@ -44,7 +44,7 @@ const manifest = {
   key,
   // Content scripts in the page's own world, and long-lived background connections.
   minimum_chrome_version: "120",
-  icons: { 16: "icons/16.png", 48: "icons/48.png", 128: "icons/128.png" },
+  icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },
   permissions: [
     // Wakes the background up when uploads or notes wait for the server.
     "alarms",
