@@ -13,13 +13,22 @@ import type { components } from "@generated/api/schema";
 type Share = components["schemas"]["Share"];
 
 /** Says who can open the meeting, lets its owner change that, and copies the link once it works. */
-export function ShareControl({ meetingId, share }: { meetingId: string; share: Share }) {
+export function ShareControl({
+  meetingId,
+  share,
+  isRecording,
+}: {
+  meetingId: string;
+  share: Share;
+  isRecording: boolean;
+}) {
   const { isShared, label, hint, Icon } = describeShare(share);
   return (
     <div className="flex h-12 min-w-0 divide-x overflow-hidden rounded-lg bg-card shadow-xs ring-1 ring-foreground/10 max-sm:flex-1">
       <ShareDialog
         meetingId={meetingId}
         share={share}
+        isRecording={isRecording}
         trigger={
           <Button
             variant="ghost"

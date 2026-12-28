@@ -24,7 +24,7 @@ import {
   requireSharedMeeting,
   type MeetingRow,
 } from "./meeting-store.ts";
-import { reprocessMeeting, ReprocessSchema } from "./reprocess-meeting.ts";
+import { createReprocessing, ReprocessSchema } from "./reprocess-meeting.ts";
 import { searchTranscripts } from "./search-transcripts.ts";
 import { servePlayback } from "./serve-playback.ts";
 
@@ -332,6 +332,7 @@ export type MeetingDependencies = {
 
 export function createMeetingRoutes(deps: MeetingDependencies) {
   const { db, audioFiles, sessions, publicUrl, now } = deps;
+  const reprocessMeeting = createReprocessing(db, now);
 
   async function ownMeeting(c: Context, meetingId: string): Promise<MeetingRow> {
     const { id } = await sessions.requireUser(c);
@@ -406,7 +407,7 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     })
     .openapi(reprocessMeetingRoute, async (c) => {
       const meeting = await ownMeeting(c, c.req.valid("param").meetingId);
-      await reprocessMeeting(db, now(), meeting, c.req.valid("json"));
+      await reprocessMeeting(meeting, c.req.valid("json"));
       return c.body(null, 204);
     })
     .openapi(setActionItemRoute, async (c) => {

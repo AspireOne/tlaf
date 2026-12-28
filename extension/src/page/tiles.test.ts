@@ -22,6 +22,13 @@ test("reads names, not the icons that are marked the same way", () => {
   ]);
 });
 
+test("a name longer than the server keeps is shortened", () => {
+  const root = render(`
+    <div data-participant-id="d1"><span class="notranslate">${"a".repeat(300)}</span></div>`);
+
+  expect(readTiles(root)[0]?.name).toHaveLength(200);
+});
+
 test("a participant with several tiles speaks when any of them lights up", () => {
   const root = render(`
     <div data-participant-id="d1"><div class="DYfzY gjg47c"></div></div>

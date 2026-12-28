@@ -7,6 +7,7 @@ import { createGoogleClient } from "#/features/accounts/google-client.ts";
 import { createServiceChecks } from "#/features/administration/service-checks.ts";
 import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 import { createDatabase, IN_MEMORY_DATABASE } from "#/shared/db/database.ts";
+import { createDiskSpaceReader } from "#/shared/disk-space.ts";
 
 const OUTPUT_PATH = new URL("../openapi.json", import.meta.url);
 
@@ -16,6 +17,7 @@ const document = createApp({
   db,
   audioFiles: createAudioFiles("/nonexistent"),
   dataDir: "/nonexistent",
+  readDiskSpace: createDiskSpaceReader("/nonexistent"),
   serviceChecks: createServiceChecks("http://localhost", ""),
   publicUrl: "http://localhost",
   google: createGoogleClient({

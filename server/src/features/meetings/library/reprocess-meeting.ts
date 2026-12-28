@@ -6,7 +6,10 @@ import { restartProcessing } from "#/features/meetings/processing/start-processi
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
 
+import { createRedoLimit } from "./redo-limit.ts";
+
 import type { Database } from "#/shared/db/schema.ts";
+import type { Clock } from "#/shared/time.ts";
 import type { MeetingRow } from "./meeting-store.ts";
 import type { Kysely } from "kysely";
 
@@ -20,12 +23,20 @@ export const ReprocessSchema = z.discriminatedUnion("from", [
   }),
 ]);
 
-/** Does the chosen step again, and the ones after it. */
-export async function reprocessMeeting(
+type Step = z.infer<typeof ReprocessSchema>;
+
+/** Does the chosen step again, and the ones after it. Each owner can do so only so often. */
+export function createReprocessing(db: Kysely<Database>, now: Clock) {
+  const withinRedoLimit = createRedoLimit(now);
+  return (meeting: MeetingRow, step: Step): Promise<void> =>
+    withinRedoLimit(meeting.ownerId, () => reprocessMeeting(db, now(), meeting, step));
+}
+
+async function reprocessMeeting(
   db: Kysely<Database>,
   now: Temporal.Instant,
   meeting: MeetingRow,
-  step: z.infer<typeof ReprocessSchema>,
+  step: Step,
 ): Promise<void> {
   if (meeting.status !== "ready" && meeting.status !== "failed") {
     throw new AppError("processing", "The meeting is still being processed");

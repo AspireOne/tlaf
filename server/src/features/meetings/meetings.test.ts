@@ -7,6 +7,7 @@ import { expect, test, vi } from "vitest";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { createTestApp, tokenOf, type TestApp, type TestClient } from "#/test/test-app.ts";
 
+import { enqueueJob } from "./processing/job-queue.ts";
 import { startJobRunner } from "./processing/job-runner.ts";
 import { createMixHandler } from "./processing/mix-meeting.ts";
 import { createSummarizeHandler } from "./processing/summarize-meeting.ts";
@@ -18,6 +19,8 @@ import type { SttClient } from "./processing/stt-client.ts";
 
 const MEET_CODE = "abc-defg-hij";
 const CHUNK_MS = 5000;
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 type Take = { meetingId: string; takeId: number };
 type Span = { deviceId: string; startMs: number; endMs: number };
@@ -216,6 +219,70 @@ test("activity beyond the limits of a meeting is ignored, and the recording goes
   await anna.ok("PUT", uploadPath(take, 0), tone());
 });
 
+test("a long name is shortened, and a position no call reaches is refused", async () => {
+  const { db, signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const take = await startRecording(anna);
+  const activity = { untilMs: 1000, participants: [], speaking: [] };
+  const path = `/takes/${take.takeId}/activity`;
+
+  const participants = [{ deviceId: "d1", name: "a".repeat(300) }];
+  await anna.ok("POST", path, { ...activity, participants });
+  const { name } = await db.selectFrom("participant").select("name").executeTakeFirstOrThrow();
+  expect(name).toHaveLength(200);
+
+  const tooFar = settings.recording.maxHours * 60 * MINUTE_MS + 1;
+  const spans = [
+    { deviceId: "d1", startMs: tooFar, endMs: 0 },
+    { deviceId: "d1", startMs: 0, endMs: tooFar },
+  ];
+  for (const refused of [
+    await anna.send("PUT", uploadPath(take, 0, tooFar), tone()),
+    await anna.send("POST", path, { ...activity, untilMs: tooFar }),
+    ...(await Promise.all(
+      spans.map((span) => anna.send("POST", path, { ...activity, speaking: [span] })),
+    )),
+  ]) {
+    expect(refused.status).toBe(400);
+  }
+});
+
+test("audio of a channel beyond the limit is ignored and leaves nothing behind", async () => {
+  const { audioFiles, db, signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const take = await startRecording(anna);
+  const { maxChannels } = settings.recording;
+  for (let i = 0; i < maxChannels; i++) {
+    await anna.ok("PUT", uploadPath(take, i, 0, `remote-${i}`), tone());
+  }
+
+  await anna.ok("PUT", uploadPath(take, maxChannels, MINUTE_MS, "beyond"), tone());
+  await anna.ok("PUT", uploadPath(take, maxChannels + 1, CHUNK_MS, "remote-0"), tone());
+
+  const { meetingId, takeId } = take;
+  await expect(audioFiles.readChunk(meetingId, takeId, maxChannels)).rejects.toThrow("ENOENT");
+  const beyond = db.selectFrom("audioChunk").select("seq").where("channel", "=", "beyond");
+  expect(await beyond.execute()).toEqual([]);
+  expect(await anna.ok("GET", `/meetings/${meetingId}`)).toMatchObject({
+    durationMs: 2 * CHUNK_MS,
+  });
+});
+
+test("a server short of disk space takes the audio once there is room again", async () => {
+  const { disk, signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const take = await startRecording(anna);
+
+  disk.freeBytes = settings.recording.minFreeDiskBytes - 1;
+  const refused = await anna.send("PUT", uploadPath(take, 0), tone());
+  // The extension tries again only after a 5xx.
+  expect(refused.status).toBe(507);
+  expect(await refused.json()).toMatchObject({ code: "storage_full" });
+
+  disk.freeBytes = settings.recording.minFreeDiskBytes;
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+});
+
 test("a second person cannot record the same call, but can record another", async () => {
   const { signUp } = await createTestApp();
   const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
@@ -253,6 +320,29 @@ test("after a reload of the Meet tab, the same meeting goes on at the right time
   expect((await startRecording(anna)).meetingId).not.toBe(first.meetingId);
 });
 
+test("a take does not join a meeting that began more than a day ago, even one that goes on", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const old = await startLate(anna, 2 * DAY_MS, { isOver: false });
+  await anna.ok("PUT", uploadPath(old, 0), tone());
+
+  const today = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(today, 0), tone());
+  // What the old one still had to send.
+  await anna.ok("PUT", uploadPath(old, 1), tone());
+  await finishRecording(anna, old);
+
+  expect(today.meetingId).not.toBe(old.meetingId);
+  expect(await anna.ok("GET", `/meetings/${today.meetingId}`)).toMatchObject({
+    ...{ status: "recording", durationMs: CHUNK_MS },
+  });
+  await finishRecording(anna, today);
+  await processUntil(app, old.meetingId, "ready");
+  expect(await anna.ok("GET", `/meetings/${old.meetingId}`)).toMatchObject({
+    durationMs: settings.recording.minSeconds * 1000,
+  });
+});
+
 test("a call recorded again after its meeting was shared becomes a private meeting", async () => {
   const { signUp } = await createTestApp();
   const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
@@ -277,9 +367,6 @@ test("a call recorded again after its meeting was shared becomes a private meeti
     share: { access: "none", readers: [] },
   });
 });
-
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
 
 const keepAudioForDays = (app: TestApp, audioDays: number) =>
   app.db.updateTable("serverSettings").set({ audioDays }).execute();
@@ -814,6 +901,53 @@ test("the end of an old take does not end a newer one", async () => {
   });
   const refused = await boris.send("POST", "/recordings", createStart());
   expect(refused.status).toBe(409);
+});
+
+test("a mix that takes too long is an attempt that failed", async () => {
+  const app = await createTestApp();
+  const anna = await app.signUp("Anna");
+  const take = await startRecording(anna);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
+  await enqueueJob(app.db, take.meetingId, "mix", app.now());
+  const timeout = new DOMException("Too long", "TimeoutError");
+  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(AbortSignal.abort(timeout));
+  const idle = () => Promise.resolve();
+
+  const runner = await startJobRunner({
+    ...{ db: app.db, now: app.now },
+    handlers: {
+      ...{ transcribe: idle, summarize: idle },
+      mix: createMixHandler(app.db, app.audioFiles),
+    },
+    concurrency: { transcribe: 1, mix: 1, summarize: 1 },
+  });
+  const jobs = app.db.selectFrom("job").select(["state", "attempts"]).where("kind", "=", "mix");
+  await vi.waitFor(async () =>
+    expect(await jobs.execute()).toEqual([{ state: "queued", attempts: 1 }]),
+  );
+  await runner.stop();
+});
+
+test("notes can be written again only so many times a day", async () => {
+  const { app, anna, path } = await arrangeReadyMeeting();
+  const { maxRedosPerDay } = settings.jobs;
+  const redo = () => anna.send("POST", `${path}/reprocess`, { from: "summary" });
+  const finish = () => app.db.updateTable("meeting").set({ status: "ready" }).execute();
+
+  await anna.ok("POST", `${path}/reprocess`, { from: "summary" });
+  // Refused because the notes are being written, so it does not count.
+  expect((await redo()).status).toBe(409);
+  await finish();
+  for (let i = 1; i < maxRedosPerDay; i++) {
+    expect((await redo()).status).toBe(204);
+    await finish();
+  }
+  const refused = await redo();
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toMatchObject({ code: "redo_limit" });
+
+  app.advance({ hours: 24 });
+  expect((await redo()).status).toBe(204);
 });
 
 test("writing the notes again keeps the title its owner chose", async () => {

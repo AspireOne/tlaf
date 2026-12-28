@@ -1,3 +1,5 @@
+import { settings } from "@tlaf/settings";
+
 import { ApiError, type ErrorCode } from "@/shared/api/client";
 
 const FALLBACK = "Něco se pokazilo. Zkuste to znovu.";
@@ -11,6 +13,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   email_taken: "Tenhle člověk už účet má.",
   processing: "Schůzka se ještě zpracovává.",
   audio_deleted: "Zvuk této schůzky už byl smazán.",
+  redo_limit: `Přegenerovat jde nejvýš ${settings.jobs.maxRedosPerDay}× za 24 hodin. Zkuste to později.`,
+  storage_full: "Na serveru dochází místo na disku.",
   internal: FALLBACK,
   unreachable: "Server neodpovídá. Zkontrolujte připojení a zkuste to znovu.",
 };

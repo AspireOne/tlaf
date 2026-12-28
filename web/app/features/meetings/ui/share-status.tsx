@@ -12,7 +12,7 @@ type Meeting = components["schemas"]["MeetingListItem"];
 
 /** Who else can open a meeting, and a button to change it. In somebody else's, whose it is. */
 export function ShareStatus({
-  meeting: { id: meetingId, share, ownerName },
+  meeting: { id: meetingId, share, status, ownerName },
 }: {
   meeting: Meeting;
 }) {
@@ -22,6 +22,7 @@ export function ShareStatus({
     <ShareDialog
       meetingId={meetingId}
       share={share}
+      isRecording={status === "recording"}
       trigger={
         <Button
           variant="ghost"

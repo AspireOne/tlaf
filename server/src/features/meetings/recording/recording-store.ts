@@ -20,7 +20,8 @@ import type { Kysely, Transaction } from "kysely";
 const log = logger.child({ module: "recording" });
 
 const { duringCallEverySeconds } = settings.transcription;
-const { resumeWithinMinutes, minSeconds, maxDevices, maxSpeakingSpans } = settings.recording;
+const { resumeWithinMinutes, minSeconds } = settings.recording;
+const { maxHours, maxChannels, maxDevices, maxSpeakingSpans } = settings.recording;
 
 /** No browser waits this long. It means that its clock was wrong and has been set since. */
 const MAX_AGE_DAYS = 365;
@@ -49,7 +50,8 @@ type LateStart = {
 /**
  * Starts recording a call. When its owner is recording it already, or was a moment ago (the Meet
  * tab was reloaded), the same meeting continues with another take. Not when others can see it
- * already: what is said next may not be meant for them, so it becomes a private meeting.
+ * already: what is said next may not be meant for them, so it becomes a private meeting. Nor when
+ * the meeting began too long ago.
  *
  * A late start is never refused because of a colleague's recording: the audio exists already, so
  * it becomes a meeting of its own.
@@ -136,7 +138,8 @@ async function insertTake(
     const isSameCall =
       (isRecording && previous.status === "recording") ||
       offsetMs <= previous.durationMs + resumeWithinMinutes * 60_000;
-    if (isSameCall && previous.isShared) {
+    const canGoOn = !previous.isShared && offsetMs <= maxHours * 60 * 60 * 1000;
+    if (isSameCall && !canGoOn) {
       // Its last audio may still be on the way, which is added like any other late audio.
       if (isRecording) await finishMeeting(trx, now, previous.id);
     } else if (isSameCall) {
@@ -214,7 +217,8 @@ export async function addAudio(
   const startMs = offsetMs + chunk.startMs;
   const endMs = startMs + samplesToMs(pcm.length / BYTES_PER_SAMPLE);
 
-  await db.transaction().execute(async (trx) => {
+  const isKept = await db.transaction().execute(async (trx) => {
+    if (!(await hasRoomFor(trx, meetingId, channel))) return false;
     await trx
       .insertInto("audioChunk")
       .values({ takeId, seq, meetingId, channel, startMs, endMs })
@@ -233,7 +237,29 @@ export async function addAudio(
       // enough for all of it.
       await enqueueJob(trx, meetingId, "mix", now.add({ seconds: duringCallEverySeconds }));
     }
+    return true;
   });
+  if (isKept) return;
+  // Not refused, for the same reason as in `withinLimits`.
+  log.warn({ meetingId, takeId, channel }, "Audio of a channel beyond the limit ignored");
+  await audioFiles.deleteChunk(meetingId, takeId, seq);
+}
+
+/** Whether the meeting has this channel already, or can get another one. */
+async function hasRoomFor(
+  trx: Transaction<Database>,
+  meetingId: string,
+  channel: string,
+): Promise<boolean> {
+  const ofMeeting = trx.selectFrom("audioChunk").where("meetingId", "=", meetingId);
+  const known = await ofMeeting
+    .select("channel")
+    .where("channel", "=", channel)
+    .limit(1)
+    .executeTakeFirst();
+  if (known != null) return true;
+  const channels = await ofMeeting.select("channel").distinct().execute();
+  return channels.length < maxChannels;
 }
 
 export type Activity = {

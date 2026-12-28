@@ -81,7 +81,11 @@ export function MeetingPage({
             {share == null ? (
               <SharedBy ownerName={ownerName} />
             ) : (
-              <ShareControl meetingId={meetingId} share={share} />
+              <ShareControl
+                meetingId={meetingId}
+                share={share}
+                isRecording={meeting.status === "recording"}
+              />
             )}
             <MeetingMenu meeting={meeting} onGone={leave} />
           </div>

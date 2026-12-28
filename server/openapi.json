@@ -41,7 +41,9 @@
               "email_taken",
               "processing",
               "audio_deleted",
-              "internal"
+              "redo_limit",
+              "internal",
+              "storage_full"
             ]
           },
           "message": {
@@ -1424,7 +1426,8 @@
                 "integer",
                 "null"
               ],
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 86400000
             },
             "required": false,
             "name": "startMs",
@@ -1481,7 +1484,8 @@
                 "properties": {
                   "untilMs": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 0,
+                    "maximum": 86400000
                   },
                   "participants": {
                     "type": "array",
@@ -1495,8 +1499,7 @@
                         },
                         "name": {
                           "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "minLength": 1
                         }
                       },
                       "required": [
@@ -1517,11 +1520,13 @@
                         },
                         "startMs": {
                           "type": "integer",
-                          "minimum": 0
+                          "minimum": 0,
+                          "maximum": 86400000
                         },
                         "endMs": {
                           "type": "integer",
-                          "minimum": 0
+                          "minimum": 0,
+                          "maximum": 86400000
                         }
                       },
                       "required": [

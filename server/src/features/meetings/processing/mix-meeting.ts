@@ -32,9 +32,15 @@ export function createMixHandler(db: Kysely<Database>, audioFiles: AudioFiles) {
 
     const outputPath = audioFiles.playbackPath(meetingId);
     const failure = new AbortController();
-    const encoder = startEncoder(`${outputPath}.part`, AbortSignal.any([signal, failure.signal]));
+    // One mix runs at a time, so an endless one would keep everybody else's waiting.
+    const timeout = AbortSignal.timeout(settings.playback.timeoutMinutes * 60_000);
+    const encoder = startEncoder(
+      `${outputPath}.part`,
+      AbortSignal.any([signal, timeout, failure.signal]),
+    );
     try {
       for (let startMs = 0; startMs < durationMs; startMs += WINDOW_MS) {
+        timeout.throwIfAborted();
         const endMs = Math.min(startMs + WINDOW_MS, durationMs);
         const window = createWindow(startMs, endMs);
         for (const chunk of chunks) {

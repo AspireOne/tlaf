@@ -48,11 +48,19 @@ export const settings = {
      * Matching them with the speech takes memory and time that everybody shares. */
     maxDevices: 500,
     maxSpeakingSpans: 100_000,
+    /** The longest take, and how long after its beginning a meeting can still get another one. */
+    maxHours: 24,
+    /** The most audio channels of one meeting; more are ignored. Meet has about four, but every
+     * reconnection can bring new ones. */
+    maxChannels: 100,
+    /** With less free space, the server takes no audio, so that its database can still be written.
+     * The audio waits in the browser. */
+    minFreeDiskBytes: 2_000_000_000,
   },
 
   extension: {
     /** Raise it with every change of the extension: the app tells people to update an older one. */
-    version: "2.5.1",
+    version: "2.5.2",
     /** The public key browsers derive the extension's id from, and that id. It must be the same in
      * every Chromium browser, because the web app finds the extension by it. The Chrome Web Store hands out
      * a key of its own, which then belongs here. */
@@ -169,6 +177,9 @@ export const settings = {
   /** The mixed recording people play back. */
   playback: {
     bitrateKbps: 48,
+    /** Mixing takes less than a minute for each hour of the meeting. One that takes this long is
+     * stuck, and others wait for it. */
+    timeoutMinutes: 30,
   },
 
   /** Background work: how failures are retried. */
@@ -178,6 +189,9 @@ export const settings = {
     retryAfterSeconds: 15,
     /** While DeepSeek or the speech worker does not answer. That uses up no attempts. */
     unavailableRetrySeconds: 60,
+    /** How often a person can have notes or transcripts made again in 24 hours. Everybody shares
+     * the speech worker and the credit at DeepSeek. */
+    maxRedosPerDay: 20,
   },
 
   /** Daily copies of the database, next to it. They do not contain the audio. */

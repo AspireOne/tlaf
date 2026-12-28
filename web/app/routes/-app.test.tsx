@@ -186,6 +186,26 @@ test("a link the browser refuses to copy can be copied by hand", async () => {
   expect(await screen.findByRole("textbox", { name: /ručně/u })).toHaveValue(share.url);
 });
 
+test.each([
+  ["recording", true],
+  ["ready", false],
+] as const)(
+  "sharing a meeting that is %s warns about what is still to be said: %s",
+  async (status, warns) => {
+    apiMockServer.use(
+      http.get("/api/meetings/{meetingId}", ({ response }) =>
+        response(200).json({ ...MEETING, status }),
+      ),
+    );
+    renderApp("/meetings/m1");
+
+    await userEvent.click(await screen.findByRole("button", { name: /změnit sdílení/u }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryAllByText(/teprve zazní/u)).toHaveLength(warns ? 1 : 0);
+  },
+);
+
 test("the notes and the transcript are each copied from their own card", async () => {
   renderApp("/meetings/m1");
   const user = userEvent.setup();

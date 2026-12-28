@@ -549,7 +549,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "signed_out" | "forbidden" | "not_found" | "already_recording" | "email_taken" | "processing" | "audio_deleted" | "internal";
+            code: "invalid_request" | "signed_out" | "forbidden" | "not_found" | "already_recording" | "email_taken" | "processing" | "audio_deleted" | "redo_limit" | "internal" | "storage_full";
             message: string;
         };
         User: {

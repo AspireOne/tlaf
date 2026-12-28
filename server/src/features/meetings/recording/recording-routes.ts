@@ -1,5 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { settings } from "@tlaf/settings";
 
+import { AppError } from "#/shared/http/errors.ts";
 import {
   errorResponses,
   jsonBody,
@@ -14,15 +16,28 @@ import { addActivity, addAudio, finishRecording, startRecording } from "./record
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Database } from "#/shared/db/schema.ts";
+import type { ReadDiskSpace } from "#/shared/disk-space.ts";
 import type { Clock } from "#/shared/time.ts";
 import type { Kysely } from "kysely";
 
 const log = logger.child({ module: "recording" });
 
+const { maxHours, minFreeDiskBytes } = settings.recording;
+
 const Ms = z.int().nonnegative();
+const MAX_POSITION_MS = maxHours * 60 * 60 * 1000;
+/** How far into a take something happened. */
+const Position = Ms.max(MAX_POSITION_MS);
 const TakeId = z.int().positive();
 const TakeParams = z.object({ takeId: z.coerce.number().pipe(TakeId) });
 const DeviceId = z.string().min(1).max(200);
+const MAX_NAME_LENGTH = 200;
+/** Shortened, not refused: it is up to the people in the call, and the extension would hold back the
+ * rest of the recording. */
+const ParticipantName = z
+  .string()
+  .min(1)
+  .overwrite((name) => name.slice(0, MAX_NAME_LENGTH));
 
 const startRecordingRoute = createRoute({
   method: "post",
@@ -62,7 +77,7 @@ const addAudioRoute = createRoute({
     params: TakeParams.extend({ seq: z.coerce.number().int().nonnegative() }),
     query: z.object({
       channel: z.string().regex(/^[a-z0-9-]{1,40}$/u),
-      startMs: z.coerce.number().int().nonnegative(),
+      startMs: z.coerce.number().int().nonnegative().max(MAX_POSITION_MS),
     }),
     body: {
       content: {
@@ -84,9 +99,9 @@ const addActivityRoute = createRoute({
     params: TakeParams,
     body: jsonBody(
       z.object({
-        untilMs: Ms,
-        participants: z.array(z.object({ deviceId: DeviceId, name: z.string().min(1).max(200) })),
-        speaking: z.array(z.object({ deviceId: DeviceId, startMs: Ms, endMs: Ms })),
+        untilMs: Position,
+        participants: z.array(z.object({ deviceId: DeviceId, name: ParticipantName })),
+        speaking: z.array(z.object({ deviceId: DeviceId, startMs: Position, endMs: Position })),
       }),
     ),
   },
@@ -110,12 +125,19 @@ const finishRecordingRoute = createRoute({
 export type RecordingDependencies = {
   db: Kysely<Database>;
   audioFiles: AudioFiles;
+  readDiskSpace: ReadDiskSpace;
   sessions: Sessions;
   now: Clock;
 };
 
 /** What the browser extension calls. */
-export function createRecordingRoutes({ db, audioFiles, sessions, now }: RecordingDependencies) {
+export function createRecordingRoutes({
+  db,
+  audioFiles,
+  readDiskSpace,
+  sessions,
+  now,
+}: RecordingDependencies) {
   return createRouter()
     .openapi(startRecordingRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
@@ -127,6 +149,10 @@ export function createRecordingRoutes({ db, audioFiles, sessions, now }: Recordi
     })
     .openapi(addAudioRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
+      const { freeBytes } = await readDiskSpace();
+      if (freeBytes < minFreeDiskBytes) {
+        throw new AppError("storage_full", "The server has too little disk space left");
+      }
       const pcm = new Uint8Array(await c.req.arrayBuffer());
       const chunk = { ...c.req.valid("param"), ...c.req.valid("query"), pcm };
       await addAudio(db, audioFiles, now(), id, chunk);

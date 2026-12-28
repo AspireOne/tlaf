@@ -19,6 +19,7 @@ import { startBackups } from "#/shared/db/backup.ts";
 import { createDatabase } from "#/shared/db/database.ts";
 import { migrateToLatest } from "#/shared/db/migrate.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
+import { createDiskSpaceReader } from "#/shared/disk-space.ts";
 import { logger } from "#/shared/logger.ts";
 
 const log = logger.child({ module: "main" });
@@ -62,6 +63,7 @@ const server = serve(
   {
     fetch: createApp({
       ...{ db, audioFiles, dataDir, serviceChecks, publicUrl, webDistDir, now },
+      readDiskSpace: createDiskSpaceReader(dataDir),
       google: createGoogleClient(config),
       allowedDomain,
       operator,

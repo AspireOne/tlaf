@@ -10,7 +10,10 @@ export const ERROR_CODES = {
   email_taken: 409,
   processing: 409,
   audio_deleted: 410,
+  redo_limit: 429,
   internal: 500,
+  /** Not a refusal: the extension keeps the audio and tries again, as when the server is down. */
+  storage_full: 507,
 } as const satisfies Record<string, ContentfulStatusCode>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

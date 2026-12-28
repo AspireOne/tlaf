@@ -30,12 +30,14 @@ export async function createTestApp({
   const now = () => instant;
   const audioFiles = createAudioFiles(dataDir);
   const google = createFakeGoogle();
+  const disk = { freeBytes: 80e9, totalBytes: 100e9 };
   const app = createApp({
     ...{ db, audioFiles, dataDir, now },
     publicUrl,
     webDistDir: null,
     google,
     allowedDomain,
+    readDiskSpace: () => Promise.resolve(disk),
     operator: OPERATOR,
     serviceChecks: {
       isSpeechWorkerReady: () => Promise.resolve(true),
@@ -101,6 +103,8 @@ export async function createTestApp({
     app,
     db,
     audioFiles,
+    /** How full the disk is. A test changes it. */
+    disk,
     now,
     advance: (duration: Temporal.DurationLike) => void (instant = instant.add(duration)),
     createClient,

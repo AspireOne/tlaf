@@ -1,3 +1,5 @@
+import { MAX_NAME_LENGTH } from "#/shared/name-length.ts";
+
 export type Tile = { deviceId: string; name: string | null; isSpeaking: boolean };
 
 /**
@@ -25,7 +27,7 @@ function readName(tile: Element): string | null {
   for (const element of tile.querySelectorAll("span.notranslate")) {
     const isIcon = element.matches(".google-symbols, .google-material-icons, [aria-hidden=true]");
     const name = element.textContent.trim();
-    if (!isIcon && name !== "") return name;
+    if (!isIcon && name !== "") return name.slice(0, MAX_NAME_LENGTH);
   }
   return null;
 }

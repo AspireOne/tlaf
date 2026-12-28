@@ -1,5 +1,3 @@
-import { statfs } from "node:fs/promises";
-
 import { createRoute, z } from "@hono/zod-openapi";
 import { settings } from "@tlaf/settings";
 
@@ -18,6 +16,7 @@ import { logger } from "#/shared/logger.ts";
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Operator } from "#/shared/config.ts";
 import type { Database } from "#/shared/db/schema.ts";
+import type { ReadDiskSpace } from "#/shared/disk-space.ts";
 import type { ServiceChecks } from "./service-checks.ts";
 import type { Kysely } from "kysely";
 
@@ -99,12 +98,14 @@ const getServerStatusRoute = createRoute({
 export function createAdministrationRoutes({
   db,
   dataDir,
+  readDiskSpace,
   sessions,
   serviceChecks,
   operator,
 }: {
   db: Kysely<Database>;
   dataDir: string;
+  readDiskSpace: ReadDiskSpace;
   sessions: Sessions;
   serviceChecks: ServiceChecks;
   operator: Operator | null;
@@ -134,15 +135,15 @@ export function createAdministrationRoutes({
       const [speechWorkerReady, languageModel, disk, lastBackup] = await Promise.all([
         serviceChecks.isSpeechWorkerReady(),
         serviceChecks.checkLanguageModel(),
-        statfs(dataDir),
+        readDiskSpace(),
         latestBackup(dataDir),
       ]);
       const status = {
         speechWorkerReady,
         languageModelReady: languageModel.isReady,
         languageModelBalance: languageModel.balance,
-        freeDiskBytes: disk.bavail * disk.bsize,
-        totalDiskBytes: disk.blocks * disk.bsize,
+        freeDiskBytes: disk.freeBytes,
+        totalDiskBytes: disk.totalBytes,
         lastBackup,
       };
       return c.json(status, 200);

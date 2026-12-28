@@ -20,6 +20,7 @@ import type { ServiceChecks } from "#/features/administration/service-checks.ts"
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
 import type { Operator } from "#/shared/config.ts";
 import type { Database } from "#/shared/db/schema.ts";
+import type { ReadDiskSpace } from "#/shared/disk-space.ts";
 import type { Clock } from "#/shared/time.ts";
 import type { ErrorHandler, MiddlewareHandler } from "hono";
 import type { Kysely } from "kysely";
@@ -49,6 +50,7 @@ export type AppDependencies = {
   db: Kysely<Database>;
   audioFiles: AudioFiles;
   dataDir: string;
+  readDiskSpace: ReadDiskSpace;
   serviceChecks: ServiceChecks;
   /** The origin people open the app at, for links and the session cookie. */
   publicUrl: string;
@@ -92,7 +94,7 @@ const logRequest: MiddlewareHandler = async (c, next) => {
   const { status } = c.res;
   const context = { method, path, status, ms: Math.round(performance.now() - startedAt) };
   // `handleError` has logged a crash with its error.
-  if (status >= 500) return;
+  if (status === ERROR_CODES.internal) return;
   if (status >= 400) log.warn(context, "Request refused");
   else if (method === "GET" || path.startsWith(`${API_PREFIX}/takes/`))
     log.debug(context, "Request");

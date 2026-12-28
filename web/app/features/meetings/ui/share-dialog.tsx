@@ -1,4 +1,4 @@
-import { CheckIcon, LinkIcon } from "lucide-react";
+import { CheckIcon, LinkIcon, MicIcon } from "lucide-react";
 import { useState, type ReactElement } from "react";
 
 import { describeShare } from "@/features/meetings/lib/share-access";
@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
+import { Notice } from "@/shared/ui/notice";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
 
 import { ShareReaders } from "./share-readers";
@@ -43,10 +44,12 @@ const ACCESS: { value: Share["access"]; label: string; description: string }[] =
 export function ShareDialog({
   meetingId,
   share,
+  isRecording,
   trigger,
 }: {
   meetingId: string;
   share: Share;
+  isRecording: boolean;
   /** The button that opens it. */
   trigger: ReactElement;
 }) {
@@ -61,6 +64,11 @@ export function ShareDialog({
           <DialogTitle>Sdílet schůzku</DialogTitle>
           <DialogDescription>Přístup můžete kdykoli změnit nebo zrušit.</DialogDescription>
         </DialogHeader>
+        {isRecording && (
+          <Notice icon={<MicIcon />} title="Schůzka se ještě nahrává">
+            Kdo k ní má přístup, uvidí i to, co v ní teprve zazní.
+          </Notice>
+        )}
         <ShareReaders meetingId={meetingId} readers={share.readers} />
         <h3 id="share-link-access" className="-mb-2 font-medium">
           Odkaz
