@@ -275,6 +275,48 @@ test("sign-ins that nobody finished do not pile up in the browser", async () => 
   expect(resultOf(await client.comeBack(last, { email: "anna@example.com" }))).toBe("signed_in");
 });
 
+const REVIEWER_TOKEN = "r".repeat(32);
+const reviewerLink = (token: string) => `/session/reviewer?token=${token}`;
+const resultOfLink = (response: Response) =>
+  resultOf(new URL(response.headers.get("location") ?? ""));
+
+test("the reviewer's link opens one ordinary account, until it is deactivated", async () => {
+  const { signUp, createClient } = await createTestApp({ reviewerToken: REVIEWER_TOKEN });
+  const admin = await signUp("Anna", { isAdmin: true });
+  const [first, second] = [createClient(), createClient()];
+
+  expect(resultOfLink(await first.send("GET", reviewerLink(REVIEWER_TOKEN)))).toBe("signed_in");
+  expect(resultOfLink(await second.send("GET", reviewerLink(REVIEWER_TOKEN)))).toBe("signed_in");
+  const { id, isAdmin } = await first.ok<{ id: number; isAdmin: boolean }>("GET", "/me");
+  expect(isAdmin).toBe(false);
+  expect(await second.ok("GET", "/me")).toMatchObject({ id });
+
+  await admin.ok("PUT", `/users/${id}/active`, { isActive: false });
+  expect((await first.send("GET", "/me")).status).toBe(401);
+  expect(resultOfLink(await first.send("GET", reviewerLink(REVIEWER_TOKEN)))).toBe("deactivated");
+});
+
+test("the reviewer's link lets nobody in with a wrong token, or when it is off", async () => {
+  for (const reviewerToken of [REVIEWER_TOKEN, null]) {
+    const { signUp, createClient } = await createTestApp({ reviewerToken });
+    await signUp("Anna", { isAdmin: true });
+    for (const path of [reviewerLink("wrong"), reviewerLink("null"), "/session/reviewer"]) {
+      const client = createClient();
+      expect(resultOfLink(await client.send("GET", path))).toBe("no_access");
+      expect((await client.send("GET", "/me")).status).toBe(401);
+    }
+  }
+});
+
+test("a reviewer on an empty server does not take the place of the administrator", async () => {
+  const { createClient } = await createTestApp({ reviewerToken: REVIEWER_TOKEN });
+  const [reviewer, anna] = [createClient(), createClient()];
+
+  expect(resultOfLink(await reviewer.send("GET", reviewerLink(REVIEWER_TOKEN)))).toBe("no_access");
+  await anna.signIn({ email: "anna@example.com" });
+  expect(await anna.ok("GET", "/me")).toMatchObject({ isAdmin: true });
+});
+
 async function administratorAndMember() {
   const { signUp, ...app } = await createTestApp();
   const [admin, member] = [await signUp("Anna", { isAdmin: true }), await signUp("Boris")];

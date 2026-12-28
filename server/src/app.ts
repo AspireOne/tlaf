@@ -59,6 +59,8 @@ export type AppDependencies = {
   google: GoogleClient;
   /** Everybody from this Google Workspace domain may sign in; null for nobody. */
   allowedDomain: string | null;
+  /** Whoever has it signs in as the reviewer; null for nobody. */
+  reviewerToken: string | null;
   /** Who the privacy policy names; null while nobody is set. */
   operator: Operator | null;
   now: Clock;

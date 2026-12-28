@@ -18,8 +18,13 @@ export const OPERATOR = { name: "Firma s.r.o.", email: "soukromi@example.com" };
 /** The whole API on an empty database and a clock the test moves. Cleans up after the test. */
 export async function createTestApp({
   allowedDomain = null,
+  reviewerToken = null,
   publicUrl = PUBLIC_URL,
-}: { allowedDomain?: string | null; publicUrl?: string } = {}) {
+}: {
+  allowedDomain?: string | null;
+  reviewerToken?: string | null;
+  publicUrl?: string;
+} = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), "tlaf-test-"));
   const db = await createTestDatabase();
   onTestFinished(async () => {
@@ -37,6 +42,7 @@ export async function createTestApp({
     webDistDir: null,
     google,
     allowedDomain,
+    reviewerToken,
     readDiskSpace: () => Promise.resolve(disk),
     operator: OPERATOR,
     serviceChecks: {

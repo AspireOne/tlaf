@@ -26,6 +26,7 @@ const document = createApp({
     googleClientSecret: "",
   }),
   allowedDomain: null,
+  reviewerToken: null,
   operator: null,
   webDistDir: null,
   now: () => Temporal.Instant.from("2000-01-01T00:00:00Z"),

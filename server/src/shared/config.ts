@@ -30,6 +30,7 @@ const envSchema = z
     GOOGLE_OAUTH_CLIENT_ID: z.string().min(1, "Signing in needs a Google OAuth client"),
     GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1, "Signing in needs a Google OAuth client"),
     GOOGLE_OAUTH_ALLOWED_DOMAIN: optional(z.hostname().toLowerCase()),
+    REVIEWER_TOKEN: optional(z.string().min(32, "REVIEWER_TOKEN opens an account; make it long")),
     OPERATOR_NAME: optional(z.string().trim().min(1)),
     OPERATOR_EMAIL: optional(z.email()),
   })
@@ -59,6 +60,8 @@ export type Config = {
   /** Everybody from this Google Workspace domain may sign in. Null lets in only people added in
    * the app. */
   allowedDomain: string | null;
+  /** Whoever has it signs in as the reviewer, without Google. Null turns that off. */
+  reviewerToken: string | null;
   /** Null until somebody fills it in. The privacy policy is incomplete without it. */
   operator: Operator | null;
 };
@@ -78,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleClientId: parsed.GOOGLE_OAUTH_CLIENT_ID,
     googleClientSecret: parsed.GOOGLE_OAUTH_CLIENT_SECRET,
     allowedDomain: parsed.GOOGLE_OAUTH_ALLOWED_DOMAIN ?? null,
+    reviewerToken: parsed.REVIEWER_TOKEN ?? null,
     operator: name != null && email != null ? { name, email } : null,
   };
 }

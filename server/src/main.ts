@@ -54,9 +54,12 @@ const jobRunner = await startJobRunner({
 const sweeper = startSweeper(db, audioFiles, now);
 const backups = startBackups(db, config.dataDir, now);
 
-const { publicUrl, webDistDir, dataDir, allowedDomain, operator } = config;
+const { publicUrl, webDistDir, dataDir, allowedDomain, reviewerToken, operator } = config;
 if (operator == null) {
   log.warn("The privacy policy names no operator. Set OPERATOR_NAME and OPERATOR_EMAIL");
+}
+if (reviewerToken != null) {
+  log.warn("The reviewer's link is on. Unset REVIEWER_TOKEN when no store reviews the extension");
 }
 const serviceChecks = createServiceChecks(config.sttUrl, config.deepseekApiKey);
 const server = serve(
@@ -66,6 +69,7 @@ const server = serve(
       readDiskSpace: createDiskSpaceReader(dataDir),
       google: createGoogleClient(config),
       allowedDomain,
+      reviewerToken,
       operator,
     }).fetch,
     hostname: config.host ?? undefined,

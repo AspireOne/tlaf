@@ -50,7 +50,7 @@ A meeting belongs to whoever recorded it, and only they can change it. They can 
 - **By adding people** who have an account. The meeting then appears among theirs. The app suggests people whose names were in the call but never adds them by itself, because a name can belong to somebody else.
 - **By its share link**, for everybody with an account or for anybody. Its token is random and stays the same when access is switched off and on. It always works for the people who were added.
 
-**Google is the only way to sign in.** Whoever records a Google Meet call has a Google account, and Google checks the address and guards the password for us.
+**People sign in only with Google.** Whoever records a Google Meet call has a Google account, and Google checks the address and guards the password for us. The one exception is [the link for the stores' reviewers](releasing-the-extension.md#the-reviewers-access), which is off unless its token is set.
 
 **Nobody can register by themselves.** Three kinds of people get an account when they first sign in: the first person on an empty server, who becomes the administrator and, when a domain is set, has to be from it; people whose address an administrator has added; and everybody from `GOOGLE_OAUTH_ALLOWED_DOMAIN`, when it is set. That domain is the Google Workspace that manages the account, not the text after `@`, because a personal Google account can have a company's address, and keep it after its owner has left. That is also why adding an address of that domain by hand lets in only the company's own account.
 

@@ -37,6 +37,15 @@ The GitHub environment `extension-stores`, which only tags `extension-v*` may us
 
 The texts and pictures in the Chrome Web Store are changed in its dashboard by hand. When the extension starts to collect something else, change `extension/site/privacy.html`, the page that connects it (`extension/src/connection/screens.ts`), the declaration in the dashboard, and `data_collection_permissions` in `extension/scripts/build.ts` together.
 
+## The reviewers' access
+
+Google's reviewers have to try the extension with a server, and a shared Google account would ask them for a code from somebody's phone. So a server can have a link that signs in without Google, always to the same ordinary account named "Reviewer". Whoever has the link can record there and see what other reviewers recorded, but nobody else's meetings.
+
+1. Set `REVIEWER_TOKEN` on the server to the output of `openssl rand -hex 32`. In Coolify, make it runtime-only.
+2. Put `PUBLIC_URL` followed by `/api/session/reviewer?token=` and the token into the test instructions in the store's dashboard. Keep it out of the repository.
+
+Every new version is reviewed, so leave the link on. When it leaks, change the token in both places **and deactivate the account** in the settings: a new token does not end sessions that are already open. Activate the account again afterwards.
+
 ## A fork
 
 People can use the published extension with the server of any fork. One that changes the extension needs its own `id`, `key`, `firefoxId` and `site`. The Chrome Web Store takes the first version only by hand, from `extension/dist-stores/tlaf-chrome-store.zip`, and shows its key afterwards.

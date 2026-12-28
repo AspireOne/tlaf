@@ -2,10 +2,11 @@ import { settings } from "@tlaf/settings";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 
+import { hashToken } from "#/shared/auth/tokens.ts";
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import { admit, type Refusal } from "./accounts-store.ts";
+import { admit, admitReviewer, type Refusal } from "./accounts-store.ts";
 import { GOOGLE_CALLBACK_PATH, SignInAttemptSchema, type GoogleClient } from "./google-client.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
@@ -35,17 +36,18 @@ export type SignInDependencies = {
   sessions: Sessions;
   google: GoogleClient;
   allowedDomain: string | null;
+  reviewerToken: string | null;
   publicUrl: string;
   now: Clock;
 };
 
 /**
- * Signing in with Google. The browser itself goes through these addresses, so they answer with
+ * Signing in with Google, or as the reviewer with a link. The browser itself goes through these addresses, so they answer with
  * redirects and are not in the contract. Every way ends at the web app's sign-in page, which
  * leads on to `next`; it checks that this is a page of the app.
  */
 export function createSignInRoutes(deps: SignInDependencies) {
-  const { db, sessions, google, allowedDomain, publicUrl, now } = deps;
+  const { db, sessions, google, allowedDomain, reviewerToken, publicUrl, now } = deps;
 
   const { cookieOptions } = sessions;
 
@@ -109,6 +111,24 @@ export function createSignInRoutes(deps: SignInDependencies) {
       log.error({ err: error }, "Signing in with Google failed");
       return toSignInPage(c, next, "failed");
     }
+  });
+
+  router.get("/session/reviewer", async (c) => {
+    // Hashes, so that the time the comparison takes says nothing about the token.
+    const isReviewer =
+      reviewerToken != null && hashToken(c.req.query("token") ?? "") === hashToken(reviewerToken);
+    if (!isReviewer) {
+      log.warn("Somebody tried the reviewer's link without its token");
+      return toSignInPage(c, undefined, "no_access");
+    }
+    const admission = await admitReviewer(db, now());
+    if ("refusal" in admission) {
+      log.warn({ refusal: admission.refusal }, "The reviewer may not sign in");
+      return toSignInPage(c, undefined, admission.refusal);
+    }
+    await sessions.start(c, admission.userId);
+    log.info({ userId: admission.userId }, "Signed in as the reviewer");
+    return toSignInPage(c, undefined, "signed_in");
   });
   return router;
 }

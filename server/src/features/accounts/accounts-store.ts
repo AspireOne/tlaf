@@ -84,6 +84,36 @@ export async function admit(
   });
 }
 
+/** Reserved for no real address, so no Google account can ever have it. */
+const REVIEWER = { email: "reviewer@tlaf.invalid", name: "Reviewer" };
+
+/**
+ * Finds or creates the account of the browser stores' reviewers. Never the first one on a server:
+ * nobody would become the administrator after it.
+ */
+export async function admitReviewer(
+  db: Kysely<Database>,
+  now: Temporal.Instant,
+): Promise<{ userId: number } | { refusal: Refusal }> {
+  return db.transaction().execute(async (trx) => {
+    const known = await trx
+      .selectFrom("user")
+      .select(["id", "deactivatedAt"])
+      .where("email", "=", REVIEWER.email)
+      .executeTakeFirst();
+    if (known?.deactivatedAt != null) return { refusal: "deactivated" };
+    if (known != null) return { userId: known.id };
+    if (!(await hasUsers(trx))) return { refusal: "no_access" };
+    const { id } = await trx
+      .insertInto("user")
+      .values({ ...REVIEWER, isAdmin: 0, createdAt: formatInstant(now) })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    log.info({ userId: id }, "Reviewer's account created");
+    return { userId: id };
+  });
+}
+
 /** People can change the address of their Google account. Another account may still have it here. */
 async function followEmail(trx: Kysely<Database>, userId: number, email: string): Promise<void> {
   const others = await trx
