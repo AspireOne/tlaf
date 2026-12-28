@@ -42,8 +42,12 @@ export const settings = {
     /** Recording a call again this soon after it ended (the tab was reloaded) goes on with the
      * same meeting, unless that has been shared. */
     resumeWithinMinutes: 3,
-    /** The largest accepted upload. One chunk of `uploadEverySeconds` is about 160 kB. */
+    /** The largest accepted request. One chunk of `uploadEverySeconds` is about 160 kB. */
     maxChunkBytes: 2_000_000,
+    /** The most devices and moments of speaking remembered for one meeting; more are ignored.
+     * Matching them with the speech takes memory and time that everybody shares. */
+    maxDevices: 500,
+    maxSpeakingSpans: 100_000,
   },
 
   extension: {

@@ -3,7 +3,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { JOB_KINDS, type JobKind } from "#/shared/db/schema.ts";
 import { logger } from "#/shared/logger.ts";
 
-import { claimJob, completeJob, failJob, requeueInterruptedJobs, type Job } from "./job-queue.ts";
+import {
+  claimJob,
+  completeJob,
+  failJob,
+  findInterruptedJobs,
+  releaseJob,
+  type Job,
+} from "./job-queue.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
 import type { Clock } from "#/shared/time.ts";
@@ -25,7 +32,17 @@ type Options = {
 
 /** Works the job queue until stopped. Every kind has workers of its own, so none waits for another. */
 export async function startJobRunner({ db, handlers, concurrency, now }: Options) {
-  await requeueInterruptedJobs(db);
+  async function fail(job: Job, error: unknown): Promise<void> {
+    const { kind, meetingId, attempts } = job;
+    const { gaveUp } = await failJob(db, job, error, now());
+    log.error({ err: error, kind, meetingId, attempts, gaveUp }, "Job failed");
+  }
+
+  // Counted as an attempt: a job that kills the server would otherwise do so at every start.
+  for (const job of await findInterruptedJobs(db)) {
+    await fail(job, new Error("The server died during the job"));
+  }
+
   const stopping = new AbortController();
   const { signal } = stopping;
 
@@ -37,10 +54,8 @@ export async function startJobRunner({ db, handlers, concurrency, now }: Options
       await completeJob(db, job);
       log.info({ kind, meetingId, ms: Math.round(performance.now() - startedAt) }, "Job done");
     } catch (error) {
-      // The next start requeues it.
-      if (signal.aborted) return;
-      const { gaveUp } = await failJob(db, job, error, now());
-      log.error({ err: error, kind, meetingId, attempts: job.attempts, gaveUp }, "Job failed");
+      if (signal.aborted) await releaseJob(db, job, now());
+      else await fail(job, error);
     }
   }
 

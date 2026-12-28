@@ -1,3 +1,4 @@
+import { settings } from "@tlaf/settings";
 import { expect, test } from "vitest";
 
 import { createTestApp } from "#/test/test-app.ts";
@@ -200,6 +201,38 @@ test("signing out ends the session on the server", async () => {
 
   expect((await anna.send("GET", "/me")).status).toBe(401);
   expect((await app.request("/api/me")).status).toBe(401);
+});
+
+test("over HTTPS, a neighbouring site cannot plant a session", async () => {
+  const { signUp } = await createTestApp({ publicUrl: "https://tlaf.test" });
+  const [anna, boris] = [await signUp("Anna"), await signUp("Boris")];
+  const [name = "", token = ""] = [...anna.cookies].flat();
+  const [planted = ""] = boris.cookies.values();
+
+  // A subdomain can set the plain name, but the browser does not let it set the prefixed one.
+  expect(name).toBe("__Host-tlaf_session");
+  const both = { cookie: `tlaf_session=${planted}; ${name}=${token}` };
+  expect(await (await anna.send("GET", "/me", undefined, both)).json()).toMatchObject({
+    name: "Anna",
+  });
+  const plain = { cookie: `tlaf_session=${planted}` };
+  expect((await anna.send("GET", "/me", undefined, plain)).status).toBe(401);
+  await anna.ok("DELETE", "/session");
+  expect(anna.cookies.size).toBe(0);
+});
+
+test("a huge request is refused before anybody asks who sent it", async () => {
+  const { createClient } = await createTestApp();
+  const email = "a".repeat(settings.recording.maxChunkBytes);
+
+  const refused = await createClient().send("POST", "/access/emails", { email });
+
+  expect(refused.status).toBe(400);
+  expect(refused.headers.has("content-security-policy")).toBe(true);
+  expect(await refused.json()).toEqual({
+    code: "invalid_request",
+    message: "The request is too large",
+  });
 });
 
 async function administratorAndMember() {

@@ -1,5 +1,7 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { settings } from "@tlaf/settings";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 
@@ -65,7 +67,7 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
   const app = new OpenAPIHono();
   // Before the routes: middleware registered later does not run for them.
   app.use(secureHeaders({ contentSecurityPolicy: CONTENT_SECURITY_POLICY }));
-  app.use(`${API_PREFIX}/*`, logRequest);
+  app.use(`${API_PREFIX}/*`, logRequest, limitBody);
   app
     .route(API_PREFIX, createHealthRoutes(deps.db))
     .route(API_PREFIX, createSignInRoutes({ ...deps, sessions }))
@@ -96,6 +98,15 @@ const logRequest: MiddlewareHandler = async (c, next) => {
     log.debug(context, "Request");
   else log.info(context, "Request");
 };
+
+/** Bodies are read before the routes check who is asking, so without this anybody could fill the
+ * memory. */
+const limitBody = bodyLimit({
+  maxSize: settings.recording.maxChunkBytes,
+  onError: () => {
+    throw new AppError("invalid_request", "The request is too large");
+  },
+});
 
 /**
  * Serves the built web app from the same origin as the API, so it needs no CORS. Paths that are

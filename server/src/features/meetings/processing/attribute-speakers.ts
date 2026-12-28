@@ -11,6 +11,9 @@ const {
 
 export const MIC_CHANNEL = "mic";
 
+/** Far more than ever speak at once. Without it, memory grows with segments times devices. */
+const MAX_CANDIDATES = 20;
+
 type Span = { startMs: number; endMs: number };
 export type SpeakingSpan = Span & { deviceId: string };
 export type SpokenSegment = Span & { id: number; channel: string };
@@ -40,7 +43,9 @@ export function attributeSpeakers(
     [...indicators]
       .filter(([deviceId]) => deviceId !== ownDevice)
       .map(([deviceId, lit]) => ({ segment, deviceId, score: similarity(segment, lit) }))
-      .filter(({ score }) => score >= minSimilarity),
+      .filter(({ score }) => score >= minSimilarity)
+      .toSorted((a, b) => b.score - a.score)
+      .slice(0, MAX_CANDIDATES),
   );
   const speakers = new Map<SpokenSegment, string>();
   const isElsewhere = (segment: SpokenSegment, deviceId: string) =>
@@ -92,9 +97,26 @@ const durationMs = (span: Span) => span.endMs - span.startMs;
 const overlapMs = (a: Span, b: Span) =>
   Math.max(0, Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs));
 
-/** How much of a stretch of time the indicator was lit. */
-const litMs = (during: Span, lit: readonly Span[]) =>
-  lit.reduce((sum, span) => sum + overlapMs(span, during), 0);
+/**
+ * How much of a stretch of time the indicator was lit. `lit` is in order and nothing in it overlaps,
+ * so the search starts where the stretch does: a long call has thousands of spans.
+ */
+function litMs(during: Span, lit: readonly Span[]): number {
+  let first = 0;
+  let end = lit.length;
+  while (first < end) {
+    const middle = Math.floor((first + end) / 2);
+    if ((lit[middle]?.endMs ?? 0) <= during.startMs) first = middle + 1;
+    else end = middle;
+  }
+  let sum = 0;
+  for (let i = first; i < lit.length; i++) {
+    const span = lit[i];
+    if (span == null || span.startMs >= during.endMs) break;
+    sum += overlapMs(span, during);
+  }
+  return sum;
+}
 
 /** Each device's lit times, moved back by Meet's delays, with short flickers joined. */
 function joinSpans(spans: readonly SpeakingSpan[]): Map<string, Span[]> {

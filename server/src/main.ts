@@ -77,8 +77,8 @@ function shutdown(signal: NodeJS.Signals) {
   void (async () => {
     sweeper.stop();
     backups.stop();
-    await new Promise((resolve) => server.close(resolve));
-    await jobRunner.stop();
+    // Together: a slow download must not keep the jobs from being released before we are killed.
+    await Promise.all([new Promise((resolve) => server.close(resolve)), jobRunner.stop()]);
     await db.destroy();
     process.exit(0);
   })();

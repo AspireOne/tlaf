@@ -10,14 +10,17 @@ import { createToken } from "#/shared/auth/tokens.ts";
 import { isUniqueViolation } from "#/shared/db/constraint-errors.ts";
 import { readServerSettings } from "#/shared/db/server-settings.ts";
 import { AppError } from "#/shared/http/errors.ts";
+import { logger } from "#/shared/logger.ts";
 import { formatInstant } from "#/shared/time.ts";
 
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
 import type { Database } from "#/shared/db/schema.ts";
 import type { Kysely, Transaction } from "kysely";
 
+const log = logger.child({ module: "recording" });
+
 const { duringCallEverySeconds } = settings.transcription;
-const { resumeWithinMinutes, minSeconds } = settings.recording;
+const { resumeWithinMinutes, minSeconds, maxDevices, maxSpeakingSpans } = settings.recording;
 
 /** No browser waits this long. It means that its clock was wrong and has been set since. */
 const MAX_AGE_DAYS = 365;
@@ -246,10 +249,11 @@ export async function addActivity(
   now: Temporal.Instant,
   ownerId: number,
   takeId: number,
-  { untilMs, participants, speaking }: Activity,
+  activity: Activity,
 ): Promise<void> {
   const { meetingId, offsetMs } = await requireTake(db, ownerId, takeId);
   await db.transaction().execute(async (trx) => {
+    const { participants, speaking } = await withinLimits(trx, meetingId, activity);
     if (participants.length > 0) {
       await trx
         .insertInto("participant")
@@ -279,8 +283,51 @@ export async function addActivity(
         )
         .execute();
     }
-    await keepAlive(trx, now, meetingId, offsetMs + untilMs);
+    await keepAlive(trx, now, meetingId, offsetMs + activity.untilMs);
   });
+}
+
+/**
+ * Leaves out what is beyond the limits of a meeting. It is not refused, because the extension would
+ * then hold back the rest of the recording.
+ */
+async function withinLimits(
+  trx: Transaction<Database>,
+  meetingId: string,
+  { participants, speaking }: Activity,
+): Promise<Pick<Activity, "participants" | "speaking">> {
+  if (participants.length === 0 && speaking.length === 0) return { participants, speaking };
+  const known = await trx
+    .selectFrom("participant")
+    .select("deviceId")
+    .where("meetingId", "=", meetingId)
+    .union(trx.selectFrom("speakingSpan").select("deviceId").where("meetingId", "=", meetingId))
+    .execute();
+  const { spanCount } = await trx
+    .selectFrom("speakingSpan")
+    .select((eb) => eb.fn.countAll<number>().as("spanCount"))
+    .where("meetingId", "=", meetingId)
+    .executeTakeFirstOrThrow();
+
+  const devices = new Set(known.map(({ deviceId }) => deviceId));
+  const isAllowed = (deviceId: string) => {
+    if (devices.size < maxDevices) devices.add(deviceId);
+    return devices.has(deviceId);
+  };
+  const kept = {
+    participants: participants.filter(({ deviceId }) => isAllowed(deviceId)),
+    speaking: speaking
+      .filter(({ deviceId }) => isAllowed(deviceId))
+      .slice(0, Math.max(0, maxSpeakingSpans - spanCount)),
+  };
+  const ignored = {
+    participants: participants.length - kept.participants.length,
+    speaking: speaking.length - kept.speaking.length,
+  };
+  if (ignored.participants > 0 || ignored.speaking > 0) {
+    log.warn({ meetingId, ignored }, "Activity beyond the limits of a meeting ignored");
+  }
+  return kept;
 }
 
 async function keepAlive(

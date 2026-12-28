@@ -3,9 +3,10 @@ import { randomInt } from "node:crypto";
 import { settings } from "@tlaf/settings";
 import { expect, test } from "vitest";
 
-import { createTestApp } from "#/test/test-app.ts";
+import { createTestApp, type TestApp } from "#/test/test-app.ts";
 
-import { claimJob, completeJob, enqueueJob, failJob, requeueInterruptedJobs } from "./job-queue.ts";
+import { claimJob, completeJob, enqueueJob, failJob } from "./job-queue.ts";
+import { startJobRunner } from "./job-runner.ts";
 import { ServiceUnavailableError } from "./service-unavailable.ts";
 
 /** A database with two meetings to queue jobs for. */
@@ -101,12 +102,50 @@ test("giving up does not fail a meeting whose work waits to be done again", asyn
   expect((await claimJob(db, "summarize", now()))?.meetingId).toBe(first);
 });
 
-test("work interrupted by a restart starts over", async () => {
-  const { db, now, first } = await arrange();
+/** Starts the server's workers. They stop in order, as for an update. */
+async function startWorkers({ db, now }: Pick<TestApp, "db" | "now">, work: () => Promise<void>) {
+  return await startJobRunner({
+    db,
+    now,
+    handlers: { transcribe: work, mix: work, summarize: work },
+    concurrency: { transcribe: 1, mix: 1, summarize: 1 },
+  });
+}
+
+test("a job that kills the server every time is given up in the end", async () => {
+  const app = await arrange();
+  const { db, now, advance, first } = app;
+  await db.updateTable("meeting").set({ status: "summarizing" }).execute();
+  await enqueueJob(db, first, "summarize", now());
+
+  for (let attempt = 0; attempt < settings.jobs.maxAttempts; attempt++) {
+    expect(await claimJob(db, "summarize", now())).toMatchObject({ attempts: attempt });
+    // The server dies here. The next one starts.
+    const runner = await startWorkers(app, () => Promise.resolve());
+    await runner.stop();
+    advance({ hours: 1 });
+  }
+
+  expect(await claimJob(db, "summarize", now())).toBeNull();
+  const statusOf = db.selectFrom("meeting").select(["status", "error"]).where("id", "=", first);
+  expect(await statusOf.executeTakeFirst()).toEqual({ status: "failed", error: "summarize" });
+});
+
+test("a job stopped by an update of the server starts over without using up an attempt", async () => {
+  const app = await arrange();
+  const { db, now, first } = app;
   await enqueueJob(db, first, "mix", now());
-  await claimJob(db, "mix", now());
+  const begun = Promise.withResolvers<null>();
+  const work = Promise.withResolvers<never>();
 
-  await requeueInterruptedJobs(db);
+  const runner = await startWorkers(app, () => {
+    begun.resolve(null);
+    return work.promise;
+  });
+  await begun.promise;
+  const stopped = runner.stop();
+  work.reject(new Error("Aborted"));
+  await stopped;
 
-  expect((await claimJob(db, "mix", now()))?.meetingId).toBe(first);
+  expect(await claimJob(db, "mix", now())).toMatchObject({ meetingId: first, attempts: 0 });
 });

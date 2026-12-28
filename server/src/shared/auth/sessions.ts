@@ -28,6 +28,10 @@ export type Sessions = ReturnType<typeof createSessions>;
  */
 export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clock) {
   const secure = publicUrl.startsWith("https:");
+  // `__Host-` keeps sites on neighbouring subdomains from planting a session of their own, which
+  // would send this person's recordings to somebody else's account. Browsers accept it only over
+  // HTTPS.
+  const prefix = secure ? "host" : undefined;
 
   async function start(c: Context, userId: number): Promise<void> {
     const token = createToken();
@@ -40,6 +44,7 @@ export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clo
       })
       .execute();
     setCookie(c, COOKIE, token, {
+      prefix,
       httpOnly: true,
       secure,
       sameSite: "Lax",
@@ -49,15 +54,15 @@ export function createSessions(db: Kysely<Database>, publicUrl: string, now: Clo
   }
 
   async function end(c: Context): Promise<void> {
-    const token = getCookie(c, COOKIE);
+    const token = getCookie(c, COOKIE, prefix);
     if (token != null) {
       await db.deleteFrom("session").where("tokenHash", "=", hashToken(token)).execute();
     }
-    deleteCookie(c, COOKIE, { path: "/", secure });
+    deleteCookie(c, COOKIE, { prefix, path: "/", secure });
   }
 
   async function findUser(c: Context): Promise<SignedInUser | null> {
-    const token = getCookie(c, COOKIE);
+    const token = getCookie(c, COOKIE, prefix);
     if (token == null) return null;
     const row = await db
       .selectFrom("session")

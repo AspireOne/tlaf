@@ -18,7 +18,8 @@ export const OPERATOR = { name: "Firma s.r.o.", email: "soukromi@example.com" };
 /** The whole API on an empty database and a clock the test moves. Cleans up after the test. */
 export async function createTestApp({
   allowedDomain = null,
-}: { allowedDomain?: string | null } = {}) {
+  publicUrl = PUBLIC_URL,
+}: { allowedDomain?: string | null; publicUrl?: string } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), "tlaf-test-"));
   const db = await createTestDatabase();
   onTestFinished(async () => {
@@ -31,7 +32,7 @@ export async function createTestApp({
   const google = createFakeGoogle();
   const app = createApp({
     ...{ db, audioFiles, dataDir, now },
-    publicUrl: PUBLIC_URL,
+    publicUrl,
     webDistDir: null,
     google,
     allowedDomain,
@@ -67,6 +68,7 @@ export async function createTestApp({
     }
     return {
       send,
+      cookies,
       /** Leaves for Google. Returns what comes back with the answer. */
       async leave(next: string): Promise<string> {
         const left = await send(

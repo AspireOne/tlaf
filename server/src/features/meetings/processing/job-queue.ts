@@ -82,12 +82,7 @@ export async function failJob(
   const attempts = isUnavailable ? job.attempts : job.attempts + 1;
   const gaveUp = attempts >= maxAttempts;
   await db.transaction().execute(async (trx) => {
-    const failed = await trx
-      .deleteFrom("job")
-      .where("id", "=", job.id)
-      .returning("id")
-      .executeTakeFirst();
-    if (failed == null) return;
+    if (!(await deleteJob(trx, job))) return;
     if (gaveUp) {
       await failMeeting(trx, job);
       return;
@@ -95,16 +90,42 @@ export async function failJob(
     const waitSeconds = isUnavailable
       ? unavailableRetrySeconds
       : retryAfterSeconds * 2 ** job.attempts;
-    await enqueueJob(trx, job.meetingId, job.kind, now.add({ seconds: waitSeconds }));
-    await trx
-      .updateTable("job")
-      .set({ attempts, unavailable: isUnavailable ? 1 : 0 })
-      .where("meetingId", "=", job.meetingId)
-      .where("kind", "=", job.kind)
-      .where("state", "=", "queued")
-      .execute();
+    await requeueJob(trx, { ...job, attempts }, now.add({ seconds: waitSeconds }), isUnavailable);
   });
   return { gaveUp };
+}
+
+/** Hands a job back that a stopping server did not finish. That uses up no attempt. */
+export async function releaseJob(
+  db: Kysely<Database>,
+  job: Job,
+  now: Temporal.Instant,
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    if (await deleteJob(trx, job)) await requeueJob(trx, job, now, false);
+  });
+}
+
+/** Whether it was still there. */
+async function deleteJob(trx: Transaction<Database>, { id }: Job): Promise<boolean> {
+  const { numDeletedRows } = await trx.deleteFrom("job").where("id", "=", id).executeTakeFirst();
+  return numDeletedRows > 0;
+}
+
+async function requeueJob(
+  trx: Transaction<Database>,
+  { meetingId, kind, attempts }: Job,
+  runAfter: Temporal.Instant,
+  isUnavailable: boolean,
+): Promise<void> {
+  await enqueueJob(trx, meetingId, kind, runAfter);
+  await trx
+    .updateTable("job")
+    .set({ attempts, unavailable: isUnavailable ? 1 : 0 })
+    .where("meetingId", "=", meetingId)
+    .where("kind", "=", kind)
+    .where("state", "=", "queued")
+    .execute();
 }
 
 async function failMeeting(trx: Transaction<Database>, { meetingId, kind }: Job): Promise<void> {
@@ -127,16 +148,13 @@ async function failMeeting(trx: Transaction<Database>, { meetingId, kind }: Job)
     .execute();
 }
 
-/** Jobs that were running when the server stopped start over. */
-export async function requeueInterruptedJobs(db: Kysely<Database>): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    const interrupted = await trx
-      .deleteFrom("job")
-      .where("state", "=", "running")
-      .returning(["meetingId", "kind", "runAfter"])
-      .execute();
-    for (const { meetingId, kind, runAfter } of interrupted) {
-      await enqueueJob(trx, meetingId, kind, Temporal.Instant.from(runAfter));
-    }
-  });
-}
+/**
+ * Jobs that were running when the server died. Only before the workers start. A server that stops
+ * in order releases its jobs, so one of these may be what killed it.
+ */
+export const findInterruptedJobs = (db: Kysely<Database>): Promise<Job[]> =>
+  db
+    .selectFrom("job")
+    .select(["id", "meetingId", "kind", "attempts"])
+    .where("state", "=", "running")
+    .execute();

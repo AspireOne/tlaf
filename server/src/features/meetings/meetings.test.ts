@@ -20,6 +20,7 @@ const MEET_CODE = "abc-defg-hij";
 const CHUNK_MS = 5000;
 
 type Take = { meetingId: string; takeId: number };
+type Span = { deviceId: string; startMs: number; endMs: number };
 type Meeting = {
   title: string | null;
   status: string;
@@ -183,6 +184,36 @@ test("a recorded call becomes a transcript, a summary and playable audio", async
   expect(part.status).toBe(206);
   expect(part.headers.get("content-type")).toBe("audio/mp4");
   expect((await part.arrayBuffer()).byteLength).toBe(100);
+});
+
+test("activity beyond the limits of a meeting is ignored, and the recording goes on", async () => {
+  const { db, signUp } = await createTestApp();
+  const anna = await signUp("Anna");
+  const take = await startRecording(anna);
+  const { maxDevices } = settings.recording;
+  const speak = (deviceId: string, startMs = 0) => ({ deviceId, startMs, endMs: startMs + 1000 });
+  const send = (participants: { deviceId: string; name: string }[], speaking: Span[]) =>
+    anna.ok("POST", `/takes/${take.takeId}/activity`, { untilMs: 60_000, participants, speaking });
+  const devices = Array.from({ length: maxDevices - 1 }, (_, i) => `d${i}`);
+
+  await send(
+    [],
+    devices.map((deviceId) => speak(deviceId)),
+  );
+  await send(
+    [
+      { deviceId: "last", name: "Boris" },
+      { deviceId: "beyond", name: "Cyril" },
+    ],
+    [speak("beyond"), speak("d0", 5000)],
+  );
+
+  const names = await db.selectFrom("participant").select("name").execute();
+  expect(names).toEqual([{ name: "Boris" }]);
+  const spans = db.selectFrom("speakingSpan").select("startMs");
+  expect(await spans.where("deviceId", "=", "beyond").execute()).toEqual([]);
+  expect(await spans.where("deviceId", "=", "d0").execute()).toHaveLength(2);
+  await anna.ok("PUT", uploadPath(take, 0), tone());
 });
 
 test("a second person cannot record the same call, but can record another", async () => {

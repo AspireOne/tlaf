@@ -1,8 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { settings } from "@tlaf/settings";
-import { bodyLimit } from "hono/body-limit";
 
-import { AppError } from "#/shared/http/errors.ts";
 import {
   errorResponses,
   jsonBody,
@@ -119,17 +116,7 @@ export type RecordingDependencies = {
 
 /** What the browser extension calls. */
 export function createRecordingRoutes({ db, audioFiles, sessions, now }: RecordingDependencies) {
-  const router = createRouter();
-  router.use(
-    "/takes/*",
-    bodyLimit({
-      maxSize: settings.recording.maxChunkBytes,
-      onError: () => {
-        throw new AppError("invalid_request", "The upload is too large");
-      },
-    }),
-  );
-  return router
+  return createRouter()
     .openapi(startRecordingRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       const request = c.req.valid("json");

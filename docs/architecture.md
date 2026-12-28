@@ -31,7 +31,7 @@ Meet tab                     server                                 browser
 
 Jobs live in SQLite and survive a restart. A meeting has at most one waiting job of each kind.
 
-**An outage is not a failure.** While DeepSeek or the speech worker cannot be reached, is overloaded or out of credit, a job waits for as long as it takes. Only an attempt that the service took on and that went wrong counts towards `maxAttempts`, because the same audio or transcript would probably break it again.
+**An outage is not a failure.** While DeepSeek or the speech worker cannot be reached, is overloaded or out of credit, a job waits for as long as it takes. Only an attempt that the service took on and that went wrong counts towards `maxAttempts`, because the same audio or transcript would probably break it again. So does one during which the server died: the job itself may be what killed it. A server that stops in order hands its jobs back first.
 
 **Transcription runs during the call.** Each job takes one slice of every channel and then queues itself again, so meetings recorded at the same time take turns. A slice ends at a pause; speech still going on at its end waits for the next one, so no sentence is cut in half.
 
