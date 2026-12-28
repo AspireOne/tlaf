@@ -1,6 +1,7 @@
 import { CheckIcon, LinkIcon } from "lucide-react";
 import { useState, type ReactElement } from "react";
 
+import { describeShare } from "@/features/meetings/lib/share-access";
 import { $api } from "@/shared/api/client";
 import { copyText } from "@/shared/lib/copy-text";
 import { Button } from "@/shared/ui/button";
@@ -49,7 +50,11 @@ export function ShareDialog({
   /** The button that opens it. */
   trigger: ReactElement;
 }) {
-  const setAccess = $api.useMutation("put", "/api/meetings/{meetingId}/share");
+  const setAccess = $api.useMutation("put", "/api/meetings/{meetingId}/share", {
+    // One after another. Two at once could arrive the other way round, and leave a link open that
+    // its owner has just closed.
+    scope: { id: `share-${meetingId}` },
+  });
   const access = setAccess.isPending ? setAccess.variables.body.access : share.access;
 
   return (
@@ -86,10 +91,8 @@ export function ShareDialog({
             </label>
           ))}
         </RadioGroup>
-        <CopyLinkButton
-          url={share.url}
-          disabled={access === "none" && share.readers.length === 0}
-        />
+        {/* What the server has confirmed, not what was just picked. */}
+        <CopyLinkButton url={share.url} disabled={!describeShare(share).isShared} />
       </DialogContent>
     </Dialog>
   );

@@ -300,6 +300,38 @@ test("a meeting that waits for a service says that nothing is lost", async () =>
   expect(await screen.findByText(/Nic se neztratilo/u)).toBeVisible();
 });
 
+test("a link closed right after it was opened stays closed, however slow the first change is", async () => {
+  let access = SHARE.access;
+  const answers: (() => void)[] = [];
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({ ...MEETING, share: { ...SHARE, access } }),
+    ),
+    http.put("/api/meetings/{meetingId}/share", async ({ request, response }) => {
+      const body = await request.json();
+      await new Promise<void>((resolve) => answers.push(resolve));
+      ({ access } = body);
+      return response(204).empty();
+    }),
+  );
+  renderApp("/meetings/m1");
+  await userEvent.click(await screen.findByRole("button", { name: /změnit sdílení/u }));
+
+  await userEvent.click(await screen.findByRole("radio", { name: /Kdokoli s odkazem/u }));
+  expect(screen.getByRole("button", { name: "Zkopírovat odkaz" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("radio", { name: /Vypnutý/u }));
+  await waitFor(() => expect(answers).toHaveLength(1));
+  answers[0]?.();
+  // Only now does the second one leave.
+  await waitFor(() => expect(answers).toHaveLength(2));
+  answers[1]?.();
+
+  await waitFor(() => expect(access).toBe("none"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Zkopírovat odkaz" })).toBeDisabled(),
+  );
+});
+
 test("the owner adds somebody from the call, picks another by name, and removes them", async () => {
   const radim = { id: 2, name: "Radim Novotný", email: "radim@example.com" };
   const marek = { id: 3, name: "Marek Kazda", email: "marek@example.com" };
