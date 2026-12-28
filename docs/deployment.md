@@ -7,7 +7,7 @@
 
 ## On a server
 
-1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, `DEEPSEEK_API_KEY`, and the two [Google keys](#google-keys). They are only needed at run time, so in Coolify make them runtime-only. For a company, also set `GOOGLE_OAUTH_ALLOWED_DOMAIN`.
+1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, `DEEPSEEK_API_KEY`, and the two [Google keys](#google-keys). They are only needed at run time, so in Coolify make them runtime-only. For a company, also set `GOOGLE_OAUTH_ALLOWED_DOMAIN`. Fill in the [privacy policy](#privacy-policy).
 2. Point a reverse proxy with HTTPS at port 3300 of `app`. Over HTTPS the session cookie is marked secure.
 3. Start it and sign in before you tell anybody the address: the first person to do so becomes the administrator. With an allowed domain set, that has to be somebody from it. Add people from outside the allowed domain in the settings.
 
@@ -21,6 +21,18 @@ In the [Google Cloud Console](https://console.cloud.google.com), create a projec
 4. Put the client's ID and secret into `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`.
 
 There is no need to publish the app or to list test users: Tl;Af asks only for the name and the address, and [Google does not apply the limits of testing to that](https://support.google.com/cloud/answer/15549945). They are therefore no protection either. Who gets in is decided in Tl;Af.
+
+### Privacy policy
+
+The app has one at `/privacy`, open to everybody. Its text describes what the software does, so it is the same on every server. Whoever runs the server is responsible for the data on it, and the text names them: set `OPERATOR_NAME` (the company or person, with a postal address) and `OPERATOR_EMAIL` (who answers questions about personal data; the data protection officer, if you have one). Until then the page says that they are missing.
+
+Before you let people in, check that the text is true for you. The software cannot know these things:
+
+- **The legal basis.** The text relies on legitimate interest. Write down why yours outweighs the interests of the people recorded, or change the text.
+- **DeepSeek.** The text says that transcripts go to China, and that the operator provides the safeguards for that on request. You have to have them.
+- **What you add.** The logs of a reverse proxy, copies of backups elsewhere, a hosting company: tell people about them, and how long you keep them.
+
+When a change of the app makes the text wrong, change it in `web/app/shell/privacy-page.tsx` together with its date.
 
 ### The extension
 
