@@ -78,7 +78,9 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
 const logRequest: MiddlewareHandler = async (c, next) => {
   const startedAt = performance.now();
   await next();
-  const { method, path } = c.req;
+  const { method } = c.req;
+  // Whoever has the token of a shared meeting can open it.
+  const path = c.req.path.replace(/(?<=\/shared\/)[^/]+/u, "***");
   const { status } = c.res;
   const context = { method, path, status, ms: Math.round(performance.now() - startedAt) };
   // `handleError` has logged a crash with its error.

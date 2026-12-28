@@ -134,14 +134,25 @@ test("without the server, only a known account records, and the web app says who
       return account?.userId;
     });
 
-  server.intercept = (path) => (path === "/api/me" ? refusal(401, "signed_out") : null);
+  await eventually(async () => expect(await readAccount()).toBe(1));
+  // Somebody signs out or in, and the server is gone before it can say who it is now.
+  server.intercept = () => ({ status: 502 });
   await app.evaluate(() => new BroadcastChannel("account").postMessage(null));
   await eventually(async () => expect(await readAccount()).toBeUndefined());
-  server.intercept = () => ({ status: 502 });
   await bar.press("Nahrávat");
   await bar.waitFor("neví, komu by nahrávka patřila");
 
   // Somebody else signs in, which ends with a page of the app.
+  server.intercept = (path) =>
+    path === "/api/me" ? { status: 200, json: { ...USER, id: 2 } } : null;
+  await app.reload();
+  await eventually(async () => expect(await readAccount()).toBe(2));
+  // A session that ran out is noticed by whatever asks first.
+  server.intercept = (path) => (path === "/api/recordings" ? refusal(401, "signed_out") : null);
+  await bar.press("Zkusit znovu");
+  await bar.waitFor("Nejdřív se přihlaste");
+  expect(await readAccount()).toBeUndefined();
+
   server.intercept = (path) =>
     path === "/api/me" ? { status: 200, json: { ...USER, id: 2 } } : null;
   await app.reload();

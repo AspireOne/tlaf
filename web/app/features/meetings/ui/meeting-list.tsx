@@ -2,7 +2,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { SearchIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
+import { CHECK_ACCESS_MS, refetchMeetingsEvery } from "@/features/meetings/lib/polling";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
 import { Input } from "@/shared/ui/input";
@@ -23,8 +23,7 @@ const MAX_SEARCH = 200;
 export function MeetingList({ firstSteps }: { firstSteps: ReactNode }) {
   const [search, setSearch] = useState("");
   const { data: meetings, error } = $api.useQuery("get", "/api/meetings", undefined, {
-    refetchInterval: ({ state: { data } }) =>
-      data?.some((meeting) => isProcessing(meeting)) === true && POLL_MS,
+    refetchInterval: ({ state: { data } }) => refetchMeetingsEvery(data),
   });
   const words = search.trim();
   const isSearchingQuotes = words.length >= MIN_QUOTE_SEARCH;
@@ -32,7 +31,12 @@ export function MeetingList({ firstSteps }: { firstSteps: ReactNode }) {
     "get",
     "/api/transcripts/search",
     { params: { query: { words } } },
-    { enabled: isSearchingQuotes, placeholderData: keepPreviousData },
+    {
+      enabled: isSearchingQuotes,
+      placeholderData: keepPreviousData,
+      refetchInterval: ({ state: { data } }) =>
+        data?.some(({ sharedBy }) => sharedBy != null) === true && CHECK_ACCESS_MS,
+    },
   );
   const quotes = (isSearchingQuotes ? quoteSearch.data : null) ?? [];
 

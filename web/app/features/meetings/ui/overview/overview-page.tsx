@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { ArrowRightIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
-import { isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
+import { isProcessing, refetchMeetingsEvery } from "@/features/meetings/lib/polling";
 import { MeetingDays } from "@/features/meetings/ui/meeting-days";
 import { MeetingsSkeleton } from "@/features/meetings/ui/meetings-skeleton";
 import { TaskList } from "@/features/meetings/ui/task-list";
@@ -39,8 +39,7 @@ export function OverviewPage({
   firstSteps: ReactNode;
 }) {
   const { data: meetings, error } = $api.useQuery("get", "/api/meetings", undefined, {
-    refetchInterval: ({ state: { data } }) =>
-      data?.some((meeting) => isProcessing(meeting)) === true && POLL_MS,
+    refetchInterval: ({ state: { data } }) => refetchMeetingsEvery(data),
   });
   if (meetings == null) {
     return error == null ? <MeetingsSkeleton /> : <LoadError error={error} />;

@@ -18,6 +18,7 @@ const SERVER_SETTINGS = { audioDays: 30, notesModel: "deepseek-flash-high" as co
 
 beforeEach(() => apiMockServer.use(...apiDefaults()));
 afterEach(() => {
+  vi.useRealTimers();
   localStorage.clear();
   delete document.documentElement.dataset["theme"];
 });
@@ -84,9 +85,15 @@ test("saving one note preference keeps the other", async () => {
 
 test("a backup that stopped being made is pointed out", async () => {
   signInAsAdmin();
-  renderApp("/settings");
+  const overdue = /^poslední .*, měla by být/u;
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-03T12:00:00Z") });
+  const { unmount } = renderApp("/settings");
+  expect(await screen.findByText(/^poslední /u)).not.toHaveTextContent(overdue);
+  unmount();
 
-  expect(await screen.findByText(/^poslední 2\. listopadu 2026, měla by být/u)).toBeVisible();
+  vi.setSystemTime(new Date("2026-11-06T12:00:00Z"));
+  renderApp("/settings");
+  expect(await screen.findByText(overdue)).toBeVisible();
 });
 
 test("keeping audio for a shorter time deletes some now, so it asks first", async () => {

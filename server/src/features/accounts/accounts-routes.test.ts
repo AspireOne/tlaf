@@ -72,7 +72,7 @@ test("the allowed domain is the one Google vouches for, also for the first perso
 });
 
 test("an added company address is only for the company's own Google account", async () => {
-  const { signUp, createClient } = await createTestApp({ allowedDomain: COMPANY });
+  const { db, signUp, createClient } = await createTestApp({ allowedDomain: COMPANY });
   const admin = await signUp("Anna", { isAdmin: true });
   await admin.ok("POST", "/access/emails", { email: "boris@firma.cz" });
   await admin.ok("POST", "/access/emails", { email: "friend@example.org" });
@@ -82,6 +82,17 @@ test("an added company address is only for the company's own Google account", as
   expect(await signIn("former", "boris@firma.cz", null)).toBe("no_access");
   expect(await signIn("boris", "boris@firma.cz", COMPANY)).toBe("signed_in");
   expect(await signIn("friend", "friend@example.org", null)).toBe("signed_in");
+
+  // Nor does an account that is here already get a company address that way.
+  await admin.ok("POST", "/access/emails", { email: "cyril@firma.cz" });
+  expect(await signIn("friend", "cyril@firma.cz", null)).toBe("signed_in");
+  expect(await admin.ok("GET", "/access")).toMatchObject({ waiting: ["cyril@firma.cz"] });
+  await db
+    .updateTable("user")
+    .set({ googleId: null })
+    .where("email", "=", "boris@firma.cz")
+    .execute();
+  expect(await signIn("former", "boris@firma.cz", null)).toBe("no_access");
 });
 
 test("an address Google has not verified lets nobody in", async () => {

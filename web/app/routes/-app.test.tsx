@@ -319,7 +319,7 @@ test("a meeting that waits for a service says that nothing is lost", async () =>
   expect(await screen.findByText(/Nic se neztratilo/u)).toBeVisible();
 });
 
-test("a link closed right after it was opened stays closed, however slow the first change is", async () => {
+test("the access of a link changes again only once the last change is confirmed", async () => {
   let access = SHARE.access;
   const answers: (() => void)[] = [];
   apiMockServer.use(
@@ -338,17 +338,19 @@ test("a link closed right after it was opened stays closed, however slow the fir
 
   await userEvent.click(await screen.findByRole("radio", { name: /Kdokoli s odkazem/u }));
   expect(screen.getByRole("button", { name: "Zkopírovat odkaz" })).toBeDisabled();
-  await userEvent.click(screen.getByRole("radio", { name: /Vypnutý/u }));
   await waitFor(() => expect(answers).toHaveLength(1));
+  await userEvent.click(screen.getByRole("radio", { name: /Vypnutý/u }));
+  // What was not sent must not look as if it were.
+  expect(screen.getByRole("radio", { name: /Kdokoli s odkazem/u })).toBeChecked();
   answers[0]?.();
-  // Only now does the second one leave.
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Zkopírovat odkaz" })).toBeEnabled(),
+  );
+
+  await userEvent.click(screen.getByRole("radio", { name: /Vypnutý/u }));
   await waitFor(() => expect(answers).toHaveLength(2));
   answers[1]?.();
-
   await waitFor(() => expect(access).toBe("none"));
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Zkopírovat odkaz" })).toBeDisabled(),
-  );
 });
 
 test("the owner adds somebody from the call, picks another by name, and removes them", async () => {

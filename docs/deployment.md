@@ -36,7 +36,9 @@ Audio takes about 115 MB per hour of speech while a meeting is kept in full, and
 
 The app copies its database into `backups/` in the `data` volume once a day and keeps seven copies. They survive a mistake, but not the loss of the machine: **copy the folder elsewhere** too. The audio is not in them. Copying the live `tlaf.sqlite` itself can give a broken file.
 
-To go back to a copy, first put the present state aside. Without that, everything newer than the copy is lost for good: the app deletes audio that its database does not know as soon as it starts.
+To go back to a copy, first **close the app to others** at the reverse proxy. The copy brings back who could sign in and see what on that day.
+
+Then put the present state aside and start the copy. Without the first part, everything newer is lost for good: the app deletes audio that its database does not know as soon as it starts. If a command fails, do not start the app until `tlaf.sqlite` is in its place again, or it begins with an empty database and deletes all audio.
 
 ```sh
 docker compose stop app
@@ -44,8 +46,8 @@ docker compose run --rm --no-deps app sh -c 'set -e
   cd /data
   cp backups/tlaf-2026-12-24.sqlite restored.sqlite
   mkdir before-restore
-  mv tlaf.sqlite* before-restore/
   cp -al audio before-restore/audio
+  mv tlaf.sqlite* before-restore/
   mv restored.sqlite tlaf.sqlite' &&
   docker compose start app
 ```
@@ -53,7 +55,7 @@ docker compose run --rm --no-deps app sh -c 'set -e
 The audio is put aside as hard links, so that takes no time and no space. What the copy does not know is then missing from the app:
 
 - **Meetings recorded since**, with their notes and audio. Their audio is only in `before-restore`, and the app cannot add it to the restored database.
-- **Changes to people and sharing.** Somebody deactivated or removed from a meeting since has access again. Go through both before you let others in.
+- **Changes to people and sharing.** Somebody deactivated since can sign in again, so deactivate them before you open the app to others. Links closed and readers removed since are back too. Only the owner of a meeting can undo that, so tell them.
 
 If the copy was the wrong choice, this returns to the state before it, without what was recorded in between:
 

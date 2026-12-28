@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 
-import { CHECK_ACCESS_MS, isProcessing, POLL_MS } from "@/features/meetings/lib/polling";
+import { refetchMeetingsEvery } from "@/features/meetings/lib/polling";
 import { $api } from "@/shared/api/client";
 import {
   Breadcrumb,
@@ -35,13 +35,7 @@ export function MeetingPage({
     "get",
     "/api/meetings/{meetingId}",
     { params },
-    {
-      refetchInterval({ state: { data } }) {
-        if (data == null) return false;
-        if (isProcessing(data)) return POLL_MS;
-        return data.share == null && CHECK_ACCESS_MS;
-      },
-    },
+    { refetchInterval: ({ state: { data } }) => refetchMeetingsEvery(data && [data]) },
   );
   const setActionItem = $api.useMutation(
     "put",

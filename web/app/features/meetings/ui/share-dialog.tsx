@@ -50,11 +50,7 @@ export function ShareDialog({
   /** The button that opens it. */
   trigger: ReactElement;
 }) {
-  const setAccess = $api.useMutation("put", "/api/meetings/{meetingId}/share", {
-    // One after another. Two at once could arrive the other way round, and leave a link open that
-    // its owner has just closed.
-    scope: { id: `share-${meetingId}` },
-  });
+  const setAccess = $api.useMutation("put", "/api/meetings/{meetingId}/share");
   const access = setAccess.isPending ? setAccess.variables.body.access : share.access;
 
   return (
@@ -72,10 +68,14 @@ export function ShareDialog({
         <RadioGroup
           aria-labelledby="share-link-access"
           value={access}
+          // One change at a time. Two at once could arrive the other way round, and one that waits
+          // is lost with the page: either would leave a link open that its owner has just closed.
+          readOnly={setAccess.isPending}
+          aria-busy={setAccess.isPending}
           onValueChange={(value: Share["access"]) =>
             setAccess.mutate({ params: { path: { meetingId } }, body: { access: value } })
           }
-          className="gap-1"
+          className="gap-1 transition-opacity aria-busy:opacity-60"
         >
           {ACCESS.map(({ value, label, description }) => (
             <label

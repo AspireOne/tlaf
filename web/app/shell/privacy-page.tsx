@@ -25,8 +25,9 @@ export function PrivacyPage() {
       </Section>
       <Section title="Kde to je">
         <p>
-          Na tomto serveru. Tady se zvuk i přepisuje na text, takže k žádné další službě neputuje.
-          Když server neodpovídá, nahrávka čeká v prohlížeči toho, kdo nahrával.
+          Na tomto serveru. Na text zvuk přepisuje program, který k němu patří a který provozuje
+          tentýž správce, ne cizí služba. Když server neodpovídá, nahrávka čeká v prohlížeči toho,
+          kdo nahrával.
         </p>
         <p>
           O každém, kdo se přihlásil, server ukládá jméno, e-mail a číslo účtu Google. Přihlášení
@@ -49,14 +50,16 @@ export function PrivacyPage() {
       </Section>
       <Section title="Jak dlouho">
         <p>
-          Zvuk se smaže sám po počtu dní, který nastavil správce. Bez jeho zásahu je to rok. Přepis
-          a zápis zůstávají, dokud schůzku ten, kdo ji nahrál, nesmaže.
+          Zvuk se smaže sám po počtu dní, který nastavil správce. Bez jeho zásahu je to rok. Počítá
+          se od chvíle, kdy na server dorazil poslední zvuk, a co ještě není přepsané, na přepis
+          počká. Přepis a zápis zůstávají, dokud schůzku ten, kdo ji nahrál, nesmaže.
         </p>
       </Section>
       <Section title="Co udělá smazání">
         <p>
-          Smazaná schůzka hned zmizí i se zvukem, přepisem, zápisem a odkazem. S účtem, který
-          správce smaže, zmizí i všechny schůzky, které jsou v něm.
+          Smazanou schůzku hned nikdo neotevře, ani odkazem. S účtem, který správce smaže, zmizí i
+          všechny schůzky, které jsou v něm. Soubory se zvukem server maže vzápětí, a když se mu to
+          nepodaří, zkouší to znovu.
         </p>
         <p>
           Přepis a zápis zůstanou ještě v denních zálohách databáze, kterých server drží posledních{" "}

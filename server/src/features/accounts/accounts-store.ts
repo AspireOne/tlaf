@@ -30,6 +30,10 @@ export async function admit(
 ): Promise<{ userId: number } | { refusal: Refusal }> {
   const { googleId, email, name, domain } = person;
   if (!person.isEmailVerified) return { refusal: "no_access" };
+  const isFromDomain = allowedDomain != null && domain === allowedDomain;
+  // A personal Google account can keep the company address of somebody who has left. It gets
+  // nothing for that address: neither an account nor a place on the list.
+  const ownsEmail = allowedDomain == null || isFromDomain || !email.endsWith(`@${allowedDomain}`);
   return db.transaction().execute(async (trx) => {
     const known = await trx
       .selectFrom("user")
@@ -43,18 +47,14 @@ export async function admit(
         log.warn({ userId: known.id }, "The account's email now belongs to another Google account");
         return { refusal: "no_access" };
       }
+      if (known.googleId == null && !ownsEmail) return { refusal: "no_access" };
       if (known.deactivatedAt != null) return { refusal: "deactivated" };
       await trx.updateTable("user").set({ googleId }).where("id", "=", known.id).execute();
-      await followEmail(trx, known.id, email);
+      if (ownsEmail) await followEmail(trx, known.id, email);
       return { userId: known.id };
     }
 
-    const isFromDomain = allowedDomain != null && domain === allowedDomain;
-    // A personal Google account can keep the company address of somebody who has left, even when
-    // an administrator adds the address for whoever has it now.
-    if (allowedDomain != null && !isFromDomain && email.endsWith(`@${allowedDomain}`)) {
-      return { refusal: "no_access" };
-    }
+    if (!ownsEmail) return { refusal: "no_access" };
     const isFirst = !(await hasUsers(trx));
     const added = await trx
       .deleteFrom("allowedEmail")

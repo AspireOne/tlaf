@@ -145,7 +145,7 @@ export type BackgroundRequest =
   | OpenAppRequest
   | { type: "open-connection" }
   /** From the web app: it was opened, or somebody signed in or out. */
-  | { type: "check-account" }
+  | { type: "check-account"; hasChanged: boolean }
   | ConnectionRequest;
 
 /** What an address answers with. */

@@ -2,6 +2,7 @@ import { settings } from "@tlaf/settings";
 import createClient, { type Middleware } from "openapi-fetch";
 
 import { hasAccess } from "#/shared/server-address.ts";
+import { forgetAccount } from "#/shared/storage.ts";
 
 import type { components, paths } from "#generated/api-schema.ts";
 
@@ -33,7 +34,7 @@ export class NoAccessError extends Error {
 const isOurs = ({ status, headers }: Response) =>
   status === 204 || headers.get("content-type")?.startsWith("application/json") === true;
 
-const throwErrors: Middleware = {
+const throwErrors = (server: string): Middleware => ({
   async onResponse({ response }) {
     if (response.ok && isOurs(response)) return;
     const body: unknown = await response.json().catch(() => null);
@@ -42,9 +43,11 @@ const throwErrors: Middleware = {
         ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Our server's own codes.
           (body.code as ErrorCode)
         : null;
+    // Whichever request finds out: nobody may record offline for an account that is signed out.
+    if (code === "signed_out") await forgetAccount(server);
     throw new ApiError(response.status, code);
   },
-};
+});
 
 /** Signed in through the server's web app: the browser sends its cookie along. */
 export function createApi(
@@ -63,7 +66,7 @@ export function createApi(
       });
     },
   });
-  api.use(throwErrors);
+  api.use(throwErrors(server));
   return api;
 }
 

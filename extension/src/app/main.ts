@@ -14,9 +14,9 @@ function show(server: string | null): void {
   else delete dataset["tlafExtension"];
 }
 
-async function checkAccount(): Promise<void> {
+async function checkAccount(hasChanged: boolean): Promise<void> {
   try {
-    if (isOurs(await readServer())) await sendToBackground({ type: "check-account" });
+    if (isOurs(await readServer())) await sendToBackground({ type: "check-account", hasChanged });
   } catch (error) {
     // After an update of the extension, a newer copy of this script does it.
     console.warn("Could not tell the extension that the account may have changed", error);
@@ -25,7 +25,6 @@ async function checkAccount(): Promise<void> {
 
 void readServer().then(show);
 watchServer(show);
-// Signing in leads through Google, so it always ends with a page that loads anew.
-void checkAccount();
-// The web app announces it here when somebody signs out.
-new BroadcastChannel("account").addEventListener("message", () => void checkAccount());
+void checkAccount(false);
+// The web app announces it here when somebody signs in or out.
+new BroadcastChannel("account").addEventListener("message", () => void checkAccount(true));

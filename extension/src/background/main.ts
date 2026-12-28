@@ -14,7 +14,7 @@ import {
   type Upload,
 } from "#/shared/messages.ts";
 import { hasAccess } from "#/shared/server-address.ts";
-import { readServer, readUserId, saveAccount } from "#/shared/storage.ts";
+import { forgetAccount, readServer, readUserId, saveAccount } from "#/shared/storage.ts";
 
 import { ApiError, createApi, NoAccessError, startTake } from "./api-client.ts";
 import {
@@ -148,7 +148,7 @@ chrome.runtime.onMessage.addListener((request: BackgroundRequest, { tab, origin 
       void chrome.runtime.openOptionsPage();
       return false;
     case "check-account":
-      void checkAccount();
+      void checkAccount(request.hasChanged);
       return false;
     case "start-recording":
       void startRecording(request, tab?.id).then(reply);
@@ -237,9 +237,12 @@ async function readConnection(): Promise<ConnectionState> {
   };
 }
 
-async function checkAccount(): Promise<void> {
+/** Finds out who is signed in. `hasChanged`: surely not who was, even if the server cannot tell. */
+async function checkAccount(hasChanged: boolean): Promise<void> {
   const server = await readServer();
-  if (server != null) await checkServer(server);
+  if (server == null) return;
+  if (hasChanged) await forgetAccount(server);
+  await checkServer(server);
 }
 
 const isRecordingTo = (server: string) =>
@@ -360,5 +363,5 @@ async function joinOpenTabs(): Promise<void> {
   await registerAppScript(server);
   await runAppScript(server);
   // Finds out who is signed in, which an earlier version did not remember.
-  await checkAccount();
+  await checkAccount(false);
 }

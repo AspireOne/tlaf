@@ -1,13 +1,7 @@
 import { settings } from "@tlaf/settings";
 
 import { accessTo, hasAccess } from "#/shared/server-address.ts";
-import {
-  forgetAccount,
-  forgetServer,
-  readServer,
-  saveAccount,
-  saveServer,
-} from "#/shared/storage.ts";
+import { forgetServer, readServer, saveAccount, saveServer } from "#/shared/storage.ts";
 
 import { ApiError, createApi, NoAccessError } from "./api-client.ts";
 
@@ -26,10 +20,7 @@ export async function checkServer(server: string): Promise<ServerStatus> {
     return "ready";
   } catch (error) {
     if (error instanceof NoAccessError) return "no-access";
-    if (error instanceof ApiError && error.code === "signed_out") {
-      await forgetAccount();
-      return "signed-out";
-    }
+    if (error instanceof ApiError && error.code === "signed_out") return "signed-out";
     // A proxy says so when the server behind it is down.
     if (!(error instanceof ApiError) || error.status >= 500) return "offline";
     return "not-tlaf";
