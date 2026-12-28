@@ -124,6 +124,8 @@ const QuoteSchema = z
     meetingId: z.string(),
     title: z.string().nullable(),
     startedAt: z.iso.datetime(),
+    /** The owner's name, when the meeting is somebody else's. */
+    sharedBy: z.string().nullable(),
     startMs: Ms,
     speaker: z.string().nullable(),
     text: z.string(),

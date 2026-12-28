@@ -2,6 +2,7 @@ import { PlusIcon, XIcon } from "lucide-react";
 
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
+import { errorMessage } from "@/shared/api/error-message";
 import { initials } from "@/shared/lib/initials";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
@@ -26,15 +27,19 @@ export function ShareReaders({
   meetingId: string;
   readers: readonly Colleague[];
 }) {
-  const { data: colleagues } = $api.useQuery("get", "/api/meetings/{meetingId}/colleagues", {
-    params: { path: { meetingId } },
-  });
+  const { data: colleagues = [], error } = $api.useQuery(
+    "get",
+    "/api/meetings/{meetingId}/colleagues",
+    {
+      params: { path: { meetingId } },
+    },
+  );
   const add = $api.useMutation("put", "/api/meetings/{meetingId}/readers/{userId}");
   const remove = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}");
   const pathOf = ({ id: userId }: Colleague) => ({ params: { path: { meetingId, userId } } });
 
   // Somebody who uses the app alone has nobody to pick.
-  if (colleagues == null || (colleagues.length === 0 && readers.length === 0)) return null;
+  if (colleagues.length === 0 && readers.length === 0 && error == null) return null;
   const added = new Set(readers.map(({ id }) => id));
   const others = colleagues.filter(({ id }) => !added.has(id));
   const fromCall = others.filter(({ wasInCall }) => wasInCall);
@@ -46,6 +51,11 @@ export function ShareReaders({
         </h3>
         <p className="text-sm text-muted-foreground">Schůzku uvidí mezi svými, jen ke čtení.</p>
       </div>
+      {error != null && (
+        <p role="alert" className="text-sm text-destructive">
+          Seznam lidí se nepodařilo načíst. {errorMessage(error)}
+        </p>
+      )}
       <Combobox
         items={others}
         // Adds whoever is picked, and is ready for the next one.
@@ -71,13 +81,14 @@ export function ShareReaders({
       </Combobox>
       {fromCall.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          <span className="mr-0.5 text-muted-foreground">Byli na schůzce:</span>
+          <span className="mr-0.5 text-muted-foreground">Podle jména byli na schůzce:</span>
           {fromCall.map((person) => (
             <Button
               key={person.id}
               variant="outline"
               size="xs"
               aria-label={`Přidat ${person.name}`}
+              title={person.email}
               onClick={() => add.mutate(pathOf(person))}
             >
               <PlusIcon />

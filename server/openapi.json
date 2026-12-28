@@ -570,6 +570,12 @@
             "type": "string",
             "format": "date-time"
           },
+          "sharedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "startMs": {
             "type": "integer"
           },
@@ -587,6 +593,7 @@
           "meetingId",
           "title",
           "startedAt",
+          "sharedBy",
           "startMs",
           "speaker",
           "text"

@@ -630,6 +630,7 @@ export interface components {
             title: string | null;
             /** Format: date-time */
             startedAt: string;
+            sharedBy: string | null;
             startMs: number;
             speaker: string | null;
             text: string;

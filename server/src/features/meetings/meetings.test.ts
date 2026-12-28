@@ -475,7 +475,10 @@ test("somebody the owner adds has the meeting among theirs, for reading only", a
   }
   expect(await boris.ok("GET", "/meetings")).toMatchObject([{ ownerName: "Anna", share: null }]);
   expect(await boris.ok("GET", path)).toMatchObject({ ownerName: "Anna", share: null });
-  expect(await boris.ok("GET", search)).not.toEqual([]);
+  expect(await boris.ok("GET", search)).toMatchObject([{ sharedBy: "Anna" }]);
+  expect(await anna.ok("GET", search)).toMatchObject([{ sharedBy: null }]);
+  // Their link asks to sign in: it may be one of them.
+  expect((await app.createClient().send("GET", sharedPath)).status).toBe(401);
   expect(await cyril.ok("GET", search)).toEqual([]);
   expect(await boris.ok("GET", "/action-items?done=false")).toMatchObject({ items: [] });
   const attempts = [
@@ -505,8 +508,27 @@ test("a reader stops seeing the meeting when the owner removes them, or they do"
     await client.ok("DELETE", readerPath);
     expect(await boris.ok("GET", "/meetings")).toEqual([]);
     expect((await boris.send("GET", path)).status).toBe(404);
+    expect((await boris.send("GET", `${path}/audio`)).status).toBe(404);
   }
   expect(await anna.ok("GET", "/meetings")).toHaveLength(1);
+});
+
+test("the people and the link are two ways in, and closing one leaves the other", async () => {
+  const { app, anna, path, sharedPath } = await arrangeReadyMeeting();
+  const boris = await app.signUp("Boris");
+  const readerPath = `${path}/readers/${await idOf(boris)}`;
+  const statuses = async () => [
+    (await boris.send("GET", path)).status,
+    (await boris.send("GET", sharedPath)).status,
+  ];
+  await anna.ok("PUT", readerPath);
+  await anna.ok("PUT", `${path}/share`, { access: "members" });
+
+  await anna.ok("DELETE", readerPath);
+  expect(await statuses()).toEqual([404, 200]);
+  await anna.ok("PUT", readerPath);
+  await anna.ok("PUT", `${path}/share`, { access: "none" });
+  expect(await statuses()).toEqual([200, 200]);
 });
 
 test("people of the names Meet showed are suggested, and nobody without access", async () => {
@@ -534,6 +556,17 @@ test("people of the names Meet showed are suggested, and nobody without access",
     { name: "Novotný Radim", wasInCall: true },
   ]);
   expect((await anna.send("PUT", `${path}/readers/${formerId}`)).status).toBe(404);
+
+  await app.signUp("Dana");
+  await app.db
+    .updateTable("user")
+    .set({ name: "Radim Novotný" })
+    .where("name", "=", "Dana")
+    .execute();
+  expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([
+    { wasInCall: false },
+    { wasInCall: false },
+  ]);
 });
 
 test("what a deactivated colleague shared stays shared", async () => {

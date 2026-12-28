@@ -55,16 +55,28 @@ export async function requireSharedMeeting(
   const meeting = await db
     .selectFrom("meeting")
     .selectAll()
-    .select((eb) => whereReadableBy(visitorId ?? NOBODY)(eb).as("isReadable"))
+    .select((eb) => [
+      whereReadableBy(visitorId ?? NOBODY)(eb).as("isReadable"),
+      eb
+        .exists(
+          eb
+            .selectFrom("meetingReader")
+            .select("meetingReader.userId")
+            .whereRef("meetingReader.meetingId", "=", "meeting.id"),
+        )
+        .as("hasReaders"),
+    ])
     .where("shareToken", "=", shareToken)
     .executeTakeFirst();
   // The link always works for the owner and the people they added. For others it does not exist.
   if (meeting?.isReadable) return meeting;
+  if (meeting?.shareAccess === "anyone") return meeting;
+  // Signed in, this visitor may turn out to be one of the people who can read it.
+  if (visitorId == null && (meeting?.shareAccess === "members" || meeting?.hasReaders)) {
+    throw new AppError("signed_out", "Sign in to see this meeting");
+  }
   if (meeting == null || meeting.shareAccess === "none") {
     throw new AppError("not_found", "This meeting is not shared");
-  }
-  if (meeting.shareAccess === "members" && visitorId == null) {
-    throw new AppError("signed_out", "Sign in to see this meeting");
   }
   return meeting;
 }

@@ -44,7 +44,12 @@ export async function listColleagues(db: Kysely<Database>, ownerId: number, meet
     .where("meetingId", "=", meetingId)
     .execute();
   const inCall = new Set(participants.map(({ name }) => nameKey(name)));
-  return colleagues.map((user) => ({ ...user, wasInCall: inCall.has(nameKey(user.name)) }));
+  const namesakes = Map.groupBy(colleagues, ({ name }) => nameKey(name));
+  return colleagues.map((user) => {
+    const key = nameKey(user.name);
+    // Of two people with the same name, nobody can tell which one it was.
+    return { ...user, wasInCall: inCall.has(key) && namesakes.get(key)?.length === 1 };
+  });
 }
 
 /** The same for "Radim Novotný" and "Novotny Radim". */

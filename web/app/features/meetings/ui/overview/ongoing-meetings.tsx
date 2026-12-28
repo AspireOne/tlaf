@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { ProcessingSteps } from "@/features/meetings/ui/processing-steps";
+import { SharedBy } from "@/features/meetings/ui/shared-by";
 import { UNTITLED } from "@/features/meetings/ui/title-field";
 import { Waveform } from "@/features/meetings/ui/waveform";
 import { formatTime } from "@/shared/lib/format";
@@ -19,7 +20,7 @@ export function OngoingMeetings({
       aria-label="Právě probíhá"
       className="grid animate-in gap-3 fade-in slide-in-from-top-2"
     >
-      {meetings.map(({ id, title, status, startedAt }) => (
+      {meetings.map(({ id, title, status, startedAt, share, ownerName }) => (
         <Card key={id} interactive className="gap-0 py-0">
           <Link
             to="/meetings/$meetingId"
@@ -33,6 +34,7 @@ export function OngoingMeetings({
               </span>
               <span className="text-muted-foreground">Začalo v {formatTime(startedAt)}</span>
             </span>
+            {share == null && <SharedBy ownerName={ownerName} />}
             <ProcessingSteps status={status} />
           </Link>
         </Card>

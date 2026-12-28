@@ -202,7 +202,12 @@ test("without audio, timestamps are plain text and there is no player", async ()
 
 test("search finds what was said and opens the meeting at that moment", async () => {
   const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
-  const quote = { meetingId: "m1", title: "Porada týmu", startedAt: MEETING.startedAt };
+  const quote = {
+    meetingId: "m1",
+    title: "Porada týmu",
+    sharedBy: null,
+    startedAt: MEETING.startedAt,
+  };
   apiMockServer.use(
     http.get("/api/meetings", ({ response }) => response(200).json([LISTED])),
     http.get("/api/transcripts/search", ({ query, response }) =>
@@ -360,4 +365,27 @@ test("a colleague's meeting is for reading, and can be taken off the list", asyn
 
   await waitFor(() => expect(history.location.pathname).toBe("/"));
   expect(left).toHaveBeenCalledWith({ meetingId: "m1", userId: "1" });
+});
+
+test("people can be removed even when the list of colleagues does not load", async () => {
+  const removed = vi.fn();
+  const reader = { id: 2, name: "Radim Novotný", email: "radim@example.com" };
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({ ...MEETING, share: { ...SHARE, readers: [reader] } }),
+    ),
+    http.get("/api/meetings/{meetingId}/colleagues", ({ response }) =>
+      response.untyped(HttpResponse.json({ code: "internal", message: "" }, { status: 500 })),
+    ),
+    http.delete("/api/meetings/{meetingId}/readers/{userId}", ({ params, response }) => {
+      removed(params.userId);
+      return response(204).empty();
+    }),
+  );
+  renderApp("/meetings/m1");
+  await userEvent.click(await screen.findByRole("button", { name: /změnit sdílení/u }));
+
+  await userEvent.click(await screen.findByRole("button", { name: "Odebrat Radim Novotný" }));
+
+  await waitFor(() => expect(removed).toHaveBeenCalledWith("2"));
 });

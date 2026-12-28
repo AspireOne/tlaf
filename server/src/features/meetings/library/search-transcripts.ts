@@ -14,6 +14,16 @@ export async function searchTranscripts(db: Kysely<Database>, userId: number, se
     .selectFrom("segment")
     .innerJoin("meeting", "meeting.id", "segment.meetingId")
     .select(["meeting.id as meetingId", "meeting.title", "meeting.startedAt"])
+    .innerJoin("user as owner", "owner.id", "meeting.ownerId")
+    .select((eb) =>
+      eb
+        .case()
+        .when("owner.id", "=", userId)
+        .then(null)
+        .else(eb.ref("owner.name"))
+        .end()
+        .as("sharedBy"),
+    )
     .select(["segment.startMs", "segment.speaker", "segment.text"])
     .where(whereReadableBy(userId))
     .where(whereTranscribed);

@@ -26,6 +26,7 @@ export function TranscriptQuotes({ quotes, search }: { quotes: readonly Quote[];
             <h3 className="mb-2 text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{group[0]?.title ?? UNTITLED}</span>,{" "}
               {formatDay(group[0]?.startedAt ?? "")}
+              {group[0]?.sharedBy != null && `, sdílí ${group[0].sharedBy}`}
             </h3>
             <ul className="flex flex-col gap-3">
               {group.map((quote) => (

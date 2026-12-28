@@ -37,27 +37,29 @@ export function MeetingMenu({ meeting, onGone }: { meeting: Meeting; onGone: () 
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuItem
-            disabled={!hasAudio}
-            onClick={() =>
-              download(`${title ?? UNTITLED}.m4a`, { url: `/api/meetings/${meetingId}/audio` })
-            }
-          >
-            <DownloadIcon />
-            Stáhnout zvuk
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
           {share == null ? (
             <LeaveItem meetingId={meetingId} onGone={onGone} />
           ) : (
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={status === "recording"}
-              onClick={() => setDeleting(meeting)}
-            >
-              <Trash2Icon />
-              Smazat schůzku
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuItem
+                disabled={!hasAudio}
+                onClick={() =>
+                  download(`${title ?? UNTITLED}.m4a`, { url: `/api/meetings/${meetingId}/audio` })
+                }
+              >
+                <DownloadIcon />
+                Stáhnout zvuk
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={status === "recording"}
+                onClick={() => setDeleting(meeting)}
+              >
+                <Trash2Icon />
+                Smazat schůzku
+              </DropdownMenuItem>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
