@@ -213,12 +213,13 @@ export interface paths {
         };
         /** Administrators only, like everything about the server. */
         get: operations["getServerSettings"];
-        put: operations["setServerSettings"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Changes the settings it is sent and leaves the others. */
+        patch: operations["changeServerSettings"];
         trace?: never;
     };
     "/api/server/status": {
@@ -1067,7 +1068,7 @@ export interface operations {
             };
         };
     };
-    setServerSettings: {
+    changeServerSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -1076,7 +1077,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ServerSettings"];
+                "application/json": {
+                    audioDays?: number;
+                    /** @enum {string} */
+                    notesModel?: "deepseek-flash-high";
+                };
             };
         };
         responses: {

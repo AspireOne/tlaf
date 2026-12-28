@@ -1081,14 +1081,28 @@
           }
         }
       },
-      "put": {
-        "operationId": "setServerSettings",
+      "patch": {
+        "operationId": "changeServerSettings",
+        "summary": "Changes the settings it is sent and leaves the others.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ServerSettings"
+                "type": "object",
+                "properties": {
+                  "audioDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "notesModel": {
+                    "type": "string",
+                    "enum": [
+                      "deepseek-flash-high"
+                    ]
+                  }
+                }
               }
             }
           }

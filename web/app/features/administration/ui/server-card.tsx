@@ -83,7 +83,7 @@ const NOTES_MODELS = settings.summary.models.map(({ id, name }) => ({ value: id,
 function NotesModelPicker() {
   const { data } = $api.useQuery("get", "/api/server/settings");
   const id = useId();
-  const save = $api.useMutation("put", "/api/server/settings", {
+  const save = $api.useMutation("patch", "/api/server/settings", {
     onSuccess: () => toast.success("Uloženo"),
   });
   return (
@@ -94,7 +94,7 @@ function NotesModelPicker() {
         value={data?.notesModel ?? null}
         disabled={data == null || save.isPending}
         onValueChange={(notesModel) => {
-          if (data != null && notesModel != null) save.mutate({ body: { ...data, notesModel } });
+          if (notesModel != null) save.mutate({ body: { notesModel } });
         }}
       >
         <SelectTrigger id={id} aria-describedby={`${id}-hint`} className="mt-1.5 w-full sm:w-64">
@@ -120,14 +120,14 @@ function AudioDaysForm() {
   const [draft, setDraft] = useState<number | null>(null);
   const [shortening, setShortening] = useState<number | null>(null);
   const id = useId();
-  const save = $api.useMutation("put", "/api/server/settings", {
+  const save = $api.useMutation("patch", "/api/server/settings", {
     onSuccess: () => {
       setDraft(null);
       toast.success("Uloženo");
     },
   });
   const saveDays = async (audioDays: number) => {
-    if (data != null) await save.mutateAsync({ body: { ...data, audioDays } });
+    await save.mutateAsync({ body: { audioDays } });
   };
   return (
     <form

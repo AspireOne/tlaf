@@ -905,10 +905,7 @@ test("audio is deleted when it is old, the transcript and the notes stay", async
   const { app, anna, path, read } = await arrangeReadyMeeting();
   const days = 3;
   const admin = await app.signUp("Dana", { isAdmin: true });
-  await admin.ok("PUT", "/server/settings", {
-    audioDays: days,
-    notesModel: settings.summary.models[0].id,
-  });
+  await admin.ok("PATCH", "/server/settings", { audioDays: days });
   expect(await read()).toMatchObject({ audioExpiresAt: "2026-11-05T09:00:00Z" });
 
   app.advance({ hours: days * 24 });

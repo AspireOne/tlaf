@@ -12,7 +12,7 @@ test("only administrators see and change the server", async () => {
   for (const [method, path, body] of [
     ["GET", "/server/status"],
     ["GET", "/server/settings"],
-    ["PUT", "/server/settings", { audioDays: 1, notesModel }],
+    ["PATCH", "/server/settings", { audioDays: 1 }],
   ] as const) {
     expect((await member.send(method, path, body)).status).toBe(403);
   }
@@ -22,12 +22,13 @@ test("only administrators see and change the server", async () => {
   expect(await admin.ok("GET", "/server/status")).toMatchObject({
     ...{ speechWorkerReady: true, languageModelReady: false, lastBackup: null },
   });
-  for (const wrong of [
-    { audioDays: 0, notesModel },
-    { audioDays: 30, notesModel: "unknown" },
-  ]) {
-    expect((await admin.send("PUT", "/server/settings", wrong)).status).toBe(400);
+  for (const wrong of [{ audioDays: 0 }, { notesModel: "unknown" }, {}]) {
+    expect((await admin.send("PATCH", "/server/settings", wrong)).status).toBe(400);
   }
+  // What somebody else has set meanwhile stays.
+  await admin.ok("PATCH", "/server/settings", { audioDays: 30 });
+  await admin.ok("PATCH", "/server/settings", { notesModel });
+  expect(await admin.ok("GET", "/server/settings")).toEqual({ audioDays: 30, notesModel });
 });
 
 test("a model taken off the list is replaced by the first one", async () => {

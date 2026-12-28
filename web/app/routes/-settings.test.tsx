@@ -86,7 +86,7 @@ test("keeping audio for a shorter time deletes some now, so it asks first", asyn
   signInAsAdmin();
   const saved = vi.fn();
   apiMockServer.use(
-    http.put("/api/server/settings", async ({ request, response }) => {
+    http.patch("/api/server/settings", async ({ request, response }) => {
       saved(await request.json());
       return response(204).empty();
     }),
@@ -101,7 +101,7 @@ test("keeping audio for a shorter time deletes some now, so it asks first", asyn
   expect(saved).not.toHaveBeenCalled();
   await userEvent.click(within(dialog).getByRole("button", { name: "Zkrátit a smazat" }));
 
-  await waitFor(() => expect(saved.mock.calls).toEqual([[{ ...SERVER_SETTINGS, audioDays: 7 }]]));
+  await waitFor(() => expect(saved.mock.calls).toEqual([[{ audioDays: 7 }]]));
 });
 
 test("an administrator adds a person and takes them back, but cannot delete themselves", async () => {

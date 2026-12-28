@@ -50,11 +50,19 @@ const getServerSettingsRoute = createRoute({
   responses: { 200: jsonResponse(ServerSettingsSchema, "The settings."), ...errorResponses },
 });
 
-const setServerSettingsRoute = createRoute({
-  method: "put",
+const changeServerSettingsRoute = createRoute({
+  method: "patch",
   path: "/server/settings",
-  operationId: "setServerSettings",
-  request: { body: jsonBody(ServerSettingsSchema) },
+  operationId: "changeServerSettings",
+  summary: "Changes the settings it is sent and leaves the others.",
+  request: {
+    body: jsonBody(
+      ServerSettingsSchema.partial().refine(
+        (changed) => Object.keys(changed).length > 0,
+        "Nothing to change",
+      ),
+    ),
+  },
   responses: { 204: noContent, ...errorResponses },
 });
 
@@ -85,7 +93,7 @@ export function createAdministrationRoutes({
       const { audioDays, notesModel } = await readServerSettings(db);
       return c.json({ audioDays, notesModel: notesModel.id }, 200);
     })
-    .openapi(setServerSettingsRoute, async (c) => {
+    .openapi(changeServerSettingsRoute, async (c) => {
       const { id } = await sessions.requireAdmin(c);
       const changed = c.req.valid("json");
       await db.updateTable("serverSettings").set(changed).execute();
