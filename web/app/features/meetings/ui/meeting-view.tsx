@@ -53,8 +53,10 @@ export function MeetingView({
   reprocess?: { summary: ReactNode; transcript: ReactNode; retry: ReactNode };
   onToggleActionItem?: Parameters<typeof Summary>[0]["onToggle"];
 }) {
-  const { status, summary, transcript, startedAt, durationMs, hasAudio } = meeting;
-  const player = usePlayer(openAtMs ?? 0);
+  const { status, summary, transcript, startedAt, durationMs, hasAudio, audioPending } = meeting;
+  // Audio that arrives late is mixed into a new recording.
+  const isRecordingFinal = status !== "recording" && !audioPending;
+  const player = usePlayer(openAtMs ?? 0, isRecordingFinal ? durationMs : null);
   usePlayerKeys(player, hasAudio);
   const speakers = useMemo(() => listSpeakers(transcript), [transcript]);
   const onPlay = hasAudio ? player.playFrom : null;

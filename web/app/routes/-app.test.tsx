@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi, type MockInstance } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
 import { apiDefaults, LISTED, MEETING, SHARE } from "@/test/fixtures";
@@ -13,6 +13,13 @@ const error = (status: 401 | 404, code: components["schemas"]["Error"]["code"]) 
   HttpResponse.json({ code, message: "" }, { status });
 
 let play: MockInstance<HTMLMediaElement["play"]>;
+
+/** The page's player, once something was played. */
+function playedAudio(): HTMLMediaElement {
+  const audio = play.mock.contexts[0];
+  if (!(audio instanceof HTMLMediaElement)) throw new Error("Nothing was played");
+  return audio;
+}
 
 beforeEach(() => {
   // jsdom has the element, but plays nothing.
@@ -104,6 +111,54 @@ test("a timestamp plays the recording from its moment", async () => {
 
   expect(play).toHaveBeenCalledOnce();
   expect(play.mock.contexts[0]).toHaveProperty("currentTime", 65);
+});
+
+test("a recording that failed to load is loaded again on the next play", async () => {
+  renderApp("/meetings/m1");
+  const playButton = await screen.findByRole("button", { name: "Přehrát" });
+  await userEvent.click(playButton);
+  const audio = playedAudio();
+  Object.defineProperty(audio, "error", { value: { code: 2 } });
+
+  fireEvent.error(audio);
+  expect(await screen.findByText(/Nahrávku se nepodařilo načíst/u)).toBeVisible();
+  const failedSrc = audio.src;
+
+  await userEvent.click(playButton);
+  expect(audio.src).not.toBe(failedSrc);
+  expect(play).toHaveBeenCalledTimes(2);
+});
+
+test("a new recording replaces the loaded one, and playback stays where it was", async () => {
+  let meeting = { ...MEETING, audioPending: true };
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(meeting)),
+  );
+  renderApp("/meetings/m1?at=65000");
+  await userEvent.click(await screen.findByRole("button", { name: "Přehrát" }));
+  const audio = playedAudio();
+  const oldSrc = audio.src;
+
+  meeting = { ...MEETING, durationMs: 180_000 };
+  fireEvent(window, new Event("visibilitychange"));
+
+  await waitFor(() => expect(audio.src).not.toBe(oldSrc));
+  fireEvent.loadedMetadata(audio);
+  expect(audio.currentTime).toBe(65);
+});
+
+test("requests fail instead of waiting when the browser says that it is offline", async () => {
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) => response.untyped(HttpResponse.error())),
+  );
+  renderApp("/");
+  const link = await screen.findByRole("link", { name: "Porada týmu" });
+  onTestFinished(() => void fireEvent(window, new Event("online")));
+
+  fireEvent(window, new Event("offline"));
+  await userEvent.click(link);
+
+  expect(await screen.findByRole("button", { name: "Zkusit znovu" })).toBeVisible();
 });
 
 test("the owner checks an action item off", async () => {

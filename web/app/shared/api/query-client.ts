@@ -18,17 +18,23 @@ const ME = "/api/me";
  * changes show why. What was read stays on screen while the server cannot be reached, but not once
  * it refuses to give it out.
  */
-export function createQueryClient(config: QueryClientConfig = {}): QueryClient {
+export function createQueryClient({ defaultOptions }: QueryClientConfig = {}): QueryClient {
   let userId: unknown = null;
   const client: QueryClient = new QueryClient({
     defaultOptions: {
+      // Tries even when the browser says that it is offline: the server may run on this computer.
+      // Otherwise requests would wait silently instead of failing.
+      mutations: { networkMode: "always", ...defaultOptions?.mutations },
       queries: {
+        networkMode: "always",
+        // Off by default in this mode.
+        refetchOnReconnect: true,
         // Asking again only helps when the server was not reached.
         retry: (failures, error) =>
           error instanceof ApiError && error.code === "unreachable" && failures < MAX_RETRIES,
+        ...defaultOptions?.queries,
       },
     },
-    ...config,
     queryCache: new QueryCache({
       onSuccess(data, { queryKey }) {
         if (queryKey[1] !== ME || typeof data !== "object" || data == null || !("id" in data))

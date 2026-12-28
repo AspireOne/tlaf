@@ -1,22 +1,46 @@
-import { useCallback, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { toast } from "sonner";
 
 const RATES = [1, 1.25, 1.5, 1.75, 2] as const;
 
 /** The speed carries over to the next recording. */
 const RATE_KEY = "playback-rate";
 
+/** One message, however many attempts fail. */
+const ERROR_TOAST = "playback-error";
+
 const readRate = (): number =>
   RATES.find((option) => String(option) === localStorage.getItem(RATE_KEY)) ?? RATES[0];
 
-/** The state of the page's one `<audio>` element, which gets `audioProps`. It waits at `startMs`. */
-export function usePlayer(startMs: number) {
+/** Whether it does nothing until it loads again. After a failed jump, Chromium sometimes reports no
+ * error and waits for data without asking for any. */
+const isStuck = (audio: HTMLAudioElement): boolean =>
+  audio.error != null || (audio.seeking && audio.networkState === HTMLMediaElement.NETWORK_IDLE);
+
+/** From an address of its own: browsers would join what they kept of the old recording with the new. */
+function loadAgain(audio: HTMLAudioElement): void {
+  const url = new URL(audio.src);
+  url.searchParams.set("loaded", String(Date.now()));
+  audio.src = url.href;
+}
+
+/**
+ * The state of the page's one `<audio>` element, which gets `audioProps`. It waits at `startMs`.
+ *
+ * The recording can be replaced at the same address. `version` changes with it, and is null while a
+ * new one is being made.
+ */
+export function usePlayer(startMs: number, version: number | null) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  /** Where to go on once the recording has loaded, for the first time or again. */
+  const positionMs = useRef(startMs);
   const [currentMs, setCurrentMs] = useState(startMs);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rate, setRate] = useState(readRate);
 
   const seek = useCallback((ms: number) => {
-    if (audioRef.current != null) audioRef.current.currentTime = Math.max(0, ms) / 1000;
+    positionMs.current = Math.max(0, ms);
+    if (audioRef.current != null) audioRef.current.currentTime = positionMs.current / 1000;
   }, []);
 
   const play = useCallback(() => {
@@ -24,28 +48,54 @@ export function usePlayer(startMs: number) {
     void audioRef.current?.play().catch(() => undefined);
   }, []);
 
+  const revive = useCallback(() => {
+    if (audioRef.current != null && isStuck(audioRef.current)) loadAgain(audioRef.current);
+  }, []);
+
   /** Stable, because every line of the transcript gets it. */
   const playFrom = useCallback(
     (ms: number) => {
+      // Before the jump, which looks the same as being stuck until its data is asked for.
+      revive();
       seek(ms);
       play();
     },
-    [seek, play],
+    [revive, seek, play],
   );
 
-  const readTime: ComponentProps<"audio">["onTimeUpdate"] = ({ currentTarget }) =>
-    setCurrentMs(currentTarget.currentTime * 1000);
+  const loadedVersion = useRef(version);
+  useEffect(() => {
+    if (loadedVersion.current === version) return;
+    loadedVersion.current = version;
+    const audio = audioRef.current;
+    if (version == null || audio == null) return;
+    const wasPlaying = !audio.paused && audio.error == null;
+    loadAgain(audio);
+    if (wasPlaying) play();
+  }, [version, play]);
+
+  const readTime: ComponentProps<"audio">["onTimeUpdate"] = ({ currentTarget }) => {
+    // Loading again starts at zero, which is not where the listener was.
+    if (currentTarget.readyState === HTMLMediaElement.HAVE_NOTHING) return;
+    positionMs.current = currentTarget.currentTime * 1000;
+    setCurrentMs(positionMs.current);
+  };
   const audioProps: ComponentProps<"audio"> = {
     ref: audioRef,
     onLoadedMetadata: ({ currentTarget }) => {
       currentTarget.playbackRate = readRate();
-      // Not over a jump somebody made before the recording loaded.
-      if (currentTarget.currentTime === 0) currentTarget.currentTime = startMs / 1000;
+      currentTarget.currentTime = positionMs.current / 1000;
     },
     onTimeUpdate: readTime,
     onSeeking: readTime,
     onPlay: () => setIsPlaying(true),
     onPause: () => setIsPlaying(false),
+    // Loading again stops the recording without a pause.
+    onEmptied: () => setIsPlaying(false),
+    onError: () => {
+      setIsPlaying(false);
+      toast.error("Nahrávku se nepodařilo načíst. Zkuste ji pustit znovu.", { id: ERROR_TOAST });
+    },
   };
 
   return {
@@ -57,7 +107,14 @@ export function usePlayer(startMs: number) {
     seek,
     /** Jumps to a moment and plays. */
     playFrom,
-    toggle: () => (isPlaying ? audioRef.current?.pause() : play()),
+    toggle: () => {
+      if (isPlaying) {
+        audioRef.current?.pause();
+        return;
+      }
+      revive();
+      play();
+    },
     nextRate: () => {
       const next = RATES[(RATES.findIndex((option) => option === rate) + 1) % RATES.length] ?? 1;
       setRate(next);
