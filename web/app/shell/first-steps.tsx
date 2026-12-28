@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
 
@@ -19,7 +20,11 @@ export function FirstSteps() {
         <h1 className="text-3xl font-bold text-balance sm:text-4xl">Nahrajte svůj první hovor</h1>
         <p className="mt-3 text-lg text-pretty text-muted-foreground">
           Tl;Af nahrává přímo z karty s hovorem, takže se do něj nepřipojuje žádný robot. O
-          nahrávání proto řekněte ostatním sami.
+          nahrávání proto řekněte ostatním sami. Zvuk zůstane na tomto serveru, ale přepis se jmény
+          mluvčích se pošle službě DeepSeek, která z něj napíše zápis.{" "}
+          <Link to="/privacy" className="font-medium text-link underline-offset-4 hover:underline">
+            Co se s nahrávkou děje
+          </Link>
         </p>
       </header>
       <ol className="flex flex-col gap-4">

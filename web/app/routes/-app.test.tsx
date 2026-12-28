@@ -32,6 +32,17 @@ test("somebody signed out is led to Google, with the way back", async () => {
   );
 });
 
+test("somebody without an account can read what happens to recordings", async () => {
+  apiMockServer.use(
+    http.get("/api/me", ({ response }) => response.untyped(error(401, "signed_out")())),
+  );
+  renderApp("/sign-in");
+
+  await userEvent.click(await screen.findByRole("link", { name: "Co se děje s nahrávkami" }));
+
+  expect(await screen.findByRole("heading", { name: "Co se posílá do DeepSeeku" })).toBeVisible();
+});
+
 test("coming back from Google leads on to the page somebody wanted", async () => {
   const { history } = renderApp("/sign-in?next=%2Fmeetings%2Fm1&result=signed_in");
 

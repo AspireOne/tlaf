@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 
 import { buttonVariants } from "@/shared/ui/button";
@@ -32,6 +33,12 @@ export function SignInCard({ next, refusal }: { next: string; refusal: SignInRef
         <GoogleLogo />
         Přihlásit se přes Google
       </a>
+      <Link
+        to="/privacy"
+        className="mt-6 inline-block text-sm font-medium text-link underline-offset-4 hover:underline"
+      >
+        Co se děje s nahrávkami
+      </Link>
     </AuthCard>
   );
 }
