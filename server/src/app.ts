@@ -78,13 +78,15 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
   return app;
 }
 
+/** A request's path for the log. Whoever has the token of a shared meeting can open it. */
+const pathToLog = (path: string) => path.replace(/(?<=\/shared\/)[^/]+/u, "***");
+
 /** Changes are info and refusals warn. Reads and the recorder's steady uploads are debug. */
 const logRequest: MiddlewareHandler = async (c, next) => {
   const startedAt = performance.now();
   await next();
   const { method } = c.req;
-  // Whoever has the token of a shared meeting can open it.
-  const path = c.req.path.replace(/(?<=\/shared\/)[^/]+/u, "***");
+  const path = pathToLog(c.req.path);
   const { status } = c.res;
   const context = { method, path, status, ms: Math.round(performance.now() - startedAt) };
   // `handleError` has logged a crash with its error.
@@ -121,6 +123,7 @@ const handleError: ErrorHandler = (error, c) => {
   if (error instanceof HTTPException) {
     return c.json({ code: "invalid_request", message: error.message }, error.status);
   }
-  log.error({ err: error, method: c.req.method, path: c.req.path }, "Unhandled request error");
+  const { method, path } = c.req;
+  log.error({ err: error, method, path: pathToLog(path) }, "Unhandled request error");
   return c.json({ code: "internal", message: "Internal server error" }, 500);
 };
