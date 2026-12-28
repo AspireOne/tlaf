@@ -9,13 +9,15 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { SegmentedControl } from "@/shared/ui/segmented-control";
 import { SettingsSection } from "@/shared/ui/settings-section";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 const REFRESH_MS = 30_000;
 /** A few long meetings with several people fill this much. */
 const LOW_DISK_BYTES = 5_000_000_000;
+/** The server makes one a day, by the date in UTC. Yesterday's can still be the newest. */
+const BACKUP_OVERDUE_MS = 2 * 24 * 60 * 60 * 1000;
 
 /** Whether the server has all it needs, and what administrators can change about it. */
 export function ServerCard() {
@@ -25,7 +27,7 @@ export function ServerCard() {
       description="Když některá služba neodpovídá, nahrávky počkají a zpracují se samy, až bude zpátky."
     >
       <ServerStatus />
-      <NotesModelPicker />
+      <NotesModel />
       <AudioDaysForm />
     </SettingsSection>
   );
@@ -49,12 +51,16 @@ function ServerStatus() {
       <StatusRow label="Místo na disku" isOk={data.freeDiskBytes > LOW_DISK_BYTES}>
         volných {formatGigabytes(data.freeDiskBytes)} z {formatGigabytes(data.totalDiskBytes)}
       </StatusRow>
-      <StatusRow label="Záloha databáze" isOk={lastBackup != null}>
+      <StatusRow label="Záloha databáze" isOk={lastBackup != null && !isOverdue(lastBackup)}>
         {lastBackup == null ? "zatím žádná" : `poslední ${formatDate(lastBackup)}`}
+        {lastBackup != null && isOverdue(lastBackup) && ", měla by být každý den"}
       </StatusRow>
     </ul>
   );
 }
+
+const isOverdue = (backup: string, now = Date.now()) =>
+  now - new Date(backup).getTime() > BACKUP_OVERDUE_MS;
 
 function StatusRow({
   label,
@@ -80,37 +86,31 @@ function StatusRow({
 
 const NOTES_MODELS = settings.summary.models.map(({ id, name }) => ({ value: id, label: name }));
 
-function NotesModelPicker() {
+function NotesModel() {
   const { data } = $api.useQuery("get", "/api/server/settings");
-  const id = useId();
   const save = $api.useMutation("patch", "/api/server/settings", {
     onSuccess: () => toast.success("Uloženo"),
   });
+  const model = NOTES_MODELS.find(({ value }) => value === data?.notesModel);
   return (
     <div className="mt-5">
-      <Label htmlFor={id}>Model, který píše zápisy</Label>
-      <Select
-        items={NOTES_MODELS}
-        value={data?.notesModel ?? null}
-        disabled={data == null || save.isPending}
-        onValueChange={(notesModel) => {
-          if (notesModel != null) save.mutate({ body: { notesModel } });
-        }}
-      >
-        <SelectTrigger id={id} aria-describedby={`${id}-hint`} className="mt-1.5 w-full sm:w-64">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {NOTES_MODELS.map(({ value, label }) => (
-            <SelectItem key={value} value={value}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <p id={`${id}-hint`} className="mt-1.5 text-sm text-muted-foreground">
-        Platí pro nové a přegenerované zápisy.
-      </p>
+      <p className="text-sm font-medium">Model, který píše zápisy</p>
+      {NOTES_MODELS.length === 1 || model == null ? (
+        <p className="mt-1.5">{model?.label ?? "…"}</p>
+      ) : (
+        <>
+          <SegmentedControl
+            label="Model, který píše zápisy"
+            className="mt-1.5"
+            options={NOTES_MODELS}
+            value={save.isPending ? (save.variables.body.notesModel ?? model.value) : model.value}
+            onValueChange={(notesModel) => save.mutate({ body: { notesModel } })}
+          />
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Platí pro nové a přegenerované zápisy.
+          </p>
+        </>
+      )}
     </div>
   );
 }

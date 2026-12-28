@@ -582,16 +582,9 @@ test("people of the names Meet showed are suggested, and nobody without access",
   ]);
   expect((await anna.send("PUT", `${path}/readers/${formerId}`)).status).toBe(404);
 
-  await app.signUp("Dana");
-  await app.db
-    .updateTable("user")
-    .set({ name: "Radim Novotný" })
-    .where("name", "=", "Dana")
-    .execute();
-  expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([
-    { wasInCall: false },
-    { wasInCall: false },
-  ]);
+  // It may have been the owner whom Meet showed under that name.
+  await anna.ok("PUT", "/me/name", { name: "Radim Novotný" });
+  expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([{ wasInCall: false }]);
 });
 
 test("what a deactivated colleague shared stays shared", async () => {

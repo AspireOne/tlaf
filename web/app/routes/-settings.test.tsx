@@ -82,6 +82,13 @@ test("saving one note preference keeps the other", async () => {
   );
 });
 
+test("a backup that stopped being made is pointed out", async () => {
+  signInAsAdmin();
+  renderApp("/settings");
+
+  expect(await screen.findByText(/^poslední 2\. listopadu 2026, měla by být/u)).toBeVisible();
+});
+
 test("keeping audio for a shorter time deletes some now, so it asks first", async () => {
   signInAsAdmin();
   const saved = vi.fn();

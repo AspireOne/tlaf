@@ -31,11 +31,9 @@ export async function readersOf(db: Kysely<Database>, meetingIds: readonly strin
 
 /** Everybody a meeting can be shared with, and whether the call seems to have had them in it. */
 export async function listColleagues(db: Kysely<Database>, ownerId: number, meetingId: string) {
-  const colleagues = await db
+  const people = await db
     .selectFrom("user")
-    .select(["id", "name", "email"])
-    .where("id", "!=", ownerId)
-    .where("deactivatedAt", "is", null)
+    .select(["id", "name", "email", "deactivatedAt"])
     .orderBy("name")
     .execute();
   const participants = await db
@@ -44,12 +42,15 @@ export async function listColleagues(db: Kysely<Database>, ownerId: number, meet
     .where("meetingId", "=", meetingId)
     .execute();
   const inCall = new Set(participants.map(({ name }) => nameKey(name)));
-  const namesakes = Map.groupBy(colleagues, ({ name }) => nameKey(name));
-  return colleagues.map((user) => {
-    const key = nameKey(user.name);
-    // Of two people with the same name, nobody can tell which one it was.
-    return { ...user, wasInCall: inCall.has(key) && namesakes.get(key)?.length === 1 };
-  });
+  const namesakes = Map.groupBy(people, ({ name }) => nameKey(name));
+  return people
+    .filter(({ id, deactivatedAt }) => id !== ownerId && deactivatedAt == null)
+    .map(({ id, name, email }) => {
+      const key = nameKey(name);
+      // Of two people with the same name, nobody can tell which one it was. One of them may well
+      // be the owner, whom Meet shows too.
+      return { id, name, email, wasInCall: inCall.has(key) && namesakes.get(key)?.length === 1 };
+    });
 }
 
 /** The same for "Radim Novotný" and "Novotny Radim". */

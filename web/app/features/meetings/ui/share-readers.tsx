@@ -68,7 +68,8 @@ export function ShareReaders({
         <ComboboxInput aria-label="Přidat člověka" placeholder="Přidat člověka" />
         <ComboboxContent>
           <ComboboxEmpty>
-            Nikdo takový tu není. Kdo se ještě nepřihlásil, tomu pošlete odkaz.
+            Nikdo takový tu není. Přidat jde jen toho, kdo se už do Tl;Af přihlásil. Ostatním
+            povolte odkaz níže.
           </ComboboxEmpty>
           <ComboboxList>
             {(person: Colleague) => (
