@@ -9,6 +9,7 @@ import { ProcessingSteps } from "./processing-steps";
 import { Waveform } from "./waveform";
 
 import type { components } from "@generated/api/schema";
+import type { ReactNode } from "react";
 
 type Meeting = components["schemas"]["MeetingContent"];
 
@@ -18,7 +19,7 @@ const FAILED_STEP = {
 };
 
 /** What stands in for the summary until there is one. */
-export function ProcessingNotice({ meeting }: { meeting: Meeting }) {
+export function ProcessingNotice({ meeting, retry }: { meeting: Meeting; retry?: ReactNode }) {
   const { status, durationMs, transcribedMs, transcript, waitsForService } = meeting;
   if (waitsForService && status !== "recording") {
     return (
@@ -63,13 +64,14 @@ export function ProcessingNotice({ meeting }: { meeting: Meeting }) {
           variant="destructive"
           icon={<TriangleAlertIcon />}
           title={transcript.length > 0 ? FAILED_STEP.summary : FAILED_STEP.transcript}
+          action={retry}
         >
-          V nabídce schůzky můžete zpracování spustit znovu.
+          Během zpracování se něco pokazilo.
         </Notice>
       );
     case "ready":
       return (
-        <Notice role="status" icon={<MicOffIcon />} title="V nahrávce nikdo nemluví">
+        <Notice role="status" icon={<MicOffIcon />} title="V nahrávce nikdo nemluví" action={retry}>
           Není z čeho připravit přepis ani zápis.
         </Notice>
       );
@@ -84,7 +86,7 @@ function OnTheWay({
 }: {
   title: string;
   status: Meeting["status"];
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <Card className="animate-in text-base fade-in">

@@ -37,6 +37,7 @@ export function MeetingView({
   openAtMs = null,
   title,
   actions,
+  reprocess,
   onToggleActionItem = null,
 }: {
   meeting: Meeting;
@@ -45,6 +46,8 @@ export function MeetingView({
   openAtMs?: number | null;
   title: ReactNode;
   actions?: ReactNode;
+  /** Buttons that make the parts of the meeting again, for its owner. */
+  reprocess?: { summary: ReactNode; transcript: ReactNode; retry: ReactNode };
   onToggleActionItem?: Parameters<typeof Summary>[0]["onToggle"];
 }) {
   const { status, summary, transcript, startedAt, durationMs, hasAudio } = meeting;
@@ -94,7 +97,9 @@ export function MeetingView({
               hasTranscript && phoneView !== "notes" && "max-lg:hidden",
             )}
           >
-            {(status !== "ready" || summary == null) && <ProcessingNotice meeting={meeting} />}
+            {(status !== "ready" || summary == null) && (
+              <ProcessingNotice meeting={meeting} retry={reprocess?.retry} />
+            )}
             {/* After a failure, the previous notes are better than none. */}
             {summary != null && (status === "ready" || status === "failed") && (
               <Card className="gap-0 pt-0 text-base lg:[--card-spacing:--spacing(8)]">
@@ -102,6 +107,7 @@ export function MeetingView({
                   title="Zápis"
                   fileName={`${name}.md`}
                   toText={() => summaryToMarkdown(name, summary)}
+                  action={reprocess?.summary}
                 />
                 <CardContent className="pt-(--card-spacing)">
                   <Summary summary={summary} onPlay={onPlay} onToggle={onToggleActionItem} />
@@ -123,6 +129,7 @@ export function MeetingView({
                   title="Přepis"
                   fileName={`${name}.txt`}
                   toText={() => transcriptToText(name, transcript)}
+                  action={reprocess?.transcript}
                 />
                 <Transcript
                   blocks={transcript}

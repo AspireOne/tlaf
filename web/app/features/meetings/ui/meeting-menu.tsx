@@ -1,4 +1,4 @@
-import { DownloadIcon, EllipsisIcon, RefreshCwIcon, SparklesIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { $api } from "@/shared/api/client";
@@ -19,41 +19,10 @@ import type { components } from "@generated/api/schema";
 
 type Meeting = components["schemas"]["OwnMeeting"];
 
-type Action = "summary" | "transcript" | "delete";
-
-const CONFIRMATIONS: Record<Action, { title: string; description: string; confirmLabel: string }> =
-  {
-    summary: {
-      title: "Vytvořit zápis znovu?",
-      description: "Nový zápis nahradí současný i s úkoly, včetně těch odškrtnutých.",
-      confirmLabel: "Vytvořit znovu",
-    },
-    transcript: {
-      title: "Přepsat nahrávku znovu?",
-      description: "Nahradí se přepis i zápis s úkoly, včetně těch odškrtnutých.",
-      confirmLabel: "Přepsat znovu",
-    },
-    delete: {
-      title: "Smazat schůzku?",
-      description:
-        "Smaže se nahrávka, přepis i zápis. Sdílený odkaz přestane fungovat. Nejde to vrátit.",
-      confirmLabel: "Smazat",
-    },
-  };
-
 export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDeleted: () => void }) {
-  const { id: meetingId, title, status, summary, transcript, hasAudio, audioDeleted } = meeting;
-  const [confirming, setConfirming] = useState<Action | null>(null);
-  const reprocess = $api.useMutation("post", "/api/meetings/{meetingId}/reprocess");
+  const { id: meetingId, title, status, hasAudio } = meeting;
+  const [deleting, setDeleting] = useState<Meeting | null>(null);
   const remove = $api.useMutation("delete", "/api/meetings/{meetingId}");
-  const params = { path: { meetingId } };
-  const isProcessed = status === "ready" || status === "failed";
-
-  const run: Record<Action, () => Promise<unknown>> = {
-    summary: () => reprocess.mutateAsync({ params, body: { from: "summary" } }),
-    transcript: () => reprocess.mutateAsync({ params, body: { from: "transcript" } }),
-    delete: () => remove.mutateAsync({ params }).then(onDeleted),
-  };
 
   return (
     <>
@@ -77,24 +46,9 @@ export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDelete
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            disabled={!isProcessed || transcript.length === 0}
-            onClick={() => (summary == null ? void run.summary() : setConfirming("summary"))}
-          >
-            <SparklesIcon />
-            Vytvořit zápis znovu
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!isProcessed || audioDeleted}
-            onClick={() => (summary == null ? void run.transcript() : setConfirming("transcript"))}
-          >
-            <RefreshCwIcon />
-            Přepsat nahrávku znovu
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
             variant="destructive"
             disabled={status === "recording"}
-            onClick={() => setConfirming("delete")}
+            onClick={() => setDeleting(meeting)}
           >
             <Trash2Icon />
             Smazat schůzku
@@ -102,12 +56,12 @@ export function MeetingMenu({ meeting, onDeleted }: { meeting: Meeting; onDelete
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmDialog
-        target={confirming}
-        onClose={() => setConfirming(null)}
-        title={(action) => CONFIRMATIONS[action].title}
-        description={(action) => CONFIRMATIONS[action].description}
-        confirmLabel={(action) => CONFIRMATIONS[action].confirmLabel}
-        onConfirm={(action) => run[action]()}
+        target={deleting}
+        onClose={() => setDeleting(null)}
+        title={() => "Smazat schůzku?"}
+        description="Smaže se nahrávka, přepis i zápis. Sdílený odkaz přestane fungovat. Nejde to vrátit."
+        confirmLabel="Smazat"
+        onConfirm={() => remove.mutateAsync({ params: { path: { meetingId } } }).then(onDeleted)}
       />
     </>
   );

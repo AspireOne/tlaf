@@ -7,6 +7,7 @@ import { PageSpinner } from "@/shared/ui/page-spinner";
 
 import { MeetingMenu } from "./meeting-menu";
 import { MeetingView } from "./meeting-view";
+import { ReprocessButton, RetryButton } from "./reprocess-button";
 import { ShareControl } from "./share-control";
 import { TitleField } from "./title-field";
 
@@ -47,6 +48,11 @@ export function OwnMeetingPage({
             <MeetingMenu meeting={meeting} onDeleted={() => void navigate({ to: "/" })} />
           </div>
         }
+        reprocess={{
+          summary: <ReprocessButton meeting={meeting} part="summary" />,
+          transcript: <ReprocessButton meeting={meeting} part="transcript" />,
+          retry: <RetryButton meeting={meeting} />,
+        }}
         onToggleActionItem={({ id, done }) =>
           setActionItem.mutate({
             params: { path: { meetingId, actionItemId: id } },

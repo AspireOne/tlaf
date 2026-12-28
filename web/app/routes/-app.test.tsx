@@ -254,13 +254,30 @@ test("rewriting the notes replaces checked tasks, so it asks first", async () =>
   );
   renderApp("/meetings/m1");
 
-  await userEvent.click(await screen.findByRole("button", { name: "Další možnosti" }));
-  await userEvent.click(await screen.findByRole("menuitem", { name: "Vytvořit zápis znovu" }));
-  const dialog = await screen.findByRole("dialog", { name: "Vytvořit zápis znovu?" });
+  await userEvent.click(await screen.findByRole("button", { name: "Přegenerovat zápis" }));
+  const dialog = await screen.findByRole("dialog", { name: "Přegenerovat zápis?" });
   expect(started).not.toHaveBeenCalled();
-  await userEvent.click(within(dialog).getByRole("button", { name: "Vytvořit znovu" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Přegenerovat" }));
 
   await waitFor(() => expect(started.mock.calls).toEqual([[{ from: "summary" }]]));
+});
+
+test("a recording that could not be transcribed can be tried again", async () => {
+  const started = vi.fn();
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({ ...MEETING, status: "failed", transcript: [], summary: null }),
+    ),
+    http.post("/api/meetings/{meetingId}/reprocess", async ({ request, response }) => {
+      started(await request.json());
+      return response(204).empty();
+    }),
+  );
+  renderApp("/meetings/m1");
+
+  await userEvent.click(await screen.findByRole("button", { name: "Zkusit znovu" }));
+
+  await waitFor(() => expect(started.mock.calls).toEqual([[{ from: "transcript" }]]));
 });
 
 test("a meeting that waits for a service says that nothing is lost", async () => {
