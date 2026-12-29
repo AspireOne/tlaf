@@ -44,7 +44,7 @@ Google's reviewers have to try the extension with a server, and a shared Google 
 1. Set `REVIEWER_TOKEN` on the server to the output of `openssl rand -hex 32`. In Coolify, make it runtime-only.
 2. Put `PUBLIC_URL` followed by `/api/session/reviewer?token=` and the token into the test instructions in the store's dashboard. Keep it out of the repository.
 
-Every new version is reviewed, so leave the link on. When it leaks, change the token in both places **and deactivate the account** in the settings: a new token does not end sessions that are already open. Activate the account again afterwards.
+Every new version is reviewed, so leave the link on. When it leaks, change the token in both places **and deactivate the account** under _Lidé_ (people): a new token does not end sessions that are already open. Activate the account again afterwards.
 
 ## A fork
 

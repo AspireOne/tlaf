@@ -1,6 +1,8 @@
+import { z } from "@hono/zod-openapi";
+
 import { toSearchText } from "#/features/meetings/search-text.ts";
 
-import { whereReadableBy } from "./meeting-readers.ts";
+import { whereReadableBy, whereSharedBetween } from "./meeting-readers.ts";
 import { whereTranscribed } from "./meeting-store.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
@@ -8,8 +10,18 @@ import type { Kysely } from "kysely";
 
 const MAX_QUOTES = 50;
 
+export const TranscriptSearchSchema = z.object({
+  words: z.string().trim().min(1).max(200),
+  /** Only in meetings that the one who searches and this person share with each other. */
+  person: z.coerce.number().int().positive().optional(),
+});
+
 /** What was said in the meetings this person may read with all of these words, newest meetings first. */
-export async function searchTranscripts(db: Kysely<Database>, userId: number, search: string) {
+export async function searchTranscripts(
+  db: Kysely<Database>,
+  userId: number,
+  { words, person }: z.infer<typeof TranscriptSearchSchema>,
+) {
   let query = db
     .selectFrom("segment")
     .innerJoin("meeting", "meeting.id", "segment.meetingId")
@@ -27,7 +39,8 @@ export async function searchTranscripts(db: Kysely<Database>, userId: number, se
     .select(["segment.startMs", "segment.speaker", "segment.text"])
     .where(whereReadableBy(userId))
     .where(whereTranscribed);
-  for (const word of toSearchText(search).split(/\s+/u)) {
+  if (person != null) query = query.where(whereSharedBetween(userId, person));
+  for (const word of toSearchText(words).split(/\s+/u)) {
     query = query.where((eb) => eb(eb.fn("instr", ["segment.searchText", eb.val(word)]), ">", 0));
   }
   return query

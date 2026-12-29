@@ -40,6 +40,7 @@ export const MEETING: Schemas["Meeting"] = {
     ],
     topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", atMs: 65_000 }] }],
   },
+  ownerId: USER.id,
   ownerName: "Anna Nová",
   share: SHARE,
   transcriptionModel: "fluid-speech-pro",

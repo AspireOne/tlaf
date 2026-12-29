@@ -17,6 +17,20 @@ export const whereReadableBy = (userId: number) => (eb: ExpressionBuilder<Databa
     ),
   ]);
 
+/** For queries: one of the two people recorded the meeting and added the other. */
+export const whereSharedBetween =
+  (userId: number, personId: number) => (eb: ExpressionBuilder<Database, "meeting">) =>
+    eb.and([
+      eb("meeting.ownerId", "in", [userId, personId]),
+      eb.exists(
+        eb
+          .selectFrom("meetingReader")
+          .select("meetingReader.userId")
+          .whereRef("meetingReader.meetingId", "=", "meeting.id")
+          .where("meetingReader.userId", "in", [userId, personId]),
+      ),
+    ]);
+
 /** For queries: the meeting's owner added somebody. */
 export const hasReaders = (eb: ExpressionBuilder<Database, "meeting">) =>
   eb.exists(

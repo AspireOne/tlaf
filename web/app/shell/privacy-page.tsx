@@ -14,7 +14,7 @@ import type { components } from "@generated/api/schema";
 import type { ReactNode } from "react";
 
 /** Change it with every change of what the text says. */
-const LAST_CHANGED = "2026-12-28";
+const LAST_CHANGED = "2026-12-29";
 
 const DEEPSEEK_POLICY_URL = "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html";
 const GOOGLE_POLICY_URL = "https://policies.google.com/privacy?hl=cs";
@@ -44,8 +44,9 @@ export function PrivacyPage() {
         </p>
         <p>
           <strong>O lidech s účtem:</strong> jméno, e-mail, číslo účtu Google, adresa profilové
-          fotky, doba platnosti přihlášení, slovníček a vlastní pokyny k zápisům. Než se člověk
-          poprvé přihlásí, může tu být uložený jeho e-mail, který přidal správce.
+          fotky, datum prvního přihlášení, doba platnosti přihlášení, slovníček a vlastní pokyny k
+          zápisům. Než se člověk poprvé přihlásí, může tu být uložený jeho e-mail, který přidal
+          správce.
         </p>
         <p>
           <strong>V provozních záznamech serveru:</strong> čísla účtů a schůzek, co se s nimi dělo,
@@ -89,6 +90,10 @@ export function PrivacyPage() {
           Schůzku vidí ten, kdo ji nahrál, a lidé, které k ní přidal. Může ji také zpřístupnit
           odkazem, a to buď všem s účtem na tomto serveru, nebo komukoli. Kdo schůzku vidí, může si
           přečíst zápis i přepis a pustit zvuk.
+        </p>
+        <p>
+          Kdo má na tomto serveru účet, vidí jméno, e-mail, profilovou fotku a datum prvního
+          přihlášení ostatních lidí s účtem a to, kdo z nich je správce.
         </p>
         <p>
           Správci v aplikaci cizí schůzky neotevřou. Kdo se stará o samotný server, má ale přístup k

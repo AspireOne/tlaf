@@ -1,6 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { cn } from "cn";
-import { NotebookPenIcon, PuzzleIcon, ServerIcon, UserIcon, UsersIcon } from "lucide-react";
+import { NotebookPenIcon, PuzzleIcon, ServerIcon, UserIcon } from "lucide-react";
 
 import { buttonVariants } from "@/shared/ui/button";
 
@@ -26,9 +26,6 @@ export function SettingsNav({ isAdmin }: { isAdmin: boolean }) {
       </Group>
       {isAdmin && (
         <Group label="Pro všechny">
-          <PageLink to="/settings/people" icon={<UsersIcon />}>
-            Lidé
-          </PageLink>
           <PageLink to="/settings/server" icon={<ServerIcon />}>
             Server
           </PageLink>

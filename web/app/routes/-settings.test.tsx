@@ -7,15 +7,6 @@ import { apiMockServer, http } from "@/test/api-mock-server";
 import { apiDefaults, USER } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
-const COLLEAGUE = {
-  id: 2,
-  name: "Boris Malý",
-  email: "boris@example.com",
-  pictureUrl: null,
-  isAdmin: false,
-  isActive: true,
-};
-
 beforeEach(() => apiMockServer.use(...apiDefaults()));
 afterEach(() => {
   vi.useRealTimers();
@@ -27,10 +18,6 @@ function signInAsAdmin() {
   const admin = { ...USER, isAdmin: true };
   apiMockServer.use(
     http.get("/api/me", ({ response }) => response(200).json(admin)),
-    http.get("/api/users", ({ response }) =>
-      response(200).json([{ ...admin, isActive: true }, COLLEAGUE]),
-    ),
-    http.get("/api/access", ({ response }) => response(200).json({ domain: null, waiting: [] })),
     http.get("/api/server/status", ({ response }) =>
       response(200).json({
         speechWorkerReady: true,
@@ -129,11 +116,11 @@ test("leaving with unsaved note preferences asks first", async () => {
 });
 
 test("settings for everybody are only for administrators", async () => {
-  const { history } = renderApp("/settings/people");
+  const { history } = renderApp("/settings/server");
 
   expect(await screen.findByLabelText("Jméno a příjmení")).toBeVisible();
   expect(history.location.pathname).toBe("/settings/account");
-  expect(screen.queryByRole("link", { name: "Lidé" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Server" })).not.toBeInTheDocument();
 });
 
 test("a backup that stopped being made is pointed out", async () => {
@@ -185,60 +172,6 @@ test("keeping audio for a shorter time deletes some now, so it asks first", asyn
   await userEvent.click(within(dialog).getByRole("button", { name: "Zkrátit a smazat" }));
 
   await waitFor(() => expect(saved.mock.calls).toEqual([[{ audioDays: 7 }]]));
-});
-
-test("an administrator adds a person and takes them back, but cannot delete themselves", async () => {
-  signInAsAdmin();
-  const waiting = new Set<string>();
-  apiMockServer.use(
-    http.get("/api/access", ({ response }) =>
-      response(200).json({ domain: null, waiting: [...waiting] }),
-    ),
-    http.post("/api/access/emails", async ({ request, response }) => {
-      waiting.add((await request.json()).email);
-      return response(204).empty();
-    }),
-    http.delete("/api/access/emails/{email}", ({ params, response }) => {
-      waiting.delete(params.email);
-      return response(204).empty();
-    }),
-  );
-  renderApp("/settings/people");
-  expect(await screen.findAllByRole("button", { name: /^Možnosti/u })).toHaveLength(1);
-
-  await userEvent.type(screen.getByLabelText("E-mail účtu Google"), "cyril@example.com{Enter}");
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Odebrat přístup: cyril@example.com" }),
-  );
-
-  await waitFor(() => expect(screen.queryByText("cyril@example.com")).not.toBeInTheDocument());
-  expect(waiting.size).toBe(0);
-});
-
-test("an account can be deleted only once it is deactivated", async () => {
-  signInAsAdmin();
-  let colleague = COLLEAGUE;
-  const people = [{ ...USER, isAdmin: true, isActive: true }];
-  apiMockServer.use(
-    http.get("/api/users", ({ response }) => response(200).json([...people, colleague])),
-    http.put("/api/users/{userId}/active", async ({ request, response }) => {
-      colleague = { ...colleague, ...(await request.json()) };
-      return response(204).empty();
-    }),
-  );
-  renderApp("/settings/people");
-  const openMenu = async () =>
-    userEvent.click(await screen.findByRole("button", { name: "Možnosti: Boris Malý" }));
-
-  await openMenu();
-  expect(await screen.findByRole("menuitem", { name: "Udělat správcem" })).toBeVisible();
-  expect(screen.queryByRole("menuitem", { name: "Smazat účet" })).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("menuitem", { name: "Deaktivovat účet" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Deaktivovat" }));
-
-  expect(await screen.findByText("deaktivovaný")).toBeVisible();
-  await openMenu();
-  expect(await screen.findByRole("menuitem", { name: "Smazat účet" })).toBeVisible();
 });
 
 test.each([

@@ -186,7 +186,6 @@ test("only administrators see and change who may sign in", async () => {
   const { signUp } = await createTestApp();
   const member = await signUp("Boris");
 
-  expect((await member.send("GET", "/users")).status).toBe(403);
   expect((await member.send("GET", "/access")).status).toBe(403);
   expect((await member.send("POST", "/access/emails", { email: "a@b.cz" })).status).toBe(403);
   expect((await member.send("DELETE", "/access/emails/a@b.cz")).status).toBe(403);
@@ -318,14 +317,15 @@ test("a reviewer on an empty server does not take the place of the administrator
 });
 
 async function administratorAndMember() {
-  const { signUp, ...app } = await createTestApp();
+  const app = await createTestApp();
+  const { signUp } = app;
   const [admin, member] = [await signUp("Anna", { isAdmin: true }), await signUp("Boris")];
   const idOf = async (client: typeof admin) => (await client.ok<{ id: number }>("GET", "/me")).id;
   return { ...app, admin, member, adminId: await idOf(admin), memberId: await idOf(member) };
 }
 
 test("a deactivated account is locked, and opens again as it was", async () => {
-  const { admin, member, memberId } = await administratorAndMember();
+  const { signUp, admin, member, memberId } = await administratorAndMember();
   await admin.ok("PUT", `/users/${memberId}/admin`, { isAdmin: true });
 
   await admin.ok("PUT", `/users/${memberId}/active`, { isActive: false });
@@ -335,6 +335,8 @@ test("a deactivated account is locked, and opens again as it was", async () => {
     { name: "Anna", isActive: true },
     { name: "Boris", isActive: false },
   ]);
+  const cyril = await signUp("Cyril");
+  expect(await cyril.ok("GET", "/users")).toMatchObject([{ name: "Anna" }, { name: "Cyril" }]);
 
   await admin.ok("PUT", `/users/${memberId}/active`, { isActive: true });
   expect((await member.send("GET", "/me")).status).toBe(401);
@@ -374,6 +376,6 @@ test("two administrators cannot take the role from each other at the same moment
     member.send("PUT", `/users/${adminId}/active`, { isActive: false }),
   ]);
 
-  const statuses = [await admin.send("GET", "/users"), await member.send("GET", "/users")];
+  const statuses = [await admin.send("GET", "/access"), await member.send("GET", "/access")];
   expect(statuses.filter(({ status }) => status === 200)).toHaveLength(1);
 });

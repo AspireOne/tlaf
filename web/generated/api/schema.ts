@@ -92,7 +92,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every account. Administrators only. */
+        /** Everybody with an account. Only administrators also get the deactivated ones. */
         get: operations["listUsers"];
         put?: never;
         post?: never;
@@ -565,6 +565,8 @@ export interface components {
         };
         Person: components["schemas"]["User"] & {
             isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
         };
         Access: {
             domain: string | null;
@@ -608,6 +610,7 @@ export interface components {
             people: string[];
             topics: string[];
             openActionItems: number;
+            ownerId: number;
             ownerName: string;
             share: components["schemas"]["Share"] | null;
         };
@@ -624,6 +627,7 @@ export interface components {
             pictureUrl: string | null;
         };
         Meeting: components["schemas"]["MeetingContent"] & {
+            ownerId: number;
             ownerName: string;
             share: components["schemas"]["Share"] | null;
             transcriptionModel: string | null;
@@ -872,7 +876,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every account. */
+            /** @description The accounts. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1490,6 +1494,7 @@ export interface operations {
         parameters: {
             query: {
                 words: string;
+                person?: number;
             };
             header?: never;
             path?: never;

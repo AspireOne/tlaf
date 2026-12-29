@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './../app/routes/_app'
 import { Route as PrivacyRouteImport } from './../app/routes/privacy'
 import { Route as SignInRouteImport } from './../app/routes/sign-in'
 import { Route as AppIndexRouteImport } from './../app/routes/_app.index'
+import { Route as AppPeopleRouteImport } from './../app/routes/_app.people'
 import { Route as AppSettingsRouteImport } from './../app/routes/_app.settings'
 import { Route as AppTasksRouteImport } from './../app/routes/_app.tasks'
 import { Route as SShareTokenRouteImport } from './../app/routes/s.$shareToken'
@@ -23,7 +24,6 @@ import { Route as AppSettingsAdminRouteImport } from './../app/routes/_app.setti
 import { Route as AppSettingsAccountRouteImport } from './../app/routes/_app.settings.account'
 import { Route as AppSettingsExtensionRouteImport } from './../app/routes/_app.settings.extension'
 import { Route as AppSettingsNotesRouteImport } from './../app/routes/_app.settings.notes'
-import { Route as AppSettingsAdminPeopleRouteImport } from './../app/routes/_app.settings._admin.people'
 import { Route as AppSettingsAdminServerRouteImport } from './../app/routes/_app.settings._admin.server'
 
 const AppRoute = AppRouteImport.update({
@@ -43,6 +43,11 @@ const SignInRoute = SignInRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleRoute = AppPeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -94,11 +99,6 @@ const AppSettingsNotesRoute = AppSettingsNotesRouteImport.update({
   path: '/notes',
   getParentRoute: () => AppSettingsRoute,
 } as any)
-const AppSettingsAdminPeopleRoute = AppSettingsAdminPeopleRouteImport.update({
-  id: '/people',
-  path: '/people',
-  getParentRoute: () => AppSettingsAdminRoute,
-} as any)
 const AppSettingsAdminServerRoute = AppSettingsAdminServerRouteImport.update({
   id: '/server',
   path: '/server',
@@ -109,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
+  '/people': typeof AppPeopleRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
@@ -118,12 +119,12 @@ export interface FileRoutesByFullPath {
   '/settings/notes': typeof AppSettingsNotesRoute
   '/meetings/': typeof AppMeetingsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
-  '/settings/people': typeof AppSettingsAdminPeopleRoute
   '/settings/server': typeof AppSettingsAdminServerRoute
 }
 export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
+  '/people': typeof AppPeopleRoute
   '/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/': typeof AppIndexRoute
@@ -133,7 +134,6 @@ export interface FileRoutesByTo {
   '/settings/extension': typeof AppSettingsExtensionRoute
   '/settings/notes': typeof AppSettingsNotesRoute
   '/meetings': typeof AppMeetingsIndexRoute
-  '/settings/people': typeof AppSettingsAdminPeopleRoute
   '/settings/server': typeof AppSettingsAdminServerRoute
 }
 export interface FileRoutesById {
@@ -141,6 +141,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
+  '/_app/people': typeof AppPeopleRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
@@ -152,7 +153,6 @@ export interface FileRoutesById {
   '/_app/settings/notes': typeof AppSettingsNotesRoute
   '/_app/meetings/': typeof AppMeetingsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
-  '/_app/settings/_admin/people': typeof AppSettingsAdminPeopleRoute
   '/_app/settings/_admin/server': typeof AppSettingsAdminServerRoute
 }
 export interface FileRouteTypes {
@@ -161,6 +161,7 @@ export interface FileRouteTypes {
     | '/'
     | '/privacy'
     | '/sign-in'
+    | '/people'
     | '/settings'
     | '/tasks'
     | '/s/$shareToken'
@@ -170,12 +171,12 @@ export interface FileRouteTypes {
     | '/settings/notes'
     | '/meetings/'
     | '/settings/'
-    | '/settings/people'
     | '/settings/server'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/privacy'
     | '/sign-in'
+    | '/people'
     | '/tasks'
     | '/s/$shareToken'
     | '/'
@@ -185,13 +186,13 @@ export interface FileRouteTypes {
     | '/settings/extension'
     | '/settings/notes'
     | '/meetings'
-    | '/settings/people'
     | '/settings/server'
   id:
     | '__root__'
     | '/_app'
     | '/privacy'
     | '/sign-in'
+    | '/_app/people'
     | '/_app/settings'
     | '/_app/tasks'
     | '/s/$shareToken'
@@ -203,7 +204,6 @@ export interface FileRouteTypes {
     | '/_app/settings/notes'
     | '/_app/meetings/'
     | '/_app/settings/'
-    | '/_app/settings/_admin/people'
     | '/_app/settings/_admin/server'
   fileRoutesById: FileRoutesById
 }
@@ -242,6 +242,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people': {
+      id: '/_app/people'
+      path: '/people'
+      fullPath: '/people'
+      preLoaderRoute: typeof AppPeopleRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -314,13 +321,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsNotesRouteImport
       parentRoute: typeof AppSettingsRoute
     }
-    '/_app/settings/_admin/people': {
-      id: '/_app/settings/_admin/people'
-      path: '/people'
-      fullPath: '/settings/people'
-      preLoaderRoute: typeof AppSettingsAdminPeopleRouteImport
-      parentRoute: typeof AppSettingsAdminRoute
-    }
     '/_app/settings/_admin/server': {
       id: '/_app/settings/_admin/server'
       path: '/server'
@@ -332,12 +332,10 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppSettingsAdminRouteChildren {
-  AppSettingsAdminPeopleRoute: typeof AppSettingsAdminPeopleRoute
   AppSettingsAdminServerRoute: typeof AppSettingsAdminServerRoute
 }
 
 const AppSettingsAdminRouteChildren: AppSettingsAdminRouteChildren = {
-  AppSettingsAdminPeopleRoute: AppSettingsAdminPeopleRoute,
   AppSettingsAdminServerRoute: AppSettingsAdminServerRoute,
 }
 
@@ -365,6 +363,7 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppPeopleRoute: typeof AppPeopleRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppTasksRoute: typeof AppTasksRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -373,6 +372,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppPeopleRoute: AppPeopleRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppTasksRoute: AppTasksRoute,
   AppIndexRoute: AppIndexRoute,

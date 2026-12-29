@@ -68,7 +68,7 @@ cp .env.example .env      # fill in the keys
 docker compose up --build --detach
 ```
 
-Open http://localhost:3300 and sign in. The first person to do so becomes the administrator, and nobody else gets in until you add them in the settings. Then follow the steps on the page to install the extension in Chrome, Brave or Firefox and connect it. The first start also downloads the speech model, about 1 GB.
+Open http://localhost:3300 and sign in. The first person to do so becomes the administrator, and nobody else gets in until you add them under _Lidé_ (people). Then follow the steps on the page to install the extension in Chrome, Brave or Firefox and connect it. The first start also downloads the speech model, about 1 GB.
 
 An eight-core laptop processor transcribes about nine times faster than people talk, and does so during the call, so the notes are ready soon after it ends. How much memory and disk it takes: [size](docs/deployment.md#size).
 

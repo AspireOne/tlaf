@@ -42,6 +42,7 @@ export function AppHeader({
             Úkoly
             <OpenTaskCount />
           </PageLink>
+          <PageLink to="/people">Lidé</PageLink>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ExtensionStatus />
@@ -52,12 +53,18 @@ export function AppHeader({
   );
 }
 
-function PageLink({ to, children }: { to: "/" | "/meetings" | "/tasks"; children: ReactNode }) {
+function PageLink({
+  to,
+  children,
+}: {
+  to: "/" | "/meetings" | "/tasks" | "/people";
+  children: ReactNode;
+}) {
   return (
     <Link
       to={to}
       activeOptions={{ exact: to === "/" }}
-      className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-foreground/7 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-foreground/12 aria-[current=page]:text-foreground sm:px-3"
+      className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-foreground/7 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-foreground/12 aria-[current=page]:text-foreground max-[22rem]:px-1.5 sm:px-3"
     >
       {children}
     </Link>

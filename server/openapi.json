@@ -112,10 +112,15 @@
             "properties": {
               "isActive": {
                 "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
               }
             },
             "required": [
-              "isActive"
+              "isActive",
+              "createdAt"
             ]
           }
         ]
@@ -301,6 +306,9 @@
           "openActionItems": {
             "type": "integer"
           },
+          "ownerId": {
+            "type": "integer"
+          },
           "ownerName": {
             "type": "string"
           },
@@ -327,6 +335,7 @@
           "people",
           "topics",
           "openActionItems",
+          "ownerId",
           "ownerName",
           "share"
         ]
@@ -392,6 +401,9 @@
           {
             "type": "object",
             "properties": {
+              "ownerId": {
+                "type": "integer"
+              },
               "ownerName": {
                 "type": "string"
               },
@@ -413,6 +425,7 @@
               }
             },
             "required": [
+              "ownerId",
               "ownerName",
               "share",
               "transcriptionModel"
@@ -849,10 +862,10 @@
     "/api/users": {
       "get": {
         "operationId": "listUsers",
-        "summary": "Every account. Administrators only.",
+        "summary": "Everybody with an account. Only administrators also get the deactivated ones.",
         "responses": {
           "200": {
-            "description": "Every account.",
+            "description": "The accounts.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1717,6 +1730,15 @@
             },
             "required": true,
             "name": "words",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": false,
+            "name": "person",
             "in": "query"
           }
         ],

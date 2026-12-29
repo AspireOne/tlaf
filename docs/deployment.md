@@ -9,7 +9,7 @@
 
 1. Set `PUBLIC_URL` to the address people will use, such as `https://tlaf.example.com`, `DEEPSEEK_API_KEY`, and the two [Google keys](#google-keys). They are only needed at run time, so in Coolify make them runtime-only. For a company, also set `GOOGLE_OAUTH_ALLOWED_DOMAIN`. Fill in the [privacy policy](#privacy-policy).
 2. Point a reverse proxy with HTTPS at port 3300 of `app`. Over HTTPS the session cookie is marked secure.
-3. Start it and sign in before you tell anybody the address: the first person to do so becomes the administrator. With an allowed domain set, that has to be somebody from it. Add people from outside the allowed domain in the settings.
+3. Start it and sign in before you tell anybody the address: the first person to do so becomes the administrator. With an allowed domain set, that has to be somebody from it. Add people from outside the allowed domain under _Lidé_ (people).
 
 ### Google keys
 

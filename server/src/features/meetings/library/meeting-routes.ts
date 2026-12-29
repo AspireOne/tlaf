@@ -25,7 +25,7 @@ import {
   type MeetingRow,
 } from "./meeting-store.ts";
 import { createReprocessing, ReprocessSchema } from "./reprocess-meeting.ts";
-import { searchTranscripts } from "./search-transcripts.ts";
+import { searchTranscripts, TranscriptSearchSchema } from "./search-transcripts.ts";
 import { servePlayback } from "./serve-playback.ts";
 
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
@@ -69,6 +69,7 @@ const ShareSchema = z
   .openapi("Share");
 
 const SharingSchema = z.object({
+  ownerId: z.int(),
   ownerName: z.string(),
   /** Null in somebody else's meeting: only its owner shares it and changes it. */
   share: nullable(ShareSchema),
@@ -176,7 +177,7 @@ const searchTranscriptsRoute = createRoute({
   path: "/transcripts/search",
   operationId: "searchTranscripts",
   summary: "Finds what was said, ignoring case and accents.",
-  request: { query: z.object({ words: z.string().trim().min(1).max(200) }) },
+  request: { query: TranscriptSearchSchema },
   responses: {
     200: jsonResponse(
       z.array(QuoteSchema),
@@ -361,7 +362,7 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     })
     .openapi(searchTranscriptsRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
-      return c.json(await searchTranscripts(db, id, c.req.valid("query").words), 200);
+      return c.json(await searchTranscripts(db, id, c.req.valid("query")), 200);
     })
     .openapi(renameMeetingRoute, async (c) => {
       const { id } = await ownMeeting(c, c.req.valid("param").meetingId);

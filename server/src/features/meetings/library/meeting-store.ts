@@ -117,6 +117,7 @@ export async function listMeetings(db: Kysely<Database>, publicUrl: string, user
     overview: meeting.overview,
     people: (peopleOf.get(meeting.id) ?? []).map((row) => row.name),
     topics: parseTopics(meeting.topics).map(({ heading }) => heading),
+    ownerId: meeting.ownerId,
     ownerName: meeting.ownerName,
     share:
       meeting.ownerId === userId
@@ -199,9 +200,10 @@ export async function readSharing(
     .select("name")
     .where("id", "=", meeting.ownerId)
     .executeTakeFirstOrThrow();
-  if (meeting.ownerId !== userId) return { ownerName, share: null };
+  const { ownerId } = meeting;
+  if (ownerId !== userId) return { ownerId, ownerName, share: null };
   const readers = await readersOf(db, [meeting.id]);
-  return { ownerName, share: toShare(meeting, publicUrl, readers.get(meeting.id) ?? []) };
+  return { ownerId, ownerName, share: toShare(meeting, publicUrl, readers.get(meeting.id) ?? []) };
 }
 
 const toShare = (

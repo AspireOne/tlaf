@@ -637,6 +637,15 @@ test("somebody the owner adds has the meeting among theirs, for reading only", a
   expect(await boris.ok("GET", path)).toMatchObject({ ownerName: "Anna", share: null });
   expect(await boris.ok("GET", search)).toMatchObject([{ sharedBy: "Anna" }]);
   expect(await anna.ok("GET", search)).toMatchObject([{ sharedBy: null }]);
+  for (const [client, other, count] of [
+    [anna, boris, 1],
+    [boris, anna, 1],
+    [anna, cyril, 0],
+    [boris, cyril, 0],
+  ] as const) {
+    const quotes = await client.ok("GET", `${search}&person=${await idOf(other)}`);
+    expect(quotes).toHaveLength(count);
+  }
   // Their link asks to sign in: it may be one of them.
   expect((await app.createClient().send("GET", sharedPath)).status).toBe(401);
   expect(await cyril.ok("GET", search)).toEqual([]);

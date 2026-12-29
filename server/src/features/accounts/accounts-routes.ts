@@ -41,6 +41,8 @@ const UserSchema = z
 const PersonSchema = UserSchema.extend({
   /** Not deactivated. */
   isActive: z.boolean(),
+  /** When they first signed in. */
+  createdAt: z.iso.datetime(),
 }).openapi("Person");
 
 const AccessSchema = z
@@ -108,8 +110,8 @@ const listUsersRoute = createRoute({
   method: "get",
   path: "/users",
   operationId: "listUsers",
-  summary: "Every account. Administrators only.",
-  responses: { 200: jsonResponse(z.array(PersonSchema), "Every account."), ...errorResponses },
+  summary: "Everybody with an account. Only administrators also get the deactivated ones.",
+  responses: { 200: jsonResponse(z.array(PersonSchema), "The accounts."), ...errorResponses },
 });
 
 const setAdminRoute = createRoute({
@@ -218,10 +220,11 @@ export function createAccountsRoutes({ db, sessions, allowedDomain, now }: Accou
       return c.body(null, 204);
     })
     .openapi(listUsersRoute, async (c) => {
-      await sessions.requireAdmin(c);
+      const { isAdmin: seesDeactivated } = await sessions.requireUser(c);
       const users = await db
         .selectFrom("user")
-        .select(["id", "email", "name", "pictureUrl", "isAdmin", "deactivatedAt"])
+        .select(["id", "email", "name", "pictureUrl", "isAdmin", "deactivatedAt", "createdAt"])
+        .$if(!seesDeactivated, (query) => query.where("deactivatedAt", "is", null))
         .orderBy((eb) => eb("deactivatedAt", "is not", null))
         .orderBy("name")
         .execute();
