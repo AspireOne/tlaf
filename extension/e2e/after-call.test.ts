@@ -30,7 +30,6 @@ test("after the call the bar follows the notes, and a notification opens them", 
   const { meet, bar } = await recordCall(context);
   await meet.waitForTimeout(1500);
   await bar.press("Ukončit nahrávání");
-  await bar.press("Ukončit");
   await bar.waitFor("Připravuji přepis");
 
   server.meeting.status = "summarizing";
@@ -62,7 +61,6 @@ test("a recording too short to keep is given up, and the real one can start righ
   server.intercept = (path) =>
     path.endsWith("/finish") ? { status: 200, json: { discarded: true } } : null;
   await bar.press("Ukončit nahrávání");
-  await bar.press("Ukončit");
   await bar.waitFor("proto se neuložila");
   await ring(context, "check-notes");
   await bar.press("Nahrávat");

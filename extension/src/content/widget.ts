@@ -31,11 +31,7 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
   announcer.role = "status";
   root.append(style, bar, announcer);
 
-  const controls = createRecordingControls({
-    onStop,
-    needsConfirming: () => !isCallOver(current),
-    onChange: render,
-  });
+  const controls = createRecordingControls(onStop);
   const progress = element("span", "progress");
   const countdown = element("span", "countdown");
 
@@ -75,26 +71,22 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
     const face = describe(state, handlers);
     const { text, tone, actions, canClose, announcement } = face;
     const isRecording = state.view === "recording";
-    const question = controls.question();
     bar.dataset["tone"] = tone;
     bar.classList.toggle("recording", isRecording);
     bar.classList.toggle("tucked", isTucked);
     handle.ariaLabel = isTucked ? "Rozbalit lištu Tl;Af" : "Sbalit lištu Tl;Af";
     close.hidden = canClose !== true;
-    // While something is asked, everything else waits for the answer.
-    const shownText = question == null ? text : null;
-    const shownActions = question == null ? actions : [];
     content.replaceChildren(
-      ...(shownText == null
+      ...(text == null
         ? []
-        : [element("span", "text", shownText, ...(face.hasCountdown === true ? [countdown] : []))]),
+        : [element("span", "text", text, ...(face.hasCountdown === true ? [countdown] : []))]),
       ...(state.view === "uploading" && state.problem == null ? [progress] : []),
       ...(isRecording ? controls.nodes() : []),
-      ...(shownActions.length === 0
+      ...(actions.length === 0
         ? []
-        : [element("span", "actions", ...shownActions.map((a) => button(a.label, a.run, a.look)))]),
+        : [element("span", "actions", ...actions.map((a) => button(a.label, a.run, a.look)))]),
     );
-    const news = question ?? announcement ?? text;
+    const news = announcement ?? text;
     if (announcer.textContent !== news) announcer.textContent = news;
   }
 
@@ -120,7 +112,6 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
 
   makeMovable({ host, bar, handle, onMove: moveTo });
   bar.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") controls.reset();
     // Meet has shortcuts of its own, such as the space bar for the microphone.
     event.stopPropagation();
   });
@@ -133,7 +124,6 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
       current = next;
       // What needs attention is shown in full, until people tuck it away as well.
       isTucked = needsAttention(next) ? false : prefersTucked;
-      if (next.view !== "recording" || isCallOver(next)) controls.reset();
       render();
     },
     /** Puts the bar where people left it the last time. */
@@ -153,8 +143,6 @@ export function createWidget({ onPlace, onStop, ...handlers }: Options) {
     remove: () => host.remove(),
   };
 }
-
-const isCallOver = (state: View) => state.view === "recording" && state.trouble === "call-vanished";
 
 /** Everything but the everyday states, which people may want out of the way. */
 function needsAttention(state: View): boolean {

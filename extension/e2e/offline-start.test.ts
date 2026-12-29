@@ -55,7 +55,6 @@ test("a call begun while the server is down is recorded, and arrives whole once 
   expect(start?.late?.ageMs).toBeGreaterThan(6000);
 
   await bar.press("Ukončit nahrávání");
-  await bar.press("Ukončit");
   await bar.waitFor("Připravuji přepis");
   const opened = context.waitForEvent("page");
   await bar.press("Otevřít");

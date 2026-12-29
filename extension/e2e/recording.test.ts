@@ -105,7 +105,6 @@ test("closing the tab right after hanging up or stopping loses nothing either", 
   expect(
     await recordedMs("xyz", async ({ bar }) => {
       await bar.press("Ukončit nahrávání");
-      await bar.press("Ukončit");
     }),
   ).toBeGreaterThan(2500);
 });

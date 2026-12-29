@@ -4,30 +4,17 @@ import { finished, MEET_URL, openBrowser, openCall, recordCall, useServer } from
 
 useServer();
 
-test("one accidental click, or a double click, does not end a recording", async () => {
-  const { meet, bar } = await recordCall(await openBrowser());
-  await bar.press("Ukončit nahrávání", { clickCount: 2 });
-  await meet.waitForTimeout(300);
-  // Whoever clicks on, clicks where the stop button was.
+test("one click ends the recording, and the call can be recorded again", async () => {
+  const { bar } = await recordCall(await openBrowser());
   await bar.press("Ukončit nahrávání");
-  await meet.waitForTimeout(600);
-  await meet.mouse.down();
-  await meet.mouse.up();
-  await bar.waitFor("Ukončit nahrávání");
-  expect(finished()).toEqual([]);
-
-  await bar.press("Ukončit nahrávání");
-  await bar.press("Ukončit");
   await bar.waitFor("Připravuji přepis");
-  // The call goes on, and can be recorded again.
+  expect(finished()).toHaveLength(1);
   await bar.press("Zavřít");
   await bar.waitFor("Nahrávat");
 });
 
-test("once the call is over, one click ends the recording, even if the bar was just asking", async () => {
+test("once the call is over, a click ends the recording without waiting", async () => {
   const { meet, bar } = await recordCall(await openBrowser());
-  await bar.press("Ukončit nahrávání");
-  await bar.waitFor("Nahrávat dál");
   await meet.evaluate("hangUp()");
   await bar.waitFor("Hovor skončil");
   await bar.press("Ukončit nahrávání");
@@ -47,13 +34,6 @@ test("the keyboard alone records, stays on the bar, and ends", async () => {
   await meet.keyboard.press("Enter");
   await bar.waitFor("Ukončit nahrávání");
   await focusOn("Ukončit nahrávání");
-  await meet.keyboard.press("Enter");
-  // The answer that changes nothing is the one Enter gives first.
-  expect((await bar.read()).focused).toBe("Nahrávat dál");
-  await meet.keyboard.press("Escape");
-  expect((await bar.read()).focused).toBe("Ukončit nahrávání");
-  await meet.keyboard.press("Enter");
-  await focusOn("Ukončit");
   await meet.keyboard.press("Enter");
   await bar.waitFor("Připravuji přepis");
 });

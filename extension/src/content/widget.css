@@ -254,11 +254,6 @@ button[hidden] {
   padding-left: 4px;
 }
 
-/* The answer that changes nothing stays under the pointer in the right corners too. */
-:host([data-corner$="right"]) .answers {
-  flex-direction: row-reverse;
-}
-
 /* Next to the stop button of a recording in trouble. */
 .stop + .actions {
   margin-left: auto;

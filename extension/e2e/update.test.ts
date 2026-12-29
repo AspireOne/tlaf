@@ -46,7 +46,6 @@ test("when the extension is reloaded during a call, its audio survives and recor
   expect(sent(/\/recordings$/u)).toHaveLength(2);
   // The old copy of the script is not taken for a second recorder.
   await bar.press("Ukončit nahrávání");
-  await bar.press("Ukončit");
   const worker = await background(context);
   await eventually(async () =>
     expect(await worker.evaluate(() => chrome.action.getBadgeText({}))).toBe(""),
