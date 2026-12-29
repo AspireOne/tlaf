@@ -46,11 +46,19 @@ The packages never import each other, except `settings/`. The API contract is ge
 
 ## Testing
 
-- GitHub Actions runs the checks and all tests on `main` and on pull requests. A tag [releases the extension](docs/releasing-the-extension.md).
+- GitHub Actions runs the checks and all tests on `main` and on pull requests.
 - Co-locate tests: `foo.ts` and `foo.test.ts`. Add a case only when you can name the realistic regression it catches.
 - **Server:** `createTestApp()` from `#/test/test-app.ts` runs the whole API on an in-memory database with a clock you move.
 - **Web:** `renderApp(url)` from `@/test/test-utils`, with typed MSW handlers from `@/test/api-mock-server`.
 - **Extension:** `e2e/` loads the built extension into Chromium on `fake-meet.html`. Only what Firefox does its own way is tested again there, in `firefox-*.test.ts`. It shows that our side works, not that Meet still behaves like the fake; [Google Meet](docs/google-meet.md) tells how to check that.
+
+## Releasing the extension
+
+Pushing an `extension-v*` tag [releases the extension](docs/releasing-the-extension.md) to everybody who has it, and that cannot be taken back. Pushing to `main` does not release it; it only deploys the server.
+
+- **Never push such a tag, or run the release workflow again, unless the user asks for that release.** Finishing a change to the extension is not a request to release it. Say that it is waiting instead.
+- **One version at a time.** Collect changes into one release. Google reviews each version for days and takes no other meanwhile, so first check that the last one is through.
+- Raise `extension.version` only as part of a release.
 
 ## Private data
 
