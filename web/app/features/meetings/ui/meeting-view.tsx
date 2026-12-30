@@ -40,6 +40,7 @@ export function MeetingView({
   actions,
   reprocess,
   onToggleActionItem = null,
+  onConnectAi,
 }: {
   meeting: Meeting;
   audioUrl: string;
@@ -52,6 +53,8 @@ export function MeetingView({
   /** Buttons that make the parts of the meeting again, for its owner. */
   reprocess?: { summary: ReactNode; transcript: ReactNode; retry: ReactNode };
   onToggleActionItem?: Parameters<typeof Summary>[0]["onToggle"];
+  /** Only for people who can sign in: a visitor of a link has nothing to connect. */
+  onConnectAi?: () => void;
 }) {
   const { status, summary, transcript, startedAt, durationMs, hasAudio, audioPending } = meeting;
   // Audio that arrives late is mixed into a new recording.
@@ -114,6 +117,7 @@ export function MeetingView({
                   fileName={`${name}.md`}
                   toText={() => summaryToMarkdown(name, summary)}
                   action={reprocess?.summary}
+                  onConnectAi={onConnectAi}
                 />
                 <CardContent className="pt-(--card-spacing)">
                   <Summary summary={summary} onPlay={onPlay} onToggle={onToggleActionItem} />
@@ -136,6 +140,7 @@ export function MeetingView({
                   fileName={`${name}.txt`}
                   toText={() => transcriptToText(name, transcript)}
                   action={reprocess?.transcript}
+                  onConnectAi={onConnectAi}
                 />
                 <Transcript
                   blocks={transcript}

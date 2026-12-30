@@ -7,6 +7,9 @@ import { TooltipButton } from "@/shared/ui/tooltip-button";
 
 import type { ReactNode } from "react";
 
+/** Long enough to read the hint about AI apps and click. */
+const AI_HINT_MS = 8000;
+
 /** The top of a card with a text people may want to take elsewhere. */
 export function PanelHeader({
   id,
@@ -14,6 +17,7 @@ export function PanelHeader({
   fileName,
   toText,
   action,
+  onConnectAi,
 }: {
   id?: string;
   title: "Zápis" | "Přepis";
@@ -21,11 +25,25 @@ export function PanelHeader({
   toText: () => string;
   /** What else can be done with the text. */
   action?: ReactNode;
+  /** Leads to how AI apps can read meetings by themselves. Offered after copying. */
+  onConnectAi?: (() => void) | undefined;
 }) {
   const what = title.toLowerCase();
   async function copy() {
-    if (await copyText(toText())) toast.success(`${title} je zkopírovaný`);
-    else toast.error(`Prohlížeč nedovolil kopírování. ${title} si můžete stáhnout.`);
+    if (!(await copyText(toText()))) {
+      toast.error(`Prohlížeč nedovolil kopírování. ${title} si můžete stáhnout.`);
+      return;
+    }
+    const message = `${title} je zkopírovaný`;
+    if (onConnectAi == null) {
+      toast.success(message);
+      return;
+    }
+    toast.success(message, {
+      description: "Nesete ho do AI? Claude, Codex a další si ho přes MCP přečtou samy.",
+      duration: AI_HINT_MS,
+      action: { label: "Jak na to", onClick: onConnectAi },
+    });
   }
   return (
     <div className="flex items-center gap-1 border-b py-1.5 pr-2 pl-(--card-spacing)">

@@ -9,6 +9,15 @@ import { SettingsSection } from "@/shared/ui/settings-section";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TooltipButton } from "@/shared/ui/tooltip-button";
 
+const EXAMPLES = [
+  { text: "Co klientovi na poslední schůzce vadilo?" },
+  { text: "Kdy jsme naposledy řešili ceny a na čem jsme se domluvili?" },
+  {
+    text: "Vytvoř v Teamworku úkoly z dnešní schůzky.",
+    hint: "K tomu musí mít aplikace připojený i Teamwork.",
+  },
+];
+
 /** The apps that read one's meetings, and how to connect another. */
 export function ConnectedApps() {
   const address = `${globalThis.location.origin}/mcp`;
@@ -37,6 +46,19 @@ export function ConnectedApps() {
             hint="Tuhle adresu vložte do nastavení aplikace. Aplikace na webu se dostanou jen na server, který je přístupný z internetu."
           />
         </dl>
+      </SettingsSection>
+      <SettingsSection
+        title="Co jim můžete napsat"
+        description="Pište vlastními slovy, schůzku si najdou samy. Když chcete jednu konkrétní, vložte na ni odkaz."
+      >
+        <ul className="flex flex-col gap-3">
+          {EXAMPLES.map(({ text, hint }) => (
+            <li key={text}>
+              <q>{text}</q>
+              {hint != null && <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>}
+            </li>
+          ))}
+        </ul>
       </SettingsSection>
     </>
   );

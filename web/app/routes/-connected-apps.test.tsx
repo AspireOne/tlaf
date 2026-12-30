@@ -1,12 +1,15 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { toast } from "sonner";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
-import { apiDefaults } from "@/test/fixtures";
+import { apiDefaults, MEETING } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
 beforeEach(() => apiMockServer.use(...apiDefaults()));
+// Toasts outlive the page they were shown on.
+afterEach(() => void toast.dismiss());
 
 const REQUEST = "/api/connected-apps/requests/{requestId}";
 
@@ -54,4 +57,30 @@ test("a connected app can be disconnected", async () => {
 
   await waitFor(() => expect(list).not.toBeInTheDocument());
   expect(screen.getByText("Zatím žádná.")).toBeVisible();
+});
+
+test("copying says that AI apps can read meetings, and leads to how", async () => {
+  apiMockServer.use(http.get("/api/connected-apps", ({ response }) => response(200).json([])));
+  const { history } = renderApp("/meetings/m1");
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+
+  await user.click(await screen.findByRole("button", { name: "Zkopírovat zápis" }));
+  await user.click(await screen.findByRole("button", { name: "Jak na to" }));
+
+  await waitFor(() => expect(history.location.pathname).toBe("/settings/apps"));
+});
+
+test("a visitor of a shared link is not told to connect an AI app", async () => {
+  apiMockServer.use(
+    http.get("/api/shared/{shareToken}", ({ response }) => response(200).json(MEETING)),
+  );
+  renderApp("/s/token");
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+
+  await user.click(await screen.findByRole("button", { name: "Zkopírovat zápis" }));
+
+  expect(await screen.findByText("Zápis je zkopírovaný")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Jak na to" })).not.toBeInTheDocument();
 });

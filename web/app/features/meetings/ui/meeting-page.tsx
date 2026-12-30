@@ -90,6 +90,7 @@ export function MeetingPage({
             <MeetingMenu meeting={meeting} onGone={leave} />
           </div>
         }
+        onConnectAi={() => void navigate({ to: "/settings/apps" })}
         {...(share != null && {
           reprocess: {
             summary: <ReprocessButton meeting={meeting} part="summary" />,
