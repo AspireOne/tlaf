@@ -157,6 +157,20 @@ test("the overview asks to replace an extension that is too old, and is silent a
   expect(screen.queryByRole("link", { name: "Aktualizovat" })).not.toBeInTheDocument();
 });
 
+test("only an extension that was added by hand is said not to update itself", async () => {
+  document.documentElement.setAttribute(EXTENSION, "0.0.1");
+  installExtension();
+  renderApp("/settings/extension");
+  expect(await screen.findByText(/Prohlížeč rozšíření aktualizuje sám/u)).toBeVisible();
+  expect(screen.queryByText(/Přidali jste ho ručně/u)).not.toBeInTheDocument();
+
+  installExtension({ isManual: true });
+  fireEvent(window, new Event("visibilitychange"));
+
+  expect(await screen.findByText(/Přidali jste ho ručně/u)).toBeVisible();
+  expect(screen.queryByText(/Prohlížeč rozšíření aktualizuje sám/u)).not.toBeInTheDocument();
+});
+
 test("an outage is announced while the page stays, and its end refreshes the page", async () => {
   let isDown = true;
   apiMockServer.use(

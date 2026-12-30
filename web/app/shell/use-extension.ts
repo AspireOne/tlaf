@@ -31,8 +31,14 @@ export type Extension =
   | { state: "missing" }
   /** Not connected to this server, and Firefox does not tell whether it is there. */
   | { state: "unknown" }
-  /** `disconnected`: it records to another server, or to none yet. */
-  | { state: "disconnected" | "connected"; version: string; isOutdated: boolean };
+  /** `disconnected`: it records to another server, or to none yet. `isManual`: people loaded it from
+   * a folder, so the browser never updates it. Firefox does not tell, so there it is always false. */
+  | {
+      state: "disconnected" | "connected";
+      version: string;
+      isOutdated: boolean;
+      isManual: boolean;
+    };
 
 /** The extension in this browser, or null until that is known. */
 export function useExtension(): Extension | null {
@@ -41,23 +47,28 @@ export function useExtension(): Extension | null {
   );
   const { data: installed } = useQuery({
     queryKey: ["extension"],
-    queryFn: readInstalledVersion,
-    enabled: connected == null && !isFirefox,
+    queryFn: readInstalled,
+    enabled: !isFirefox,
     // People come back from installing it.
     refetchOnWindowFocus: "always",
   });
-  if (connected != null) return describe("connected", connected);
+  if (connected != null) {
+    return describe("connected", { version: connected, isManual: installed?.isManual ?? false });
+  }
   if (isFirefox) return { state: "unknown" };
   if (installed === undefined) return null;
   return installed == null ? { state: "missing" } : describe("disconnected", installed);
 }
 
+type Installed = { version: string; isManual: boolean };
+
 /** Any page may read the extension's manifest, so this works before it is connected. */
-async function readInstalledVersion(): Promise<string | null> {
+async function readInstalled(): Promise<Installed | null> {
   try {
     const response = await fetch(`${EXTENSION_URL}/manifest.json`);
-    const manifest: { version: string } = await response.json();
-    return manifest.version;
+    const manifest: { version: string; update_url?: string } = await response.json();
+    // The store adds the address of its updates. Our own build has none.
+    return { version: manifest.version, isManual: manifest.update_url == null };
   } catch {
     // The only way to learn that it is not there.
     return null;
@@ -65,7 +76,7 @@ async function readInstalledVersion(): Promise<string | null> {
 }
 
 /** Browsers update the extension by themselves, so only one that is too old is worth a word. */
-const describe = (state: "disconnected" | "connected", version: string): Extension => ({
-  ...{ state, version },
-  isOutdated: version.localeCompare(minimumVersion, undefined, { numeric: true }) < 0,
+const describe = (state: "disconnected" | "connected", installed: Installed): Extension => ({
+  ...{ state, ...installed },
+  isOutdated: installed.version.localeCompare(minimumVersion, undefined, { numeric: true }) < 0,
 });

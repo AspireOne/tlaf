@@ -3,14 +3,22 @@ import { buttonVariants } from "@/shared/ui/button";
 import { INSTALL_URL, isFirefox } from "./use-extension";
 
 /** How to get the extension that records, or to replace one that is too old. */
-export function InstallGuide({ isUpdate = false }: { isUpdate?: boolean }) {
+export function InstallGuide({
+  isUpdate = false,
+  isManual = false,
+}: {
+  isUpdate?: boolean;
+  isManual?: boolean;
+}) {
   return (
     <div className="flex flex-col items-start gap-3">
       {isUpdate && (
         <p>
-          Prohlížeč rozšíření aktualizuje sám, obvykle do jednoho dne. Pokud jste ho kdysi přidali
-          ručně ze souboru, počkejte, až se odešlou všechny nahrávky, odeberte ho a nainstalujte
-          znovu odsud.
+          {isManual
+            ? "Počkejte, až se odešlou všechny nahrávky, odeberte ho a nainstalujte znovu odsud. Pak ho bude prohlížeč aktualizovat sám."
+            : "Prohlížeč rozšíření aktualizuje sám, obvykle do jednoho dne."}
+          {isFirefox &&
+            " Pokud jste ho kdysi přidali ručně ze souboru, počkejte, až se odešlou všechny nahrávky, odeberte ho a nainstalujte znovu odsud."}
         </p>
       )}
       <a
