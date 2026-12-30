@@ -274,16 +274,18 @@ test.each([
   },
 );
 
-test("the notes and the transcript are each copied from their own card", async () => {
+test("the notes, the tasks and the transcript are each copied from their own card", async () => {
   renderApp("/meetings/m1");
   const user = userEvent.setup();
   const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
 
   await user.click(await screen.findByRole("button", { name: "Zkopírovat zápis" }));
+  await user.click(screen.getByRole("button", { name: "Zkopírovat úkoly" }));
   await user.click(screen.getByRole("button", { name: "Zkopírovat přepis" }));
 
   expect(write.mock.calls).toEqual([
     [expect.stringContaining("Domluvili jsme se na pátku.")],
+    ["- [ ] Poslat návrh (Boris Malý)"],
     [expect.stringContaining("[1:05] Boris Malý: V pátek.")],
   ]);
 });

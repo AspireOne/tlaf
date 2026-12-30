@@ -12,16 +12,7 @@ export function summaryToMarkdown(
   const sections = [
     `# ${title}`,
     overview,
-    ...(actionItems.length === 0
-      ? []
-      : [
-          `## Úkoly\n\n${actionItems
-            .map(({ done, text, assignee }) => {
-              const who = assignee == null ? "" : ` (${assignee})`;
-              return `- [${done ? "x" : " "}] ${text}${who}`;
-            })
-            .join("\n")}`,
-        ]),
+    ...(actionItems.length === 0 ? [] : [`## Úkoly\n\n${actionItemsToMarkdown(actionItems)}`]),
     ...topics.map(
       ({ heading, points }) =>
         `## ${heading}\n\n${points
@@ -30,6 +21,18 @@ export function summaryToMarkdown(
     ),
   ];
   return `${sections.join("\n\n")}\n`;
+}
+
+/** The tasks as a Markdown checklist. */
+export function actionItemsToMarkdown(
+  actionItems: readonly components["schemas"]["ActionItem"][],
+): string {
+  return actionItems
+    .map(({ done, text, assignee }) => {
+      const who = assignee == null ? "" : ` (${assignee})`;
+      return `- [${done ? "x" : " "}] ${text}${who}`;
+    })
+    .join("\n");
 }
 
 /** The transcript as plain text, one paragraph per block. */

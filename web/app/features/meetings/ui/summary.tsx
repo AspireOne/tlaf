@@ -1,7 +1,12 @@
 import { cn } from "cn";
+import { CopyIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { toast } from "sonner";
 
+import { actionItemsToMarkdown } from "@/features/meetings/lib/summary-text";
+import { copyText } from "@/shared/lib/copy-text";
 import { Checkbox } from "@/shared/ui/checkbox";
+import { TooltipButton } from "@/shared/ui/tooltip-button";
 
 import { Timestamp } from "./timestamp";
 
@@ -24,7 +29,16 @@ export function Summary({
       <p className="text-lg leading-relaxed">{overview}</p>
       {actionItems.length > 0 && (
         <section className="rounded-lg bg-link-soft/60 p-4 sm:p-5">
-          <h2 className="mb-3 text-xl font-semibold">Úkoly</h2>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-xl font-semibold">Úkoly</h2>
+            <TooltipButton
+              label="Zkopírovat úkoly"
+              className="-my-1.5 -mr-2"
+              onClick={() => void copyActionItems(actionItems)}
+            >
+              <CopyIcon />
+            </TooltipButton>
+          </div>
           <ul className="flex flex-col gap-2.5">
             {actionItems.map((item) => (
               <ActionItemRow key={item.id} item={item} onPlay={onPlay} onToggle={onToggle} />
@@ -52,6 +66,11 @@ export function Summary({
       ))}
     </div>
   );
+}
+
+async function copyActionItems(actionItems: readonly ActionItem[]) {
+  if (await copyText(actionItemsToMarkdown(actionItems))) toast.success("Úkoly jsou zkopírované");
+  else toast.error("Prohlížeč nedovolil kopírování. Označte úkoly a zkopírujte je ručně.");
 }
 
 function ActionItemRow({
