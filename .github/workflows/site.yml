@@ -39,7 +39,8 @@ jobs:
             node extension/scripts/build-site.ts _site
           else
             gh release download "$tag" --pattern tlaf.xpi --dir "$RUNNER_TEMP"
-            node extension/scripts/build-site.ts _site "$RUNNER_TEMP/tlaf.xpi" "${tag#extension-v}"
+            version="${tag#extension-v}"
+            node extension/scripts/build-site.ts _site "$RUNNER_TEMP/tlaf.xpi" "${version%-firefox}"
           fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

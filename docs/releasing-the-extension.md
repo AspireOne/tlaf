@@ -11,7 +11,7 @@ Servers and the extension are released separately. A server is updated in minute
    git tag extension-v2.6.0 && git push origin extension-v2.6.0
    ```
 
-The workflow "Release the extension" tests it and hands it to both stores. A job that failed can be run again; it skips what is done.
+The workflow "Release the extension" tests it and hands it to both stores. To release to one only, end the tag with `-firefox` or `-chrome`, as in `extension-v2.6.0-firefox`. The other can get the same version later, by its own tag on the same commit, or skip it. A job that failed can be run again; it skips what is done.
 
 |         | Where it is                                                   | Who looks at it                          | When people get it                                |
 | ------- | ------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
@@ -21,7 +21,7 @@ The workflow "Release the extension" tests it and hands it to both stores. A job
 - **Google reviews one version at a time.** While it does, the `chrome` job of the next one fails. Wait, or cancel the review in the dashboard, and run the job again.
 - **A new permission turns the extension off** in Chrome until people agree to it. It also needs a reason in the dashboard.
 - **Raise `extension.minimumVersion` last**, once both stores have the version it names. The app sends people with an older one there.
-- **When people cannot wait for Google**, they can load `tlaf-chrome-manual.zip` from the GitHub release by hand. It has the id of the one in the store, so the app finds it.
+- **When people cannot wait for Google**, they can load `tlaf-chrome-manual.zip` from the GitHub release by hand. It has the id of the one in the store, so the app finds it. A release for Chrome only does not make one.
 
 ## What must not change
 

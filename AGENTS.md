@@ -57,7 +57,7 @@ The packages never import each other, except `settings/`. The API contract is ge
 Pushing an `extension-v*` tag [releases the extension](docs/releasing-the-extension.md) to everybody who has it, and that cannot be taken back. Pushing to `main` does not release it; it only deploys the server.
 
 - **Never push such a tag, or run the release workflow again, unless the user asks for that release.** Finishing a change to the extension is not a request to release it. Say that it is waiting instead.
-- **One version at a time.** Collect changes into one release. Google reviews each version for days and takes no other meanwhile, so first check that the last one is through.
+- **One version at a time in Chrome.** Release to both browsers unless the user names one; a tag ending in `-firefox` or `-chrome` goes to that one only. Collect changes into one release. Google reviews each version for days and takes no other meanwhile, so before a release that includes Chrome, check that the last one is through.
 - Raise `extension.version` only as part of a release.
 
 ## Private data
