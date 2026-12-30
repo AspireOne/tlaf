@@ -94,12 +94,7 @@ export function MeetingView({
             onValueChange={setPhoneView}
           />
         )}
-        <div
-          className={cn(
-            "grid items-start gap-6",
-            hasTranscript && "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]",
-          )}
-        >
+        <div className={cn("grid items-start gap-6", hasTranscript && "lg:grid-cols-2")}>
           <article
             className={cn(
               "flex min-w-0 flex-col gap-6",
