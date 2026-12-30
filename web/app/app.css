@@ -129,6 +129,10 @@
   h2 {
     @apply font-heading;
   }
+  /* Underlines stay quieter than the text of the link. */
+  a {
+    @apply decoration-current/40;
+  }
   /* Moving between pages: a quick cross-fade in which the header stays still. */
   ::view-transition-old(root),
   ::view-transition-new(root) {

@@ -90,7 +90,7 @@ function MeetingTasks({ tasks }: { tasks: readonly Task[] }) {
             <Link
               to="/meetings/$meetingId"
               params={{ meetingId: first.meetingId }}
-              className="rounded-sm outline-none hover:text-link focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="rounded-sm underline decoration-1 underline-offset-4 outline-none hover:text-link focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {meetingName(first.meetingTitle)}
             </Link>
