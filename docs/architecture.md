@@ -73,7 +73,7 @@ AI apps read meetings at `/mcp`, the address with which people connect them. An 
 
 **A request waits in the browser that began it**, in a cookie. Nobody can be led to approve one that somebody else began.
 
-**A connection belongs to a person.** Deactivating the account deletes it, and it does not come back with the account. A refresh token works once. Used again later, somebody else may have it, so the app is disconnected. Within half a minute it is only the same app asking twice.
+**A connection belongs to a person.** Deactivating the account deletes it, and it does not come back with the account. A refresh token works once. Used again later, somebody else may have it, so the app is disconnected. Within half a minute it gets the same answer again, because an app may ask twice at once; new tokens would let two parties go on side by side.
 
 **The tools do not know how meetings are stored.** `mcp/meeting-library.ts` says what they need, and `app.ts` supplies it.
 

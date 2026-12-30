@@ -48,7 +48,7 @@ function registerSearchTools(server: McpServer, { library, publicUrl, userId }: 
           .string()
           .optional()
           .describe(
-            "All of these are in the title or the notes. Case and accents do not matter. Parts of words match, so use stems: Czech words change their endings.",
+            "All of these are in the title, the notes or the tasks. Case and accents do not matter. Parts of words match, so use stems: Czech words change their endings.",
           ),
         person: z.string().optional().describe("Part of the name of somebody who was there"),
         fromDate: z.iso.date().optional().describe("The first day, in UTC"),
@@ -117,20 +117,32 @@ function registerReadingTools(server: McpServer, { library, publicUrl, userId }:
           .nonnegative()
           .default(0)
           .describe("Begins the transcript at this minute of the meeting"),
+        fromParagraph: z
+          .int()
+          .nonnegative()
+          .optional()
+          .describe("Goes on with a long transcript, exactly where the last part ended"),
       }),
       annotations: READ_ONLY,
       _meta: META,
     },
-    async ({ meeting: reference, parts, fromMinute }) => {
+    async ({ meeting: reference, parts, fromMinute, fromParagraph }) => {
       const { id, shareToken } = parseReference(reference);
       const meeting = await (shareToken == null
         ? library.readMeeting(userId, id)
         : library.readSharedMeeting(userId, shareToken));
       return reply(
         [
-          texts.header(meeting),
+          texts.header(meeting, shareToken == null ? null : reference),
           ...(parts === "transcript" ? [] : [texts.notes(meeting)]),
-          ...(parts === "notes" ? [] : [texts.transcript(meeting, fromMinute)]),
+          ...(parts === "notes"
+            ? []
+            : [
+                texts.transcript(
+                  meeting,
+                  fromParagraph == null ? { minute: fromMinute } : { paragraph: fromParagraph },
+                ),
+              ]),
         ].join("\n\n"),
       );
     },

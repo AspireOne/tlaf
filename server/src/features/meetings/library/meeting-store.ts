@@ -216,7 +216,7 @@ const toShare = (
   readers: readers.map(({ id, name, email, pictureUrl }) => ({ id, name, email, pictureUrl })),
 });
 
-const parseTopics = (stored: string | null) =>
+export const parseTopics = (stored: string | null) =>
   stored == null ? [] : TopicsSchema.parse(JSON.parse(stored));
 
 /** Until then the transcript is incomplete, and nobody in it has a name. */

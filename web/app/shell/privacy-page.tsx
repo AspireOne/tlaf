@@ -113,8 +113,8 @@ export function PrivacyPage() {
         </p>
         <p>
           Jak s údaji zachází, říkají zásady té aplikace. Kdo si ji připojil, ji může kdykoli
-          odpojit v nastavení. Co už si přečetla, Tl;Af smazat neumí. Aplikace, kterou{" "}
-          {settings.connectedApps.unusedDays} dní nikdo nepoužil, přístup ztratí sama.
+          odpojit v nastavení. Co už si přečetla, Tl;Af smazat neumí. Aplikace, která se{" "}
+          {settings.connectedApps.unusedDays} dní ke schůzkám nepřipojila, přístup ztratí sama.
         </p>
       </Section>
       <Section title="Co se posílá do DeepSeeku">

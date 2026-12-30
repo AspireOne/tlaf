@@ -11,14 +11,14 @@ import { OAuthError } from "./oauth-error.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
 import type { OAuthClient } from "./oauth-client.ts";
-import type { Kysely, Transaction } from "kysely";
+import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
 
 const log = logger.child({ module: "connected-apps" });
 
 const ACCESS_TOKEN = Temporal.Duration.from({
   minutes: settings.connectedApps.accessTokenMinutes,
 });
-const REFRESH_TOKEN = Temporal.Duration.from({ hours: settings.connectedApps.unusedDays * 24 });
+const UNUSED = Temporal.Duration.from({ hours: settings.connectedApps.unusedDays * 24 });
 /** An app exchanges its code at once. */
 const CODE = Temporal.Duration.from({ minutes: 5 });
 /** An app that runs several times at once, or did not get the answer, may repeat itself. */
@@ -26,7 +26,11 @@ const REPEATED_REFRESH = Temporal.Duration.from({ seconds: 30 });
 
 export type TokenSet = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 
-/** Lets an app in: the code it exchanges for its first tokens. */
+/**
+ * Lets an app in: the code it exchanges for its first tokens. Whoever deactivates a person deletes
+ * their codes and grants, so none may appear afterwards: that they are active is checked together
+ * with the change.
+ */
 export async function issueCode(
   db: Kysely<Database>,
   now: Temporal.Instant,
@@ -35,14 +39,23 @@ export async function issueCode(
   { redirectUri, codeChallenge }: { redirectUri: string; codeChallenge: string },
 ): Promise<string> {
   const code = createToken();
-  await db.deleteFrom("oauthCode").where("expiresAt", "<=", formatInstant(now)).execute();
-  await db
-    .insertInto("oauthCode")
-    .values({
-      ...{ codeHash: hashToken(code), userId, clientId, clientName, redirectUri, codeChallenge },
-      expiresAt: formatInstant(now.add(CODE)),
-    })
-    .execute();
+  await db.transaction().execute(async (trx) => {
+    const user = await trx
+      .selectFrom("user")
+      .select("id")
+      .where("id", "=", userId)
+      .where("deactivatedAt", "is", null)
+      .executeTakeFirst();
+    if (user == null) throw new AppError("signed_out", "The account was deactivated");
+    await trx.deleteFrom("oauthCode").where("expiresAt", "<=", formatInstant(now)).execute();
+    await trx
+      .insertInto("oauthCode")
+      .values({
+        ...{ codeHash: hashToken(code), userId, clientId, clientName, redirectUri, codeChallenge },
+        expiresAt: formatInstant(now.add(CODE)),
+      })
+      .execute();
+  });
   return code;
 }
 
@@ -91,15 +104,24 @@ export async function exchangeCode(
   return result;
 }
 
+/** The answers of the last moments, by the hash of the refresh token. Only in memory: the database
+ * has no usable tokens. */
+export type RecentRefreshes = Map<string, { tokens: TokenSet; at: Temporal.Instant }>;
+
 /**
  * Exchanges a refresh token for new tokens. It works once: a later use means that two parties have
- * it, so the app is disconnected (OAuth 2.1 §4.3.1).
+ * it, so the app is disconnected (OAuth 2.1 §4.3.1). Asked again right away, it gives the same
+ * answer. Different tokens would let both parties go on side by side, unnoticed.
  */
 export async function refreshTokens(
   db: Kysely<Database>,
   now: Temporal.Instant,
+  recent: RecentRefreshes,
   refresh: { refreshToken: string; clientId: string },
 ): Promise<TokenSet> {
+  for (const [hash, { at }] of recent) {
+    if (Temporal.Instant.compare(at, now.subtract(REPEATED_REFRESH)) < 0) recent.delete(hash);
+  }
   const result = await db.transaction().execute(async (trx) => {
     const token = await trx
       .selectFrom("oauthToken")
@@ -109,21 +131,27 @@ export async function refreshTokens(
       .where("oauthToken.kind", "=", "refresh")
       .where("oauthToken.expiresAt", ">", formatInstant(now))
       .where("oauthGrant.clientId", "=", refresh.clientId)
+      // Renewing tokens is not using the app.
+      .where(lastUse, ">", formatInstant(now.subtract(UNUSED)))
       .executeTakeFirst();
     if (token == null) return null;
     const { tokenHash, grantId, usedAt } = token;
-    if (usedAt == null) {
-      await trx
-        .updateTable("oauthToken")
-        .set({ usedAt: formatInstant(now) })
-        .where("tokenHash", "=", tokenHash)
-        .execute();
-    } else if (usedAt < formatInstant(now.subtract(REPEATED_REFRESH))) {
+    if (usedAt != null) {
+      const repeated = recent.get(tokenHash);
+      if (repeated != null) return repeated.tokens;
       await trx.deleteFrom("oauthGrant").where("id", "=", grantId).execute();
       log.warn({ grantId }, "A refresh token was used twice; the app is disconnected");
       return null;
     }
-    return issueTokens(trx, now, grantId);
+    await trx
+      .updateTable("oauthToken")
+      .set({ usedAt: formatInstant(now) })
+      .where("tokenHash", "=", tokenHash)
+      .execute();
+    const tokens = await issueTokens(trx, now, grantId);
+    // Before the transaction ends: the same app may be asking again already.
+    recent.set(tokenHash, { tokens, at: now });
+    return tokens;
   });
   if (result == null) throw new OAuthError("invalid_grant", "The refresh token is not valid");
   return result;
@@ -147,7 +175,7 @@ async function issueTokens(
       },
       {
         ...{ tokenHash: hashToken(refreshToken), grantId, kind: "refresh" },
-        expiresAt: formatInstant(now.add(REFRESH_TOKEN)),
+        expiresAt: formatInstant(now.add(UNUSED)),
       },
     ])
     .execute();
@@ -181,7 +209,10 @@ export async function findTokenOwner(
 
 /** The apps this person let in, newest first. */
 export async function listGrants(db: Kysely<Database>, now: Temporal.Instant, userId: number) {
-  await deleteExpired(db, now);
+  await db
+    .deleteFrom("oauthGrant")
+    .where(lastUse, "<=", formatInstant(now.subtract(UNUSED)))
+    .execute();
   return db
     .selectFrom("oauthGrant")
     .select(["id", "clientId", "clientName", "createdAt", "lastUsedAt"])
@@ -205,16 +236,9 @@ export async function deleteGrant(
   if (deleted == null) throw new AppError("not_found", "No such connected app");
 }
 
-/** Forgets old tokens, and the apps that have none left. */
-async function deleteExpired(db: Kysely<Database>, now: Temporal.Instant): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    await trx.deleteFrom("oauthToken").where("expiresAt", "<=", formatInstant(now)).execute();
-    await trx
-      .deleteFrom("oauthGrant")
-      .where("id", "not in", (eb) => eb.selectFrom("oauthToken").select("grantId"))
-      .execute();
-  });
-}
+/** For queries: when the app last read something, or was connected. */
+const lastUse = (eb: ExpressionBuilder<Database, "oauthGrant">) =>
+  eb.fn.coalesce("oauthGrant.lastUsedAt", "oauthGrant.createdAt");
 
 /** The S256 challenge a PKCE verifier belongs to (RFC 7636 §4.2). */
 const toChallenge = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");

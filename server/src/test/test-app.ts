@@ -36,17 +36,18 @@ export async function createTestApp({
   const audioFiles = createAudioFiles(dataDir);
   const google = createFakeGoogle();
   /** What apps say about themselves, by address. */
-  const appDocuments = new Map<string, object>();
+  const appDocuments = new Map<string, object | (() => Promise<object>)>();
   const disk = { freeBytes: 80e9, totalBytes: 100e9 };
   const app = createApp({
     ...{ db, audioFiles, dataDir, now },
     publicUrl,
     webDistDir: null,
     google,
-    fetchClientMetadata: ({ href }) =>
-      appDocuments.has(href)
-        ? Promise.resolve(JSON.stringify(appDocuments.get(href)))
-        : Promise.reject(new Error(`Nothing is at ${href}`)),
+    fetchClientMetadata: async ({ href }) => {
+      const document = appDocuments.get(href);
+      if (document == null) throw new Error(`Nothing is at ${href}`);
+      return JSON.stringify(typeof document === "function" ? await document() : document);
+    },
     allowedDomain,
     reviewerToken,
     readDiskSpace: () => Promise.resolve(disk),

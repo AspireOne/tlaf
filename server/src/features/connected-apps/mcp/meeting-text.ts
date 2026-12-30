@@ -40,10 +40,11 @@ export function createMeetingText(publicUrl: string) {
         )
         .join("\n\n"),
 
-    header: ({ id, title, status, startedAt, durationMs }: Meeting) =>
+    /** `sharedLink` is what the person has when the usual link may not open for them. */
+    header: ({ id, title, status, startedAt, durationMs }: Meeting, sharedLink: string | null) =>
       [
         `# ${titleOf(title)}`,
-        `Link: ${link(id)}`,
+        `Link: ${sharedLink ?? link(id)}`,
         `Began: ${startedAt}, took ${minutes(durationMs)}`,
         ...(status === "ready" ? [] : [`Status: ${status}. Some of it is not finished yet.`]),
       ].join("\n"),
@@ -73,18 +74,22 @@ export function createMeetingText(publicUrl: string) {
       ].join("\n\n");
     },
 
-    /** From this minute on, as much as fits. */
-    transcript({ transcript }: Meeting, fromMinute: number): string {
-      const wanted = transcript.filter(({ endMs }) => endMs >= fromMinute * MINUTE_MS);
-      if (wanted.length === 0) return "## Transcript\nThere is none.";
+    /** From this place on, as much as fits. */
+    transcript({ transcript }: Meeting, from: { minute: number } | { paragraph: number }): string {
+      const start =
+        "paragraph" in from
+          ? from.paragraph
+          : // Also what was being said at that moment.
+            transcript.findIndex(({ endMs }) => endMs > from.minute * MINUTE_MS);
+      const wanted = start < 0 ? [] : transcript.slice(start);
+      if (wanted.length === 0) return "## Transcript\nThere is none from here on.";
       const lines: string[] = [];
       let length = 0;
       for (const { startMs, speaker, text } of wanted) {
         const line = `[${timestamp(startMs)}] ${speakerOf(speaker)}: ${text}`;
-        const minute = Math.floor(startMs / MINUTE_MS);
-        // Always gets at least a minute further, or the reader would ask for the same part again.
-        if (length + line.length > MAX_TRANSCRIPT_CHARS && minute > fromMinute) {
-          lines.push(`The transcript goes on. Read the rest with fromMinute: ${minute}.`);
+        if (length + line.length > MAX_TRANSCRIPT_CHARS && lines.length > 0) {
+          const next = start + lines.length;
+          lines.push(`The transcript goes on. Read the rest with fromParagraph: ${next}.`);
           break;
         }
         lines.push(line);

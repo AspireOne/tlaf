@@ -119,7 +119,7 @@ async function addMeeting(app: TestApp, id: string, ownerName: string, startedAt
       ...{ startedAt, lastContactAt: startedAt, durationMs: 3_600_000 },
       ...{ shareToken: `share-${id}`, overview: "Klient chce tmavý režim." },
       topics: JSON.stringify([
-        { heading: "Vzhled", points: [{ text: "Tmavý režim", atMs: 65_000 }] },
+        { heading: "Vzhled", points: [{ text: "Malé písmo", atMs: 65_000 }] },
       ]),
     })
     .execute();
@@ -288,14 +288,58 @@ test("tokens are renewed, and an old one used again disconnects the app", async 
 
   const second = (await (await refresh(app, first)).json()) as Tokens;
   expect(await statusOf(app, second)).toBe(200);
-  // A second window of the same app renews at the same moment.
+  // A second window of the same app renews at the same moment. Tokens of its own would let a thief
+  // go on beside the app.
   app.advance({ seconds: 5 });
-  expect((await refresh(app, first)).status).toBe(200);
-  expect(await statusOf(app, second)).toBe(200);
+  expect(await (await refresh(app, first)).json()).toEqual(second);
 
   app.advance({ minutes: 5 });
   expect((await refresh(app, first)).status).toBe(400);
   expect(await statusOf(app, second)).toBe(401);
+});
+
+test("an app cannot stay connected by only renewing its tokens", async () => {
+  const { app, anna } = await arrange();
+  const first = await connect(app, anna);
+  app.advance({ hours: 60 * 24 });
+  const second = (await (await refresh(app, first)).json()) as Tokens;
+
+  app.advance({ hours: 31 * 24 });
+
+  expect((await refresh(app, second)).status).toBe(400);
+});
+
+test("tokens for another server are refused", async () => {
+  const { app, anna } = await arrange();
+  const { refresh_token } = await connect(app, anna);
+
+  const response = await postToken(app, {
+    ...{ grant_type: "refresh_token", refresh_token, resource: "https://other.example/mcp" },
+  });
+
+  expect(await response.json()).toMatchObject({ error: "invalid_target" });
+});
+
+test("somebody deactivated while the app is being checked lets nothing in", async () => {
+  const { app, anna } = await arrange();
+  const boris = await app.signUp("Boris");
+  const { id } = await boris.ok<{ id: number }>("GET", "/me");
+  const { path } = await ask(boris);
+  const website = Promise.withResolvers<object>();
+  const asked = Promise.withResolvers<true>();
+  app.appDocuments.set(CLAUDE_CODE.client_id, () => {
+    asked.resolve(true);
+    return website.promise;
+  });
+
+  const answer = boris.send("POST", path, { isAllowed: true });
+  await asked.promise;
+  await anna.ok("PUT", `/users/${id}/active`, { isActive: false });
+  await anna.ok("PUT", `/users/${id}/active`, { isActive: true });
+  website.resolve(CLAUDE_CODE);
+
+  expect((await answer).status).toBe(401);
+  expect(await app.db.selectFrom("oauthCode").selectAll().execute()).toEqual([]);
 });
 
 test("an app nobody uses is forgotten", async () => {
@@ -371,7 +415,10 @@ test("tools show only what the person may read", async () => {
     .set({ shareAccess: "members" })
     .where("id", "=", "his")
     .execute();
-  expect((await call("read_meeting", shareLink)).text).toContain("tajemství dvě");
+  const { text } = await call("read_meeting", shareLink);
+  expect(text).toContain("tajemství dvě");
+  // The usual link would not open for her.
+  expect(text).toContain(`Link: ${shareLink.meeting}`);
 });
 
 test("meetings are found by day, person and words without accents", async () => {
@@ -389,9 +436,12 @@ test("meetings are found by day, person and words without accents", async () => 
   expect(await find({ fromDate: "2026-10-02" })).toEqual(["second"]);
   expect(await find({ person: "novak", words: "rezim first" })).toEqual(["first"]);
   expect(await find({ person: "Boris" })).toEqual([]);
+  // Only in a task, and only in a point of the notes.
+  expect(await find({ words: "ukol first" })).toEqual(["first"]);
+  expect(await find({ words: "pismo" })).toEqual(["second", "first"]);
 });
 
-test("a long transcript is read in parts, without losing anything", async () => {
+test("a long transcript is read in parts, each sentence once", async () => {
   const { app, anna } = await arrange();
   await addMeeting(app, "long", "Anna", "2026-11-01T10:00:00Z");
   const sentences = Array.from({ length: 120 }, (_, i) => `věta-${i}. ${"slovo ".repeat(120)}`);
@@ -399,15 +449,15 @@ test("a long transcript is read in parts, without losing anything", async () => 
   const tokens = await connect(app, anna);
 
   const parts: string[] = [];
-  for (let fromMinute: number | null = 0; fromMinute != null;) {
-    const args = { meeting: "long", parts: "transcript", fromMinute };
+  for (let fromParagraph: number | null = 0; fromParagraph != null;) {
+    const args = { meeting: "long", parts: "transcript", fromParagraph };
     const { text } = await callTool(app, tokens, "read_meeting", args);
     parts.push(text);
-    const next = /fromMinute: (\d+)/u.exec(text)?.[1];
-    fromMinute = next == null ? null : Number(next);
+    const next = /fromParagraph: (\d+)/u.exec(text)?.[1];
+    fromParagraph = next == null ? null : Number(next);
   }
 
   expect(parts.length).toBeGreaterThan(1);
-  const whole = parts.join("\n");
-  expect(sentences.every((_, i) => whole.includes(`věta-${i}.`))).toBe(true);
+  const read = [...parts.join("\n").matchAll(/věta-(\d+)\./gu)].map(([, i]) => Number(i));
+  expect(read).toEqual(sentences.map((_, i) => i));
 });

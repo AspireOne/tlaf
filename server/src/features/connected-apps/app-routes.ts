@@ -126,13 +126,15 @@ export function createAppRoutes(deps: AppRoutesDependencies) {
       );
     })
     .openapi(answerAppRequestRoute, async (c) => {
-      const { id: userId } = await sessions.requireUser(c);
+      await sessions.requireUser(c);
       const { requestId } = c.req.valid("param");
       const { isAllowed } = c.req.valid("json");
       const request = pendingRequests.read(c, requestId);
       const { clientId, redirectUri, state } = request;
       // Also before refusing it: otherwise this would lead to any address somebody made up.
       const client = await identifyClient(fetchClientMetadata, clientId, redirectUri);
+      // Again: they may have been signed out while the app's website was answering.
+      const { id: userId } = await sessions.requireUser(c);
       const redirect = new URL(redirectUri);
       if (state != null) redirect.searchParams.set("state", state);
       // RFC 9207: says which server the answer is from.

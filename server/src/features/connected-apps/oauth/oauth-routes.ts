@@ -11,7 +11,7 @@ import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
 import { OAuthError } from "./oauth-error.ts";
-import { exchangeCode, refreshTokens } from "./oauth-store.ts";
+import { exchangeCode, refreshTokens, type RecentRefreshes } from "./oauth-store.ts";
 import { createPendingRequests } from "./pending-request.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
@@ -43,11 +43,13 @@ const TokenRequest = z.discriminatedUnion("grant_type", [
     code: z.string(),
     redirect_uri: z.string(),
     code_verifier: z.string(),
+    resource: z.string().optional(),
   }),
   z.object({
     grant_type: z.literal("refresh_token"),
     client_id: z.string(),
     refresh_token: z.string(),
+    resource: z.string().optional(),
   }),
 ]);
 
@@ -64,6 +66,7 @@ export type OAuthDependencies = {
  * a page of the web app, which uses `app-routes.ts`.
  */
 export function createOAuthRoutes({ db, sessions, publicUrl, now }: OAuthDependencies) {
+  const recentRefreshes: RecentRefreshes = new Map();
   const pendingRequests = createPendingRequests(sessions);
   const resource = `${publicUrl}${MCP_PATH}`;
   const resourceMetadata = {
@@ -126,9 +129,12 @@ export function createOAuthRoutes({ db, sessions, publicUrl, now }: OAuthDepende
           throw new OAuthError("invalid_request", z.prettifyError(request.error));
         }
         const { data } = request;
+        if (data.resource != null && data.resource !== resource) {
+          throw new OAuthError("invalid_target", `This server only gives access to ${resource}`);
+        }
         const tokens =
           data.grant_type === "refresh_token"
-            ? await refreshTokens(db, now(), {
+            ? await refreshTokens(db, now(), recentRefreshes, {
                 refreshToken: data.refresh_token,
                 clientId: data.client_id,
               })

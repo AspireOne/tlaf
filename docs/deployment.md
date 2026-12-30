@@ -68,6 +68,7 @@ The audio is put aside as hard links, so that takes no time and no space. What t
 
 - **Meetings recorded since**, with their notes and audio. Their audio is only in `before-restore`, and the app cannot add it to the restored database.
 - **Changes to people and sharing.** Somebody deactivated since can sign in again, so deactivate them before you open the app to others. Links closed and readers removed since are back too. Only the owner of a meeting can undo that, so tell them.
+- **Connected apps.** One disconnected since may be able to read meetings again. Tell people to look at theirs in the settings, under _Aplikace_.
 
 If the copy was the wrong choice, this returns to the state before it, without what was recorded in between:
 
