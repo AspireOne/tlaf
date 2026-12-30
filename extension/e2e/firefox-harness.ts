@@ -46,6 +46,8 @@ export async function openFirefox() {
   // As if people had clicked in Meet before, to join the call.
   options.setPreference("media.autoplay.default", 0);
   options.setPreference("media.autoplay.blocking_policy", 0);
+  // Keeps the call out of the speakers of whoever runs the tests. The page still hears it.
+  options.setPreference("media.volume_scale", "0");
   options.enableBidi();
   options.setBrowserVersion("stable");
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- What it builds for Firefox.
