@@ -9,20 +9,26 @@ export type MeetingLibrary = {
   /** By the token of its share link. */
   readSharedMeeting: (userId: number, shareToken: string) => Promise<Meeting>;
   /** What was said with all of these words, newest meetings first. */
-  searchTranscripts: (userId: number, words: string) => Promise<Quote[]>;
+  searchTranscripts: (
+    userId: number,
+    query: Period & { words: string },
+  ) => Promise<{ quotes: Quote[]; hasMore: boolean }>;
   /** From the meetings this person recorded, newest first. */
   listTasks: (userId: number, done: boolean) => Promise<{ items: ListedTask[]; hasMore: boolean }>;
 };
 
-type MeetingQuery = {
+type Period = {
+  /** The meeting began at this moment or later. */
+  since?: Temporal.Instant | undefined;
+  /** The meeting began before this moment. */
+  before?: Temporal.Instant | undefined;
+};
+
+type MeetingQuery = Period & {
   /** All of these words are in the title or the notes. */
   words?: string | undefined;
   /** Part of the name of somebody who was there. */
   person?: string | undefined;
-  /** It began at this moment or later. */
-  since?: Temporal.Instant | undefined;
-  /** It began before this moment. */
-  before?: Temporal.Instant | undefined;
 };
 
 type MeetingFacts = {

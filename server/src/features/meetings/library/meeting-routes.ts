@@ -362,7 +362,8 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
     })
     .openapi(searchTranscriptsRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
-      return c.json(await searchTranscripts(db, id, c.req.valid("query")), 200);
+      const { quotes } = await searchTranscripts(db, id, c.req.valid("query"));
+      return c.json(quotes, 200);
     })
     .openapi(renameMeetingRoute, async (c) => {
       const { id } = await ownMeeting(c, c.req.valid("param").meetingId);

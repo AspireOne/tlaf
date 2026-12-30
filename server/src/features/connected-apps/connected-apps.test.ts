@@ -3,6 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 
+import { refreshTokens } from "#/features/connected-apps/oauth/oauth-store.ts";
+import { toSearchText } from "#/features/meetings/search-text.ts";
 import { createTestApp, PUBLIC_URL, type TestApp, type TestClient } from "#/test/test-app.ts";
 
 /** As https://claude.ai/oauth/claude-code-client-metadata says. */
@@ -138,7 +140,7 @@ const say = (app: TestApp, meetingId: string, atMs: number, text: string) =>
     .insertInto("segment")
     .values({
       ...{ meetingId, channel: "a", startMs: atMs, endMs: atMs + 1000, text },
-      ...{ searchText: text.toLowerCase(), speaker: "Jan Novák" },
+      ...{ searchText: toSearchText(text), speaker: "Jan Novák" },
     })
     .execute();
 
@@ -309,6 +311,33 @@ test("an app cannot stay connected by only renewing its tokens", async () => {
   expect((await refresh(app, second)).status).toBe(400);
 });
 
+test("a late app cannot win its time back with a fresh token", async () => {
+  const { app, anna } = await arrange();
+  const first = await connect(app, anna);
+  app.advance({ minutes: 90 * 24 * 60 - 5 });
+  const second = (await (await refresh(app, first)).json()) as Tokens;
+
+  app.advance({ minutes: 10 });
+
+  expect(await statusOf(app, second)).toBe(401);
+});
+
+test("a restart between two equal renewals does not disconnect the app", async () => {
+  const { app, anna } = await arrange();
+  const first = await connect(app, anna);
+  const second = (await (await refresh(app, first)).json()) as Tokens;
+  app.advance({ seconds: 1 });
+
+  const nothingRemembered = new Map();
+  const again = refreshTokens(app.db, app.now(), nothingRemembered, {
+    refreshToken: first.refresh_token,
+    clientId: CLAUDE_CODE.client_id,
+  });
+
+  await expect(again).rejects.toMatchObject({ error: "invalid_grant" });
+  expect(await statusOf(app, second)).toBe(200);
+});
+
 test("tokens for another server are refused", async () => {
   const { app, anna } = await arrange();
   const { refresh_token } = await connect(app, anna);
@@ -441,6 +470,32 @@ test("meetings are found by day, person and words without accents", async () => 
   expect(await find({ words: "pismo" })).toEqual(["second", "first"]);
 });
 
+test("no answer is longer than what Codex passes on to its model", async () => {
+  const { app, anna } = await arrange();
+  for (let i = 0; i < 60; i++) {
+    const day = Temporal.PlainDate.from("2026-08-01").add({ days: i }).toString();
+    await addMeeting(app, `m${i}`, "Anna", `${day}T10:00:00Z`);
+    await say(app, `m${i}`, 0, `příliš ${"žluťoučký kůň ".repeat(28)}`);
+  }
+  const overview = "Příliš žluťoučký kůň úpěl. ".repeat(40);
+  await app.db.updateTable("meeting").set({ overview }).execute();
+  await app.db.updateTable("actionItem").set({ text: overview }).execute();
+  const tokens = await connect(app, anna);
+
+  for (const [name, args] of [
+    ["find_meetings", {}],
+    ["search_transcripts", { words: "příliš" }],
+    ["list_tasks", {}],
+  ] as const) {
+    const { text } = await callTool(app, tokens, name, args);
+    expect(Buffer.byteLength(text)).toBeLessThan(40_000);
+    // It says that there is more.
+    expect(text).toMatch(/older meetings|more often/u);
+  }
+  const older = { words: "příliš", toDate: "2026-08-01" };
+  expect((await callTool(app, tokens, "search_transcripts", older)).text).toContain("ID: m0");
+});
+
 test("a long transcript is read in parts, each sentence once", async () => {
   const { app, anna } = await arrange();
   await addMeeting(app, "long", "Anna", "2026-11-01T10:00:00Z");
@@ -453,6 +508,7 @@ test("a long transcript is read in parts, each sentence once", async () => {
     const args = { meeting: "long", parts: "transcript", fromParagraph };
     const { text } = await callTool(app, tokens, "read_meeting", args);
     parts.push(text);
+    expect(Buffer.byteLength(text)).toBeLessThan(40_000);
     const next = /fromParagraph: (\d+)/u.exec(text)?.[1];
     fromParagraph = next == null ? null : Number(next);
   }

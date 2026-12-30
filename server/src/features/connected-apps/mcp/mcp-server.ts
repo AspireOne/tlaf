@@ -3,11 +3,9 @@ import { z } from "zod";
 
 import { READ_MEETINGS } from "#/features/connected-apps/endpoints.ts";
 
-import { createMeetingText } from "./meeting-text.ts";
+import { createMeetingText, fitAnswer } from "./meeting-text.ts";
 
 import type { MeetingLibrary } from "./meeting-library.ts";
-
-const MAX_FOUND = 30;
 
 const INSTRUCTIONS = `Tl;Af records Google Meet calls and keeps a transcript, notes and tasks of each. You can read the meetings of the person who connected you, and those that others shared with them. You cannot change anything.
 Meetings are mostly in Czech. A speech model wrote the transcripts, so names and terms can be misheard; a language model wrote the notes. When something matters, check it in the transcript.
@@ -18,6 +16,12 @@ Times are in UTC. Positions like [12:34] count from the beginning of the meeting
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 /** ChatGPT reads from each tool that it needs access. */
 const META = { securitySchemes: [{ type: "oauth2", scopes: [READ_MEETINGS] }] };
+
+/** What limits a search to some days. */
+const DAYS = {
+  fromDate: z.iso.date().optional().describe("The first day, in UTC"),
+  toDate: z.iso.date().optional().describe("The last day, in UTC"),
+};
 
 const reply = (text: string) => ({ content: [{ type: "text" as const, text }] });
 
@@ -42,7 +46,8 @@ function registerSearchTools(server: McpServer, { library, publicUrl, userId }: 
     "find_meetings",
     {
       title: "Find meetings",
-      description: `Lists meetings with their overview, people and topics, newest first, at most ${MAX_FOUND}. Without filters, the latest ones. To find something that was said, use search_transcripts.`,
+      description:
+        "Lists meetings with their overview, people and topics, newest first, as many as fit. Without filters, the latest ones. To find something that was said, use search_transcripts.",
       inputSchema: z.object({
         words: z
           .string()
@@ -51,8 +56,7 @@ function registerSearchTools(server: McpServer, { library, publicUrl, userId }: 
             "All of these are in the title, the notes or the tasks. Case and accents do not matter. Parts of words match, so use stems: Czech words change their endings.",
           ),
         person: z.string().optional().describe("Part of the name of somebody who was there"),
-        fromDate: z.iso.date().optional().describe("The first day, in UTC"),
-        toDate: z.iso.date().optional().describe("The last day, in UTC"),
+        ...DAYS,
       }),
       annotations: READ_ONLY,
       _meta: META,
@@ -61,15 +65,17 @@ function registerSearchTools(server: McpServer, { library, publicUrl, userId }: 
       const found = await library.findMeetings(userId, {
         words,
         person,
-        since: fromDate == null ? undefined : startOfDay(fromDate),
-        before: toDate == null ? undefined : startOfDay(toDate).add({ hours: 24 }),
+        ...toPeriod({ fromDate, toDate }),
       });
       if (found.length === 0) return reply("No meeting matches.");
-      const rest = found.length - MAX_FOUND;
+      const shown = fitAnswer(found.map((meeting) => texts.found(meeting)));
+      const rest = found.length - shown.length;
       return reply(
         [
-          texts.meetings(found.slice(0, MAX_FOUND)),
-          ...(rest > 0 ? [`${rest} older meetings match too. Narrow the search to see them.`] : []),
+          ...shown,
+          ...(rest > 0
+            ? [`${rest} older meetings match too. See them with an earlier toDate.`]
+            : []),
         ].join("\n\n"),
       );
     },
@@ -80,7 +86,7 @@ function registerSearchTools(server: McpServer, { library, publicUrl, userId }: 
     {
       title: "Search transcripts",
       description:
-        "Finds what was said in all meetings: the sentences, who said them and when. Returns at most 50, from the newest meetings. Read around one with read_meeting and fromMinute.",
+        "Finds what was said in all meetings: the sentences, who said them and when, newest meetings first. Read around one with read_meeting and fromMinute.",
       inputSchema: z.object({
         words: z
           .string()
@@ -90,13 +96,21 @@ function registerSearchTools(server: McpServer, { library, publicUrl, userId }: 
           .describe(
             "All of these were said close together. Case and accents do not matter. Parts of words match, so use stems: Czech words change their endings. Few words find more.",
           ),
+        ...DAYS,
       }),
       annotations: READ_ONLY,
       _meta: META,
     },
-    async ({ words }) => {
-      const quotes = await library.searchTranscripts(userId, words);
-      return reply(quotes.length === 0 ? "Nobody said that." : texts.quotes(quotes));
+    async ({ words, fromDate, toDate }) => {
+      const { quotes, hasMore } = await library.searchTranscripts(userId, {
+        words,
+        ...toPeriod({ fromDate, toDate }),
+      });
+      if (quotes.length === 0) return reply("Nobody said that.");
+      const more = hasMore
+        ? "\n\nIt was said more often, in the oldest of these meetings or before. See more with an earlier toDate or more words."
+        : "";
+      return reply(`${texts.quotes(quotes)}${more}`);
     },
   );
 }
@@ -131,16 +145,20 @@ function registerReadingTools(server: McpServer, { library, publicUrl, userId }:
       const meeting = await (shareToken == null
         ? library.readMeeting(userId, id)
         : library.readSharedMeeting(userId, shareToken));
+      const beginning = [
+        texts.header(meeting, shareToken == null ? null : reference),
+        ...(parts === "transcript" ? [] : [texts.notes(meeting)]),
+      ].join("\n\n");
       return reply(
         [
-          texts.header(meeting, shareToken == null ? null : reference),
-          ...(parts === "transcript" ? [] : [texts.notes(meeting)]),
+          beginning,
           ...(parts === "notes"
             ? []
             : [
                 texts.transcript(
                   meeting,
                   fromParagraph == null ? { minute: fromMinute } : { paragraph: fromParagraph },
+                  beginning,
                 ),
               ]),
         ].join("\n\n"),
@@ -163,14 +181,25 @@ function registerReadingTools(server: McpServer, { library, publicUrl, userId }:
     async ({ done }) => {
       const { items, hasMore } = await library.listTasks(userId, done);
       if (items.length === 0) return reply("There are none.");
+      const shown = fitAnswer(items.map((task) => texts.task(task)));
+      const isCut = hasMore || shown.length < items.length;
       return reply(
-        [texts.tasks(items), ...(hasMore ? ["There are more, from older meetings."] : [])].join(
-          "\n\n",
-        ),
+        `${shown.join("\n")}${isCut ? "\n\nThere are more, in the notes of older meetings." : ""}`,
       );
     },
   );
 }
+
+const toPeriod = ({
+  fromDate,
+  toDate,
+}: {
+  fromDate?: string | undefined;
+  toDate?: string | undefined;
+}) => ({
+  since: fromDate == null ? undefined : startOfDay(fromDate),
+  before: toDate == null ? undefined : startOfDay(toDate).add({ hours: 24 }),
+});
 
 const startOfDay = (date: string) => Temporal.Instant.from(`${date}T00:00:00Z`);
 

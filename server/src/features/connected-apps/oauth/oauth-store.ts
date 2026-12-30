@@ -139,6 +139,8 @@ export async function refreshTokens(
     if (usedAt != null) {
       const repeated = recent.get(tokenHash);
       if (repeated != null) return repeated.tokens;
+      // The server has restarted meanwhile and forgot the answer. That is no sign of a thief.
+      if (usedAt >= formatInstant(now.subtract(REPEATED_REFRESH))) return null;
       await trx.deleteFrom("oauthGrant").where("id", "=", grantId).execute();
       log.warn({ grantId }, "A refresh token was used twice; the app is disconnected");
       return null;
@@ -197,6 +199,8 @@ export async function findTokenOwner(
     .where("oauthToken.kind", "=", "access")
     .where("oauthToken.expiresAt", ">", formatInstant(now))
     .where("user.deactivatedAt", "is", null)
+    // An app that comes back too late must not renew its time by that.
+    .where(lastUse, ">", formatInstant(now.subtract(UNUSED)))
     .executeTakeFirst();
   if (grant == null) return null;
   await db

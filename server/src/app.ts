@@ -120,7 +120,7 @@ const createMeetingLibrary = ({
     readMeetingContent(db, await requireReadableMeeting(db, userId, meetingId)),
   readSharedMeeting: async (userId, shareToken) =>
     readMeetingContent(db, await requireSharedMeeting(db, shareToken, userId)),
-  searchTranscripts: (userId, words) => searchTranscripts(db, userId, { words }),
+  searchTranscripts: (userId, query) => searchTranscripts(db, userId, query),
   listTasks: (userId, done) => listActionItems(db, userId, done),
 });
 

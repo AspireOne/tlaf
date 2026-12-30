@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
 import { toSearchText } from "#/features/meetings/search-text.ts";
+import { formatInstant } from "#/shared/time.ts";
 
 import { whereReadableBy, whereSharedBetween } from "./meeting-readers.ts";
 import { whereTranscribed } from "./meeting-store.ts";
@@ -20,7 +21,15 @@ export const TranscriptSearchSchema = z.object({
 export async function searchTranscripts(
   db: Kysely<Database>,
   userId: number,
-  { words, person }: z.infer<typeof TranscriptSearchSchema>,
+  {
+    words,
+    person,
+    since,
+    before,
+  }: z.infer<typeof TranscriptSearchSchema> & {
+    since?: Temporal.Instant | undefined;
+    before?: Temporal.Instant | undefined;
+  },
 ) {
   let query = db
     .selectFrom("segment")
@@ -40,12 +49,15 @@ export async function searchTranscripts(
     .where(whereReadableBy(userId))
     .where(whereTranscribed);
   if (person != null) query = query.where(whereSharedBetween(userId, person));
+  if (since != null) query = query.where("meeting.startedAt", ">=", formatInstant(since));
+  if (before != null) query = query.where("meeting.startedAt", "<", formatInstant(before));
   for (const word of toSearchText(words).split(/\s+/u)) {
     query = query.where((eb) => eb(eb.fn("instr", ["segment.searchText", eb.val(word)]), ">", 0));
   }
-  return query
+  const quotes = await query
     .orderBy("meeting.startedAt", "desc")
     .orderBy("segment.startMs")
-    .limit(MAX_QUOTES)
+    .limit(MAX_QUOTES + 1)
     .execute();
+  return { quotes: quotes.slice(0, MAX_QUOTES), hasMore: quotes.length > MAX_QUOTES };
 }
