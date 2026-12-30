@@ -123,7 +123,7 @@ function NoTasks({
         <EmptyTitle>{showsDone ? "Zatím nic hotového" : "Žádné otevřené úkoly"}</EmptyTitle>
         <EmptyDescription>
           {onlyMine
-            ? `Tady jsou úkoly, které si v hovoru vzal účastník jménem ${userName}. Jméno musí odpovídat tomu v Google Meet; změníte ho v nastavení.`
+            ? `Tady jsou úkoly, které si v hovoru vzal účastník jménem ${userName}. Jméno je z vašeho účtu Google a musí odpovídat tomu v Google Meet.`
             : "Úkoly, na kterých se v hovorech dohodnete, se tu objeví samy."}
         </EmptyDescription>
       </EmptyHeader>

@@ -723,7 +723,7 @@ test("people of the names Meet showed are suggested, and nobody without access",
   expect((await anna.send("PUT", `${path}/readers/${formerId}`)).status).toBe(404);
 
   // It may have been the owner whom Meet showed under that name.
-  await anna.ok("PUT", "/me/name", { name: "Jan Novák" });
+  await anna.signIn({ email: "anna@example.com", name: "Jan Novák" });
   expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([{ wasInCall: false }]);
 });
 

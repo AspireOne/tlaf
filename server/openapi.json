@@ -764,46 +764,6 @@
         }
       }
     },
-    "/api/me/name": {
-      "put": {
-        "operationId": "renameMe",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
-                  }
-                },
-                "required": [
-                  "name"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Done."
-          },
-          "default": {
-            "description": "The request failed. `code` says why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/me/note-preferences": {
       "get": {
         "operationId": "getNotePreferences",

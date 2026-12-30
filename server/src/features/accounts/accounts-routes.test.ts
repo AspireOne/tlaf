@@ -41,14 +41,16 @@ test("an added address waits until its owner signs in, and does not come back", 
   expect(resultOf(await boris.signIn({ email: "boris@example.com" }))).toBe("no_access");
 });
 
-test("every sign-in brings the present picture, and leaves a changed name alone", async () => {
+test("every sign-in brings the present name and picture", async () => {
   const { createClient } = await createTestApp();
   const anna = createClient();
-  const person = { email: "anna@example.com", name: "Anna" };
-  await anna.signIn({ ...person, pictureUrl: "https://lh3.googleusercontent.com/old" });
-  await anna.ok("PUT", "/me/name", { name: "Anna Nová" });
+  const email = "anna@example.com";
+  await anna.signIn({ email, name: "Anna", pictureUrl: "https://lh3.googleusercontent.com/old" });
 
-  await anna.signIn({ ...person, pictureUrl: "https://lh3.googleusercontent.com/new" });
+  await anna.signIn({
+    ...{ email, name: "Anna Nová" },
+    pictureUrl: "https://lh3.googleusercontent.com/new",
+  });
 
   expect(await anna.ok("GET", "/me")).toMatchObject({
     name: "Anna Nová",

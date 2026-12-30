@@ -128,7 +128,7 @@ export async function createTestApp({
           createdAt: now().toString(),
         })
         .execute();
-      await client.signIn({ email });
+      await client.signIn({ email, name });
       return client;
     },
   };

@@ -9,14 +9,7 @@ import {
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import {
-  allowEmail,
-  deleteUser,
-  hasUsers,
-  MAX_NAME_LENGTH,
-  setActive,
-  setAdmin,
-} from "./accounts-store.ts";
+import { allowEmail, deleteUser, hasUsers, setActive, setAdmin } from "./accounts-store.ts";
 
 import type { Sessions } from "#/shared/auth/sessions.ts";
 import type { Database } from "#/shared/db/schema.ts";
@@ -26,7 +19,6 @@ import type { Kysely } from "kysely";
 const log = logger.child({ module: "accounts" });
 
 const Email = z.string().trim().toLowerCase().pipe(z.email());
-const Name = z.string().trim().min(1).max(MAX_NAME_LENGTH);
 
 const UserSchema = z
   .object({
@@ -78,14 +70,6 @@ const getMeRoute = createRoute({
   path: "/me",
   operationId: "getMe",
   responses: { 200: jsonResponse(UserSchema, "The signed-in person."), ...errorResponses },
-});
-
-const renameMeRoute = createRoute({
-  method: "put",
-  path: "/me/name",
-  operationId: "renameMe",
-  request: { body: jsonBody(z.object({ name: Name })) },
-  responses: { 204: noContent, ...errorResponses },
 });
 
 const getNotePreferencesRoute = createRoute({
@@ -200,11 +184,6 @@ export function createAccountsRoutes({ db, sessions, allowedDomain, now }: Accou
       return c.body(null, 204);
     })
     .openapi(getMeRoute, async (c) => c.json(await sessions.requireUser(c), 200))
-    .openapi(renameMeRoute, async (c) => {
-      const { id } = await sessions.requireUser(c);
-      await db.updateTable("user").set(c.req.valid("json")).where("id", "=", id).execute();
-      return c.body(null, 204);
-    })
     .openapi(getNotePreferencesRoute, async (c) => {
       const { id } = await sessions.requireUser(c);
       const row = await db

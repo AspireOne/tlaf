@@ -118,7 +118,7 @@ test("leaving with unsaved note preferences asks first", async () => {
 test("settings for everybody are only for administrators", async () => {
   const { history } = renderApp("/settings/server");
 
-  expect(await screen.findByLabelText("Jméno a příjmení")).toBeVisible();
+  expect(await screen.findByText("Přihlášeno účtem Google")).toBeVisible();
   expect(history.location.pathname).toBe("/settings/account");
   expect(screen.queryByRole("link", { name: "Server" })).not.toBeInTheDocument();
 });

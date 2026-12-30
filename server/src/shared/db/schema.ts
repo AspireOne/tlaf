@@ -29,6 +29,7 @@ export interface UserTable {
   id: Generated<number>;
   /** Lowercase. */
   email: string;
+  /** Their name at Google, as of the last sign-in. */
   name: string;
   /** Google's permanent ID of the person. Null until an account older than it signs in. */
   googleId: string | null;

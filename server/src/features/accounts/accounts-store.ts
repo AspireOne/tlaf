@@ -8,7 +8,7 @@ import type { Kysely } from "kysely";
 
 const log = logger.child({ module: "accounts" });
 
-export const MAX_NAME_LENGTH = 100;
+const MAX_NAME_LENGTH = 100;
 
 export async function hasUsers(db: Kysely<Database>): Promise<boolean> {
   return (await db.selectFrom("user").select("id").limit(1).executeTakeFirst()) != null;
@@ -28,7 +28,8 @@ export async function admit(
   person: GoogleIdentity,
   allowedDomain: string | null,
 ): Promise<{ userId: number } | { refusal: Refusal }> {
-  const { googleId, email, name, pictureUrl, domain } = person;
+  const { googleId, email, pictureUrl, domain } = person;
+  const name = person.name.slice(0, MAX_NAME_LENGTH);
   if (!person.isEmailVerified) return { refusal: "no_access" };
   const isFromDomain = allowedDomain != null && domain === allowedDomain;
   // A personal Google account can keep the company address of somebody who has left. It gets
@@ -51,7 +52,7 @@ export async function admit(
       if (known.deactivatedAt != null) return { refusal: "deactivated" };
       await trx
         .updateTable("user")
-        .set({ googleId, pictureUrl })
+        .set({ googleId, name, pictureUrl })
         .where("id", "=", known.id)
         .execute();
       if (ownsEmail) await followEmail(trx, known.id, email);
@@ -72,7 +73,7 @@ export async function admit(
       .values({
         googleId,
         email,
-        name: name.slice(0, MAX_NAME_LENGTH),
+        name,
         pictureUrl,
         isAdmin: isFirst ? 1 : 0,
         createdAt: formatInstant(now),
