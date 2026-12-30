@@ -3,6 +3,8 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 /** What went wrong, for the apps: they show their own Czech text for each code. */
 export const ERROR_CODES = {
   invalid_request: 400,
+  /** An app that wants to be connected does not say properly who it is. */
+  unknown_app: 400,
   signed_out: 401,
   forbidden: 403,
   not_found: 404,

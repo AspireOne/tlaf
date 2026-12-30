@@ -12,7 +12,7 @@ import { createTestDatabase } from "./test-database.ts";
 
 import type { GoogleIdentity } from "#/features/accounts/google-client.ts";
 
-const PUBLIC_URL = "http://tlaf.test";
+export const PUBLIC_URL = "http://tlaf.test";
 export const OPERATOR = { name: "Firma s.r.o.", email: "soukromi@example.com" };
 
 /** The whole API on an empty database and a clock the test moves. Cleans up after the test. */
@@ -35,12 +35,18 @@ export async function createTestApp({
   const now = () => instant;
   const audioFiles = createAudioFiles(dataDir);
   const google = createFakeGoogle();
+  /** What apps say about themselves, by address. */
+  const appDocuments = new Map<string, object>();
   const disk = { freeBytes: 80e9, totalBytes: 100e9 };
   const app = createApp({
     ...{ db, audioFiles, dataDir, now },
     publicUrl,
     webDistDir: null,
     google,
+    fetchClientMetadata: ({ href }) =>
+      appDocuments.has(href)
+        ? Promise.resolve(JSON.stringify(appDocuments.get(href)))
+        : Promise.reject(new Error(`Nothing is at ${href}`)),
     allowedDomain,
     reviewerToken,
     readDiskSpace: () => Promise.resolve(disk),
@@ -54,9 +60,9 @@ export async function createTestApp({
   /** Somebody's browser: sends JSON and keeps the session cookie. */
   function createClient() {
     const cookies = new Map<string, string>();
-    async function send(method: string, path: string, body?: object, headers = {}) {
+    async function request(method: string, path: string, body?: object, headers = {}) {
       const isBinary = body instanceof Uint8Array;
-      const response = await app.request(`/api${path}`, {
+      const response = await app.request(path, {
         method,
         headers: {
           cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
@@ -74,7 +80,11 @@ export async function createTestApp({
       }
       return response;
     }
+    const send = (method: string, path: string, body?: object, headers = {}) =>
+      request(method, `/api${path}`, body, headers);
     return {
+      /** For what is outside `/api`. */
+      request,
       send,
       cookies,
       /** Leaves for Google. Returns what comes back with the answer. */
@@ -109,6 +119,7 @@ export async function createTestApp({
     app,
     db,
     audioFiles,
+    appDocuments,
     /** How full the disk is. A test changes it. */
     disk,
     now,

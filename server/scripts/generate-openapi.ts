@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { createApp, OPENAPI_CONFIG } from "#/app.ts";
 import { createGoogleClient } from "#/features/accounts/google-client.ts";
 import { createServiceChecks } from "#/features/administration/service-checks.ts";
+import { fetchClientMetadata } from "#/features/connected-apps/oauth/client-metadata-http.ts";
 import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 import { createDatabase, IN_MEMORY_DATABASE } from "#/shared/db/database.ts";
 import { createDiskSpaceReader } from "#/shared/disk-space.ts";
@@ -25,6 +26,7 @@ const document = createApp({
     googleClientId: "",
     googleClientSecret: "",
   }),
+  fetchClientMetadata,
   allowedDomain: null,
   reviewerToken: null,
   operator: null,

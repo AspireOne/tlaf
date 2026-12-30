@@ -6,6 +6,7 @@ const FALLBACK = "Něco se pokazilo. Zkuste to znovu.";
 
 const MESSAGES: Record<ErrorCode, string> = {
   invalid_request: "Zkontrolujte prosím vyplněné údaje.",
+  unknown_app: "Tuhle aplikaci nejde připojit. Neprokázala, kdo je.",
   signed_out: "Nejdřív se přihlaste.",
   forbidden: "Na tohle nemáte oprávnění.",
   not_found: "Tohle už neexistuje, nebo k tomu nemáte přístup.",

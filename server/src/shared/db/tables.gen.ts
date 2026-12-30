@@ -58,6 +58,31 @@ export interface MigratedDatabase {
     meetingId: string;
     userId: number;
   };
+  oauthCode: {
+    codeHash: string;
+    userId: number;
+    clientId: string;
+    clientName: string;
+    redirectUri: string;
+    codeChallenge: string;
+    expiresAt: string;
+    grantId: number | null;
+  };
+  oauthGrant: {
+    id: Generated<number>;
+    userId: number;
+    clientId: string;
+    clientName: string;
+    createdAt: string;
+    lastUsedAt: string | null;
+  };
+  oauthToken: {
+    tokenHash: string;
+    grantId: number;
+    kind: string;
+    expiresAt: string;
+    usedAt: string | null;
+  };
   participant: {
     meetingId: string;
     deviceId: string;

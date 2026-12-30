@@ -23,6 +23,9 @@ export interface Database {
   actionItem: ActionItemTable;
   job: JobTable;
   serverSettings: ServerSettingsTable;
+  oauthGrant: OauthGrantTable;
+  oauthCode: OauthCodeTable;
+  oauthToken: OauthTokenTable;
 }
 
 export interface UserTable {
@@ -188,4 +191,37 @@ interface ServerSettingsTable {
   notesModel: Generated<string>;
   /** The id of the model that transcribes new meetings, from `settings.transcription.models`. */
   transcriptionModel: Generated<string>;
+}
+
+/** An app that somebody let read their meetings. Its tokens go with it. */
+interface OauthGrantTable {
+  id: Generated<number>;
+  userId: number;
+  /** The address of the document in which the app describes itself. */
+  clientId: string;
+  clientName: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** What an app exchanges for its first tokens, right after somebody let it in. */
+interface OauthCodeTable {
+  codeHash: string;
+  userId: number;
+  clientId: string;
+  clientName: string;
+  redirectUri: string;
+  codeChallenge: string;
+  expiresAt: string;
+  /** What the code was exchanged for; null until then. */
+  grantId: number | null;
+}
+
+interface OauthTokenTable {
+  tokenHash: string;
+  grantId: number;
+  kind: "access" | "refresh";
+  expiresAt: string;
+  /** When a refresh token was exchanged for new tokens. */
+  usedAt: string | null;
 }

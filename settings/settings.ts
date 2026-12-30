@@ -224,4 +224,14 @@ export const settings = {
     /** How long somebody may take at Google before they have to start again. */
     signInMinutes: 15,
   },
+
+  /** Apps that read meetings for people, such as Claude Code. */
+  connectedApps: {
+    /** How long somebody may take to decide about an app. Includes signing in. */
+    requestMinutes: 15,
+    /** An app gets a new access token by itself when the old one expires. */
+    accessTokenMinutes: 60,
+    /** An app that has not been used for this long has to be connected again. */
+    unusedDays: 90,
+  },
 } as const;

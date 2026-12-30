@@ -6,6 +6,7 @@ import { createApp } from "#/app.ts";
 import { hasUsers } from "#/features/accounts/accounts-store.ts";
 import { createGoogleClient } from "#/features/accounts/google-client.ts";
 import { createServiceChecks } from "#/features/administration/service-checks.ts";
+import { fetchClientMetadata } from "#/features/connected-apps/oauth/client-metadata-http.ts";
 import { createAudioFiles } from "#/features/meetings/audio-files.ts";
 import { startJobRunner } from "#/features/meetings/processing/job-runner.ts";
 import { createLlmClient } from "#/features/meetings/processing/llm-client.ts";
@@ -68,6 +69,7 @@ const server = serve(
       ...{ db, audioFiles, dataDir, serviceChecks, publicUrl, webDistDir, now },
       readDiskSpace: createDiskSpaceReader(dataDir),
       google: createGoogleClient(config),
+      fetchClientMetadata,
       allowedDomain,
       reviewerToken,
       operator,

@@ -163,7 +163,7 @@ export const setAdmin = (db: Kysely<Database>, target: Management, isAdmin: bool
       .execute(),
   );
 
-/** Locks an account and signs its owner out everywhere, or opens it again as it was. */
+/** Locks an account, signs its owner out everywhere and disconnects their apps, or opens it again. */
 export const setActive = (
   db: Kysely<Database>,
   now: Temporal.Instant,
@@ -174,7 +174,10 @@ export const setActive = (
     const { userId } = target;
     const deactivatedAt = isActive ? null : formatInstant(now);
     await trx.updateTable("user").set({ deactivatedAt }).where("id", "=", userId).execute();
-    if (!isActive) await trx.deleteFrom("session").where("userId", "=", userId).execute();
+    if (isActive) return;
+    await trx.deleteFrom("session").where("userId", "=", userId).execute();
+    await trx.deleteFrom("oauthCode").where("userId", "=", userId).execute();
+    await trx.deleteFrom("oauthGrant").where("userId", "=", userId).execute();
   });
 
 /** Deletes a deactivated account. Its meetings go with it, and the sweeper deletes their audio. */

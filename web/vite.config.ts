@@ -27,6 +27,10 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": API_SERVER_URL,
+      // What connected apps talk to.
+      "/mcp": API_SERVER_URL,
+      "/oauth": API_SERVER_URL,
+      "/.well-known": API_SERVER_URL,
     },
   },
 });

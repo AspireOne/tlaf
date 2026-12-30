@@ -8,8 +8,19 @@ import { secureHeaders } from "hono/secure-headers";
 import { createAccountsRoutes } from "#/features/accounts/accounts-routes.ts";
 import { createSignInRoutes } from "#/features/accounts/sign-in-routes.ts";
 import { createAdministrationRoutes } from "#/features/administration/administration-routes.ts";
+import { createAppRoutes } from "#/features/connected-apps/app-routes.ts";
+import { createMcpRoutes } from "#/features/connected-apps/mcp/mcp-routes.ts";
+import { createOAuthRoutes } from "#/features/connected-apps/oauth/oauth-routes.ts";
 import { createHealthRoutes } from "#/features/health/health-routes.ts";
+import { listActionItems } from "#/features/meetings/library/action-items.ts";
+import { findMeetings } from "#/features/meetings/library/find-meetings.ts";
 import { createMeetingRoutes } from "#/features/meetings/library/meeting-routes.ts";
+import {
+  readMeetingContent,
+  requireReadableMeeting,
+  requireSharedMeeting,
+} from "#/features/meetings/library/meeting-store.ts";
+import { searchTranscripts } from "#/features/meetings/library/search-transcripts.ts";
 import { createNotesPromptRoutes } from "#/features/meetings/processing/notes-prompt-routes.ts";
 import { createRecordingRoutes } from "#/features/meetings/recording/recording-routes.ts";
 import { createSessions } from "#/shared/auth/sessions.ts";
@@ -18,6 +29,8 @@ import { logger } from "#/shared/logger.ts";
 
 import type { GoogleClient } from "#/features/accounts/google-client.ts";
 import type { ServiceChecks } from "#/features/administration/service-checks.ts";
+import type { MeetingLibrary } from "#/features/connected-apps/mcp/meeting-library.ts";
+import type { FetchClientMetadata } from "#/features/connected-apps/oauth/oauth-client.ts";
 import type { AudioFiles } from "#/features/meetings/audio-files.ts";
 import type { Operator } from "#/shared/config.ts";
 import type { Database } from "#/shared/db/schema.ts";
@@ -58,6 +71,7 @@ export type AppDependencies = {
   /** The built web app to serve next to the API; null in development and tests. */
   webDistDir: string | null;
   google: GoogleClient;
+  fetchClientMetadata: FetchClientMetadata;
   /** Everybody from this Google Workspace domain may sign in; null for nobody. */
   allowedDomain: string | null;
   /** Whoever has it signs in as the reviewer; null for nobody. */
@@ -87,11 +101,28 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
     .route(API_PREFIX, createAdministrationRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createNotesPromptRoutes(sessions))
     .route(API_PREFIX, createRecordingRoutes({ ...deps, sessions }))
-    .route(API_PREFIX, createMeetingRoutes({ ...deps, sessions }));
+    .route(API_PREFIX, createMeetingRoutes({ ...deps, sessions }))
+    .route(API_PREFIX, createAppRoutes({ ...deps, sessions }))
+    .route("/", createOAuthRoutes({ ...deps, sessions }))
+    .route("/", createMcpRoutes({ ...deps, library: createMeetingLibrary(deps) }));
   if (webDistDir != null) serveWebApp(app, webDistDir);
   app.onError(handleError);
   return app;
 }
+
+/** Lets connected apps read meetings, with the same rules as the web app. */
+const createMeetingLibrary = ({
+  db,
+  publicUrl,
+}: Pick<AppDependencies, "db" | "publicUrl">): MeetingLibrary => ({
+  findMeetings: (userId, query) => findMeetings(db, publicUrl, userId, query),
+  readMeeting: async (userId, meetingId) =>
+    readMeetingContent(db, await requireReadableMeeting(db, userId, meetingId)),
+  readSharedMeeting: async (userId, shareToken) =>
+    readMeetingContent(db, await requireSharedMeeting(db, shareToken, userId)),
+  searchTranscripts: (userId, words) => searchTranscripts(db, userId, { words }),
+  listTasks: (userId, done) => listActionItems(db, userId, done),
+});
 
 /** A request's path for the log. Whoever has the token of a shared meeting can open it. */
 const pathToLog = (path: string) => path.replace(/(?<=\/shared\/)[^/]+/u, "***");
