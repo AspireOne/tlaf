@@ -17,11 +17,13 @@ import { Route as AppPeopleRouteImport } from './../app/routes/_app.people'
 import { Route as AppSettingsRouteImport } from './../app/routes/_app.settings'
 import { Route as AppTasksRouteImport } from './../app/routes/_app.tasks'
 import { Route as SShareTokenRouteImport } from './../app/routes/s.$shareToken'
+import { Route as AppConnectAppRequestIdRouteImport } from './../app/routes/_app.connect-app.$requestId'
 import { Route as AppMeetingsIndexRouteImport } from './../app/routes/_app.meetings.index'
 import { Route as AppMeetingsMeetingIdRouteImport } from './../app/routes/_app.meetings.$meetingId'
 import { Route as AppSettingsIndexRouteImport } from './../app/routes/_app.settings.index'
 import { Route as AppSettingsAdminRouteImport } from './../app/routes/_app.settings._admin'
 import { Route as AppSettingsAccountRouteImport } from './../app/routes/_app.settings.account'
+import { Route as AppSettingsAppsRouteImport } from './../app/routes/_app.settings.apps'
 import { Route as AppSettingsExtensionRouteImport } from './../app/routes/_app.settings.extension'
 import { Route as AppSettingsNotesRouteImport } from './../app/routes/_app.settings.notes'
 import { Route as AppSettingsAdminServerRouteImport } from './../app/routes/_app.settings._admin.server'
@@ -65,6 +67,11 @@ const SShareTokenRoute = SShareTokenRouteImport.update({
   path: '/s/$shareToken',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppConnectAppRequestIdRoute = AppConnectAppRequestIdRouteImport.update({
+  id: '/connect-app/$requestId',
+  path: '/connect-app/$requestId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMeetingsIndexRoute = AppMeetingsIndexRouteImport.update({
   id: '/meetings/',
   path: '/meetings/',
@@ -87,6 +94,11 @@ const AppSettingsAdminRoute = AppSettingsAdminRouteImport.update({
 const AppSettingsAccountRoute = AppSettingsAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsAppsRoute = AppSettingsAppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsExtensionRoute = AppSettingsExtensionRouteImport.update({
@@ -113,8 +125,10 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRouteWithChildren
   '/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
+  '/connect-app/$requestId': typeof AppConnectAppRequestIdRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
   '/settings/account': typeof AppSettingsAccountRoute
+  '/settings/apps': typeof AppSettingsAppsRoute
   '/settings/extension': typeof AppSettingsExtensionRoute
   '/settings/notes': typeof AppSettingsNotesRoute
   '/meetings/': typeof AppMeetingsIndexRoute
@@ -128,9 +142,11 @@ export interface FileRoutesByTo {
   '/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/': typeof AppIndexRoute
+  '/connect-app/$requestId': typeof AppConnectAppRequestIdRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
   '/settings': typeof AppSettingsIndexRoute
   '/settings/account': typeof AppSettingsAccountRoute
+  '/settings/apps': typeof AppSettingsAppsRoute
   '/settings/extension': typeof AppSettingsExtensionRoute
   '/settings/notes': typeof AppSettingsNotesRoute
   '/meetings': typeof AppMeetingsIndexRoute
@@ -146,9 +162,11 @@ export interface FileRoutesById {
   '/_app/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/connect-app/$requestId': typeof AppConnectAppRequestIdRoute
   '/_app/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
   '/_app/settings/_admin': typeof AppSettingsAdminRouteWithChildren
   '/_app/settings/account': typeof AppSettingsAccountRoute
+  '/_app/settings/apps': typeof AppSettingsAppsRoute
   '/_app/settings/extension': typeof AppSettingsExtensionRoute
   '/_app/settings/notes': typeof AppSettingsNotesRoute
   '/_app/meetings/': typeof AppMeetingsIndexRoute
@@ -165,8 +183,10 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasks'
     | '/s/$shareToken'
+    | '/connect-app/$requestId'
     | '/meetings/$meetingId'
     | '/settings/account'
+    | '/settings/apps'
     | '/settings/extension'
     | '/settings/notes'
     | '/meetings/'
@@ -180,9 +200,11 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/s/$shareToken'
     | '/'
+    | '/connect-app/$requestId'
     | '/meetings/$meetingId'
     | '/settings'
     | '/settings/account'
+    | '/settings/apps'
     | '/settings/extension'
     | '/settings/notes'
     | '/meetings'
@@ -197,9 +219,11 @@ export interface FileRouteTypes {
     | '/_app/tasks'
     | '/s/$shareToken'
     | '/_app/'
+    | '/_app/connect-app/$requestId'
     | '/_app/meetings/$meetingId'
     | '/_app/settings/_admin'
     | '/_app/settings/account'
+    | '/_app/settings/apps'
     | '/_app/settings/extension'
     | '/_app/settings/notes'
     | '/_app/meetings/'
@@ -272,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SShareTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/connect-app/$requestId': {
+      id: '/_app/connect-app/$requestId'
+      path: '/connect-app/$requestId'
+      fullPath: '/connect-app/$requestId'
+      preLoaderRoute: typeof AppConnectAppRequestIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/meetings/': {
       id: '/_app/meetings/'
       path: '/meetings'
@@ -305,6 +336,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/settings/account'
       preLoaderRoute: typeof AppSettingsAccountRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/apps': {
+      id: '/_app/settings/apps'
+      path: '/apps'
+      fullPath: '/settings/apps'
+      preLoaderRoute: typeof AppSettingsAppsRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/extension': {
@@ -345,6 +383,7 @@ const AppSettingsAdminRouteWithChildren =
 interface AppSettingsRouteChildren {
   AppSettingsAdminRoute: typeof AppSettingsAdminRouteWithChildren
   AppSettingsAccountRoute: typeof AppSettingsAccountRoute
+  AppSettingsAppsRoute: typeof AppSettingsAppsRoute
   AppSettingsExtensionRoute: typeof AppSettingsExtensionRoute
   AppSettingsNotesRoute: typeof AppSettingsNotesRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
@@ -353,6 +392,7 @@ interface AppSettingsRouteChildren {
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsAdminRoute: AppSettingsAdminRouteWithChildren,
   AppSettingsAccountRoute: AppSettingsAccountRoute,
+  AppSettingsAppsRoute: AppSettingsAppsRoute,
   AppSettingsExtensionRoute: AppSettingsExtensionRoute,
   AppSettingsNotesRoute: AppSettingsNotesRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
@@ -367,6 +407,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppTasksRoute: typeof AppTasksRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppConnectAppRequestIdRoute: typeof AppConnectAppRequestIdRoute
   AppMeetingsMeetingIdRoute: typeof AppMeetingsMeetingIdRoute
   AppMeetingsIndexRoute: typeof AppMeetingsIndexRoute
 }
@@ -376,6 +417,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppTasksRoute: AppTasksRoute,
   AppIndexRoute: AppIndexRoute,
+  AppConnectAppRequestIdRoute: AppConnectAppRequestIdRoute,
   AppMeetingsMeetingIdRoute: AppMeetingsMeetingIdRoute,
   AppMeetingsIndexRoute: AppMeetingsIndexRoute,
 }

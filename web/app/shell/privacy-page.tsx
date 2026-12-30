@@ -14,7 +14,7 @@ import type { components } from "@generated/api/schema";
 import type { ReactNode } from "react";
 
 /** Change it with every change of what the text says. */
-const LAST_CHANGED = "2026-12-29";
+const LAST_CHANGED = "2026-12-30";
 
 const DEEPSEEK_POLICY_URL = "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html";
 const GOOGLE_POLICY_URL = "https://policies.google.com/privacy?hl=cs";
@@ -45,8 +45,9 @@ export function PrivacyPage() {
         <p>
           <strong>O lidech s účtem:</strong> jméno, e-mail, číslo účtu Google, adresa profilové
           fotky, datum prvního přihlášení, doba platnosti přihlášení, slovníček a vlastní pokyny k
-          zápisům. Než se člověk poprvé přihlásí, může tu být uložený jeho e-mail, který přidal
-          správce.
+          zápisům. O aplikacích, které si připojil, jejich název, adresa a kdy byly připojené a
+          naposledy použité. Než se člověk poprvé přihlásí, může tu být uložený jeho e-mail, který
+          přidal správce.
         </p>
         <p>
           <strong>V provozních záznamech serveru:</strong> čísla účtů a schůzek, co se s nimi dělo,
@@ -104,6 +105,18 @@ export function PrivacyPage() {
           neplatí, pokud server sami provozují.
         </p>
       </Section>
+      <Section title="Připojené aplikace">
+        <p>
+          Kdo má účet, může si k němu připojit aplikaci s umělou inteligencí, například Claude Code
+          nebo ChatGPT. Ta pak čte název, čas, účastníky, zápis, přepis a úkoly schůzek, které vidí
+          on, a dostane je i ten, kdo ji provozuje. Zvuk nedostane a nic nezmění.
+        </p>
+        <p>
+          Jak s údaji zachází, říkají zásady té aplikace. Kdo si ji připojil, ji může kdykoli
+          odpojit v nastavení. Co už si přečetla, Tl;Af smazat neumí. Aplikace, kterou{" "}
+          {settings.connectedApps.unusedDays} dní nikdo nepoužil, přístup ztratí sama.
+        </p>
+      </Section>
       <Section title="Co se posílá do DeepSeeku">
         <p>
           Zvuk na text přepisuje program na straně provozovatele. Zápis ale píše jazykový model
@@ -159,9 +172,10 @@ export function PrivacyPage() {
         <p>
           Aplikace používá jen cookies nutné k přihlášení. <code>__Host-tlaf_session</code> platí{" "}
           {settings.accounts.sessionDays} dní a <code>__Host-tlaf_sign_in_…</code> nejvýš{" "}
-          {settings.accounts.signInMinutes} minut během přihlašování. Bez HTTPS se obě jména
-          používají bez předpony <code>__Host-</code>. Prohlížeč si také pamatuje zvolený vzhled a
-          rychlost přehrávání.
+          {settings.accounts.signInMinutes} minut během přihlašování.{" "}
+          <code>__Host-tlaf_connect_…</code> platí nejvýš {settings.connectedApps.requestMinutes}{" "}
+          minut, když připojujete aplikaci. Bez HTTPS se všechna jména používají bez předpony{" "}
+          <code>__Host-</code>. Prohlížeč si také pamatuje zvolený vzhled a rychlost přehrávání.
         </p>
         <p>
           Rozšíření si pamatuje adresu serveru, číslo účtu, umístění své lišty a schůzky, na jejichž

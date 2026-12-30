@@ -7,6 +7,7 @@ Meet tab                     server                                 browser
                                  ├─ transcribe ─▶ stt worker (CPU)
                                  ├─ mix ────────▶ ffmpeg, the playable recording
                                  └─ summarize ──▶ DeepSeek
+                             /mcp ◀──────────────────────────────── Claude Code, Codex, …
 ```
 
 ## Recording
@@ -61,6 +62,20 @@ A meeting belongs to whoever recorded it, and only they can change it. They can 
 **Somebody who leaves is deactivated, not deleted.** Deleting an account deletes its meetings, and somebody from the allowed domain could simply sign in again and get a new account. Deactivating keeps them out and everything else in place. Administrators manage accounts but cannot open other people's meetings. They cannot change their own account, so one always remains.
 
 The extension uses the session cookie of the web app. Browsers attach it to the requests of an extension that people allowed to talk to the server.
+
+## Connected apps
+
+AI apps read meetings at `/mcp`, the address with which people connect them. An app may read what its person may read, and change nothing: a transcript is what other people said, and it could talk an AI app into something.
+
+**We are the OAuth server, and Google only signs people in.** Google cannot let in apps it does not know, and its tokens are meant for its own services. A token pasted by hand would work in fewer apps and stay valid until somebody remembers it.
+
+**Apps introduce themselves by an address** (a Client ID Metadata Document), under which they say their name and where they take answers. MCP has deprecated the older way, registration, which would let strangers write into our database. The server fetches that address only for somebody who is signed in, and never from its own network. The name is only what the app claims; the host is what people can trust, so both are shown.
+
+**A request waits in the browser that began it**, in a cookie. Nobody can be led to approve one that somebody else began.
+
+**A connection belongs to a person.** Deactivating the account deletes it, and it does not come back with the account. A refresh token works once. Used again later, somebody else may have it, so the app is disconnected. Within half a minute it is only the same app asking twice.
+
+**The tools do not know how meetings are stored.** `mcp/meeting-library.ts` says what they need, and `app.ts` supplies it.
 
 ## Connecting the extension
 

@@ -27,6 +27,7 @@
 - **Notes you can check.** AI notes are only useful if you can trust them. Every point has a timestamp that plays the recording from there, for as long as you keep the audio (a year, unless you change it).
 - **It knows who said what.** The transcript names the speakers, and you see how much each of them talked.
 - **Your recordings stay with you.** Speech is transcribed on your own machine, without a graphics card. [DeepSeek](https://platform.deepseek.com) writes the notes and gets only text: the transcript with the speakers' names, the meeting's name and length, and your own glossary and instructions.
+- **Ask your AI about it.** Connect Claude Code, Codex or another app that supports MCP, and it can read your meetings: "What did the client dislike? Make tasks from it."
 - **Private until shared.** Pick the people who should see a meeting, or open it by a link to everybody with an account, or to anyone.
 
 ## A look inside
