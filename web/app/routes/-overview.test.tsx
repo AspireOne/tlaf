@@ -106,6 +106,26 @@ test("one's own tasks are found although Meet and the account write the name dif
   expect(screen.getByRole("checkbox")).toHaveAccessibleName("Zavolat klientovi");
 });
 
+test("tasks stand next to the meeting they come from, with who was there and who can see it", async () => {
+  const readers = [{ id: 2, name: "Cyril Dlouhý", email: "cyril@example.com", pictureUrl: null }];
+  apiMockServer.use(
+    http.get("/api/meetings", ({ response }) =>
+      response(200).json([
+        { ...LISTED, share: { ...SHARE, readers } },
+        { ...LISTED, id: "m2", title: "Bez úkolů" },
+      ]),
+    ),
+  );
+  renderApp("/tasks");
+
+  const people = await screen.findByRole("region", { name: "Účastníci" });
+  expect(within(people).getByText("Boris Malý")).toBeVisible();
+  const sharing = screen.getByRole("region", { name: "Sdílení" });
+  expect(within(sharing).getByText("Cyril Dlouhý")).toBeVisible();
+  expect(within(sharing).getByRole("button", { name: /změnit sdílení/u })).toBeVisible();
+  expect(screen.queryByText("Bez úkolů")).not.toBeInTheDocument();
+});
+
 test("the first steps lead from installing the extension to connecting it", async () => {
   apiMockServer.use(http.get("/api/meetings", ({ response }) => response(200).json([])));
   renderApp("/");

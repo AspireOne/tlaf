@@ -1,11 +1,8 @@
-import { Link } from "@tanstack/react-router";
 import { ListTodoIcon } from "lucide-react";
 import { useState } from "react";
 
-import { meetingName } from "@/features/meetings/lib/meeting-name";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
-import { formatDay } from "@/shared/lib/format";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/shared/ui/empty";
 import { LoadError } from "@/shared/ui/load-error";
@@ -14,10 +11,7 @@ import { PageSpinner } from "@/shared/ui/page-spinner";
 import { SegmentedControl } from "@/shared/ui/segmented-control";
 
 import { TaskList } from "./task-list";
-
-import type { components } from "@generated/api/schema";
-
-type Task = components["schemas"]["MeetingActionItem"];
+import { TaskMeeting } from "./task-meeting";
 
 /** What was agreed on in all meetings, by meeting. */
 export function TasksPage({ userName }: { userName: string }) {
@@ -25,10 +19,13 @@ export function TasksPage({ userName }: { userName: string }) {
   const [owner, setOwner] = useState<"all" | "mine">("all");
   const showsDone = state === "done";
   const onlyMine = owner === "mine";
-  const { data, error } = $api.useQuery("get", "/api/action-items", {
+  const { data, error: tasksError } = $api.useQuery("get", "/api/action-items", {
     params: { query: { done: showsDone ? "true" : "false" } },
   });
+  const { data: meetings, error: meetingsError } = $api.useQuery("get", "/api/meetings");
+  const error = tasksError ?? meetingsError;
   const tasks = data?.items.filter((task) => !onlyMine || matches(task.assignee ?? "", userName));
+  const tasksOf = Map.groupBy(tasks ?? [], ({ meetingId }) => meetingId);
 
   return (
     <Page>
@@ -55,7 +52,7 @@ export function TasksPage({ userName }: { userName: string }) {
           />
         </div>
       </PageHeader>
-      {tasks == null ? (
+      {tasks == null || meetings == null ? (
         error == null ? (
           <PageSpinner />
         ) : (
@@ -65,9 +62,18 @@ export function TasksPage({ userName }: { userName: string }) {
         <NoTasks showsDone={showsDone} onlyMine={onlyMine} userName={userName} />
       ) : (
         <div className="flex flex-col gap-4">
-          {[...Map.groupBy(tasks, ({ meetingId }) => meetingId)].map(([meetingId, group]) => (
-            <MeetingTasks key={meetingId} tasks={group} />
-          ))}
+          {meetings
+            .filter(({ id }) => tasksOf.has(id))
+            .map((meeting) => (
+              <Card key={meeting.id}>
+                <CardContent className="grid gap-x-8 gap-y-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+                  <TaskMeeting meeting={meeting} />
+                  <div className="max-lg:border-t max-lg:pt-3 lg:border-l lg:pl-8">
+                    <TaskList tasks={tasksOf.get(meeting.id) ?? []} />
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           {data?.hasMore === true && (
             <p className="text-center text-sm text-muted-foreground">
               Starší úkoly najdete u jednotlivých schůzek.
@@ -76,32 +82,6 @@ export function TasksPage({ userName }: { userName: string }) {
         </div>
       )}
     </Page>
-  );
-}
-
-function MeetingTasks({ tasks }: { tasks: readonly Task[] }) {
-  const [first] = tasks;
-  if (first == null) return null;
-  return (
-    <Card>
-      <CardContent className="grid gap-x-10 gap-y-3 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="lg:py-2">
-          <h2 className="text-lg leading-snug font-semibold text-balance">
-            <Link
-              to="/meetings/$meetingId"
-              params={{ meetingId: first.meetingId }}
-              className="rounded-sm underline decoration-1 underline-offset-4 outline-none hover:text-link focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {meetingName(first.meetingTitle)}
-            </Link>
-          </h2>
-          <p className="mt-1 text-muted-foreground first-letter:uppercase">
-            {formatDay(first.meetingStartedAt)}
-          </p>
-        </div>
-        <TaskList tasks={tasks} />
-      </CardContent>
-    </Card>
   );
 }
 
