@@ -26,7 +26,7 @@ export function Summary({
 }) {
   return (
     <div className="flex max-w-3xl flex-col gap-8 text-pretty">
-      <p className="text-lg leading-relaxed">{overview}</p>
+      <p className="leading-relaxed">{overview}</p>
       {actionItems.length > 0 && (
         <section className="rounded-lg bg-link-soft/60 p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between">
