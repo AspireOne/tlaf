@@ -18,6 +18,7 @@ pnpm --filter extension build     # Into extension/dist ("Load unpacked") and ex
 - Do not run formatters yourself. The pre-commit hook formats and lints staged files, then runs `pnpm check`.
 - The extension records to the server it is connected to. The web app's settings lead to its page, where you switch between development and Docker. Both are `localhost`, so they share the session cookie: signing in to one signs you out of the other.
 - The extension's browser tests need Playwright's Chromium: `pnpm --filter extension exec playwright install chromium`. Selenium downloads Firefox by itself on the first run.
+- Please, avoid running the full test suite whenever you don't have to. Run ONLY the tests relevant to your work, if you want to run tests.
 
 ## Layout
 

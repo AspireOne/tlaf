@@ -10,6 +10,7 @@ import { createSignInRoutes } from "#/features/accounts/sign-in-routes.ts";
 import { createAdministrationRoutes } from "#/features/administration/administration-routes.ts";
 import { createHealthRoutes } from "#/features/health/health-routes.ts";
 import { createMeetingRoutes } from "#/features/meetings/library/meeting-routes.ts";
+import { createNotesPromptRoutes } from "#/features/meetings/processing/notes-prompt-routes.ts";
 import { createRecordingRoutes } from "#/features/meetings/recording/recording-routes.ts";
 import { createSessions } from "#/shared/auth/sessions.ts";
 import { AppError, ERROR_CODES } from "#/shared/http/errors.ts";
@@ -84,6 +85,7 @@ export function createApp({ webDistDir, ...deps }: AppDependencies) {
     .route(API_PREFIX, createSignInRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createAccountsRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createAdministrationRoutes({ ...deps, sessions }))
+    .route(API_PREFIX, createNotesPromptRoutes(sessions))
     .route(API_PREFIX, createRecordingRoutes({ ...deps, sessions }))
     .route(API_PREFIX, createMeetingRoutes({ ...deps, sessions }));
   if (webDistDir != null) serveWebApp(app, webDistDir);

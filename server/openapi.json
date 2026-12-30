@@ -1256,6 +1256,42 @@
         }
       }
     },
+    "/api/server/notes-prompt": {
+      "get": {
+        "operationId": "getNotesPrompt",
+        "summary": "What the language model is told when it writes notes.",
+        "responses": {
+          "200": {
+            "description": "The prompt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "prompt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request failed. `code` says why.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recordings": {
       "post": {
         "operationId": "startRecording",

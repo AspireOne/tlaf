@@ -38,9 +38,9 @@ export function ChoiceList<Value extends string>({
           htmlFor={`${id}-${choice.value}`}
           className="flex cursor-pointer gap-3 rounded-lg p-2.5 hover:bg-muted has-data-checked:bg-muted"
         >
-          <RadioGroupItem id={`${id}-${choice.value}`} value={choice.value} className="mt-1" />
+          <RadioGroupItem id={`${id}-${choice.value}`} value={choice.value} className="mt-0.5" />
           <span>
-            <span className="block font-medium">{choice.label}</span>
+            <span className="block text-sm font-medium">{choice.label}</span>
             <span className="block text-sm text-muted-foreground">{choice.description}</span>
           </span>
         </label>

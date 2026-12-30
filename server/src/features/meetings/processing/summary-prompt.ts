@@ -59,6 +59,10 @@ Rules:
   )}`;
 }
 
+/** The instructions as the settings show them, with placeholders for what each owner adds. */
+export const summaryInstructionsTemplate = (): string =>
+  summaryInstructions({ glossary: "{glossary}", noteInstructions: "{noteInstructions}" });
+
 const section = (heading: string, text: string) =>
   text.trim() === "" ? "" : `\n\n${heading}\n${text.trim()}`;
 

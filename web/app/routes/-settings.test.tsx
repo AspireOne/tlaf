@@ -152,6 +152,20 @@ test("choosing another speech model saves only that", async () => {
   await waitFor(() => expect(saved.mock.calls).toEqual([[{ transcriptionModel: "canary" }]]));
 });
 
+test("the notes prompt stays collapsed until asked for", async () => {
+  const prompt = "You write the notes of a meeting.";
+  apiMockServer.use(
+    http.get("/api/server/notes-prompt", ({ response }) => response(200).json({ prompt })),
+  );
+  renderApp("/settings/notes");
+  const show = await screen.findByRole("button", { name: "Zobrazit pokyny" });
+  expect(screen.queryByText(prompt)).not.toBeInTheDocument();
+
+  await userEvent.click(show);
+
+  expect(await screen.findByText(prompt)).toBeVisible();
+});
+
 test("keeping audio for a shorter time deletes some now, so it asks first", async () => {
   signInAsAdmin();
   const saved = vi.fn();
