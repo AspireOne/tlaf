@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
+import { PuzzleIcon } from "lucide-react";
 
 import { useExtension, type Extension } from "./use-extension";
 
@@ -17,14 +18,11 @@ export function ExtensionStatus() {
   return (
     <Link
       to="/settings/extension"
-      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-lg:hidden"
+      className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-lg:hidden"
     >
-      <span
+      <PuzzleIcon
         aria-hidden
-        className={cn(
-          "size-2 rounded-full",
-          extension.state === "connected" ? "bg-success" : "border-2 border-muted-foreground",
-        )}
+        className={cn("size-4", extension.state === "connected" && "text-success")}
       />
       {LABELS[extension.state]}
     </Link>
