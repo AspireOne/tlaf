@@ -22,7 +22,10 @@ export function ExtensionStatus() {
     >
       <PuzzleIcon
         aria-hidden
-        className={cn("size-4", extension.state === "connected" && "text-success")}
+        className={cn(
+          "size-4",
+          extension.state === "connected" ? "text-success" : "text-destructive",
+        )}
       />
       {LABELS[extension.state]}
     </Link>
