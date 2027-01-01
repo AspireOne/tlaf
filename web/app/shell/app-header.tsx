@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDownIcon, LogOutIcon, SettingsIcon, ShieldIcon } from "lucide-react";
+import { cn } from "cn";
+import { ChevronDownIcon, LogOutIcon, SettingsIcon, ShieldIcon, UsersIcon } from "lucide-react";
 
 import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
@@ -10,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 
 import { Brand } from "./brand";
@@ -33,7 +35,7 @@ export function AppHeader({
 }) {
   return (
     <header data-theme="dark" className="bg-ink text-foreground [view-transition-name:header]">
-      <div className="mx-auto flex h-16 max-w-page items-center gap-3 px-4 sm:gap-8 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-page items-center gap-2 px-4 sm:gap-8 sm:px-6 lg:px-10">
         <Brand className="max-sm:[&>span]:hidden" />
         <nav aria-label="Hlavní" className="flex gap-0.5 sm:gap-1">
           <PageLink to="/">Přehled</PageLink>
@@ -42,10 +44,17 @@ export function AppHeader({
             Úkoly
             <OpenTaskCount />
           </PageLink>
-          <PageLink to="/people">Lidé</PageLink>
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <ExtensionStatus />
+          <nav aria-label="Lidé a nastavení" className="flex gap-0.5 sm:gap-1">
+            <IconLink to="/people" label="Lidé">
+              <UsersIcon />
+            </IconLink>
+            <IconLink to="/settings" label="Nastavení">
+              <SettingsIcon />
+            </IconLink>
+          </nav>
           <AccountMenu user={user} isSigningOut={isSigningOut} onSignOut={onSignOut} />
         </div>
       </div>
@@ -53,21 +62,36 @@ export function AppHeader({
   );
 }
 
-function PageLink({
+const LINK_CLASS =
+  "flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-foreground/7 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-foreground/12 aria-[current=page]:text-foreground max-[24rem]:px-1.5 sm:px-3";
+
+function PageLink({ to, children }: { to: "/" | "/meetings" | "/tasks"; children: ReactNode }) {
+  return (
+    <Link to={to} activeOptions={{ exact: to === "/" }} className={LINK_CLASS}>
+      {children}
+    </Link>
+  );
+}
+
+/** A page around the work rather than part of it. Only an icon, which says its name when pointed at. */
+function IconLink({
   to,
+  label,
   children,
 }: {
-  to: "/" | "/meetings" | "/tasks" | "/people";
+  to: "/people" | "/settings";
+  label: string;
   children: ReactNode;
 }) {
   return (
-    <Link
-      to={to}
-      activeOptions={{ exact: to === "/" }}
-      className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-foreground/7 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-foreground/12 aria-[current=page]:text-foreground max-[22rem]:px-1.5 sm:px-3"
-    >
-      {children}
-    </Link>
+    <Tooltip>
+      <TooltipTrigger
+        render={<Link to={to} aria-label={label} className={cn(LINK_CLASS, "[&>svg]:size-4")} />}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -114,10 +138,6 @@ function AccountMenu({
           <ThemeSwitch />
         </div>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link to="/settings" />}>
-          <SettingsIcon />
-          Nastavení
-        </DropdownMenuItem>
         <DropdownMenuItem render={<Link to="/privacy" />}>
           <ShieldIcon />
           Zásady ochrany soukromí
