@@ -156,6 +156,7 @@ export function MeetingView({
                 <Transcript
                   blocks={transcript}
                   speakers={speakers}
+                  people={meeting.people}
                   currentIndex={
                     hasAudio || openAtMs != null
                       ? findCurrentBlock(transcript, player.currentMs)

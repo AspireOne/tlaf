@@ -286,17 +286,17 @@
           "audioDeleted": {
             "type": "boolean"
           },
-          "overview": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "people": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "topics": {
             "type": "array",
@@ -332,8 +332,8 @@
           "durationMs",
           "hasAudio",
           "audioDeleted",
-          "overview",
           "people",
+          "overview",
           "topics",
           "openActionItems",
           "ownerId",
@@ -580,6 +580,12 @@
           "audioDeleted": {
             "type": "boolean"
           },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "summary": {
             "anyOf": [
               {
@@ -614,6 +620,7 @@
           "durationMs",
           "hasAudio",
           "audioDeleted",
+          "people",
           "summary",
           "transcript",
           "transcribedMs",

@@ -659,8 +659,8 @@ export interface components {
             durationMs: number;
             hasAudio: boolean;
             audioDeleted: boolean;
-            overview: string | null;
             people: string[];
+            overview: string | null;
             topics: string[];
             openActionItems: number;
             ownerId: number;
@@ -720,6 +720,7 @@ export interface components {
             durationMs: number;
             hasAudio: boolean;
             audioDeleted: boolean;
+            people: string[];
             summary: components["schemas"]["Summary"] | null;
             transcript: components["schemas"]["TranscriptBlock"][];
             transcribedMs: number;

@@ -727,6 +727,19 @@ test("people of the names Meet showed are suggested, and nobody without access",
   expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([{ wasInCall: false }]);
 });
 
+test("a meeting names also those who said nothing, for visitors of its link too", async () => {
+  const { app, anna, path, sharedPath } = await arrangeReadyMeeting();
+  await anna.ok("PUT", `${path}/share`, { access: "anyone" });
+  await app.db
+    .insertInto("participant")
+    .values({ meetingId: tokenOf(path), deviceId: "petr", name: "Petr Tichý" })
+    .execute();
+
+  type People = { people: string[] };
+  expect((await anna.ok<People>("GET", path)).people).toContain("Petr Tichý");
+  expect((await app.createClient().ok<People>("GET", sharedPath)).people).toContain("Petr Tichý");
+});
+
 test("what a deactivated colleague shared stays shared", async () => {
   const { app, anna, path, sharedPath } = await arrangeReadyMeeting();
   const [boris, admin] = [await app.signUp("Boris"), await app.signUp("Dana", { isAdmin: true })];

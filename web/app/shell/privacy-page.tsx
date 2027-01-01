@@ -90,8 +90,8 @@ export function PrivacyPage() {
       <Section title="Kdo údaje vidí">
         <p>
           Schůzku vidí ten, kdo ji nahrál, a lidé, které k ní přidal. Může ji také zpřístupnit
-          odkazem, a to buď všem s účtem na tomto serveru, nebo komukoli. Kdo schůzku vidí, může si
-          přečíst zápis i přepis a pustit zvuk.
+          odkazem, a to buď všem s účtem na tomto serveru, nebo komukoli. Kdo schůzku vidí, vidí i
+          jména všech, kdo v hovoru byli, a může si přečíst zápis i přepis a pustit zvuk.
         </p>
         <p>
           Kdo má na tomto serveru účet, vidí jméno, e-mail, profilovou fotku a datum prvního

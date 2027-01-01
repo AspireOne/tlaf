@@ -47,6 +47,8 @@ const MeetingSchema = z.object({
   durationMs: Ms,
   hasAudio: z.boolean(),
   audioDeleted: z.boolean(),
+  /** Everybody Meet showed in the call, also those who said nothing. */
+  people: z.array(z.string()),
 });
 
 const ColleagueSchema = z
@@ -77,8 +79,6 @@ const SharingSchema = z.object({
 
 const MeetingListItemSchema = MeetingSchema.extend({
   overview: z.string().nullable(),
-  /** Everybody Meet showed in the call, also those who said nothing. */
-  people: z.array(z.string()),
   /** Only the headings. */
   topics: z.array(z.string()),
   openActionItems: z.int(),

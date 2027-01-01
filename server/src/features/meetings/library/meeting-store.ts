@@ -81,23 +81,7 @@ export async function listMeetings(db: Kysely<Database>, publicUrl: string, user
     .where(whereReadableBy(userId))
     .orderBy("startedAt", "desc")
     .execute();
-  const people = await db
-    .selectFrom("participant")
-    .innerJoin("meeting", "meeting.id", "participant.meetingId")
-    .select(["participant.meetingId", "participant.name"])
-    .where(whereReadableBy(userId))
-    // The owner speaks under their account's name when Meet did not show who it was.
-    .union(
-      db
-        .selectFrom("segment")
-        .innerJoin("meeting", "meeting.id", "segment.meetingId")
-        .select(["segment.meetingId", "segment.speaker as name"])
-        .where(whereReadableBy(userId))
-        .where("segment.speaker", "is not", null)
-        .$narrowType<{ name: string }>(),
-    )
-    .orderBy("name")
-    .execute();
+  const peopleOf = await listPeople(db, whereReadableBy(userId));
   const openItems = await db
     .selectFrom("actionItem")
     .innerJoin("meeting", "meeting.id", "actionItem.meetingId")
@@ -110,12 +94,11 @@ export async function listMeetings(db: Kysely<Database>, publicUrl: string, user
     db,
     meetings.filter(({ ownerId }) => ownerId === userId).map(({ id }) => id),
   );
-  const peopleOf = Map.groupBy(people, (row) => row.meetingId);
   const openItemsOf = new Map(openItems.map((row) => [row.meetingId, row.count]));
   return meetings.map((meeting) => ({
     ...toMeeting(meeting),
     overview: meeting.overview,
-    people: (peopleOf.get(meeting.id) ?? []).map((row) => row.name),
+    people: peopleOf.get(meeting.id) ?? [],
     topics: parseTopics(meeting.topics).map(({ heading }) => heading),
     ownerId: meeting.ownerId,
     ownerName: meeting.ownerName,
@@ -125,6 +108,36 @@ export async function listMeetings(db: Kysely<Database>, publicUrl: string, user
         : null,
     openActionItems: openItemsOf.get(meeting.id) ?? 0,
   }));
+}
+
+/** Everybody Meet showed in the calls or who spoke in them, by meeting. */
+async function listPeople(
+  db: Kysely<Database>,
+  whereMeeting: ReturnType<typeof whereReadableBy>,
+): Promise<Map<string, string[]>> {
+  const people = await db
+    .selectFrom("participant")
+    .innerJoin("meeting", "meeting.id", "participant.meetingId")
+    .select(["participant.meetingId", "participant.name"])
+    .where(whereMeeting)
+    // The owner speaks under their account's name when Meet did not show who it was.
+    .union(
+      db
+        .selectFrom("segment")
+        .innerJoin("meeting", "meeting.id", "segment.meetingId")
+        .select(["segment.meetingId", "segment.speaker as name"])
+        .where(whereMeeting)
+        .where("segment.speaker", "is not", null)
+        .$narrowType<{ name: string }>(),
+    )
+    .orderBy("name")
+    .execute();
+  return new Map(
+    [...Map.groupBy(people, ({ meetingId }) => meetingId)].map(([meetingId, rows]) => [
+      meetingId,
+      rows.map(({ name }) => name),
+    ]),
+  );
 }
 
 /** Everything the meeting page shows, for the owner and for visitors of a share link. */
@@ -170,8 +183,10 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
     .where("meetingId", "=", meeting.id)
     .orderBy("id")
     .execute();
+  const people = await listPeople(db, (eb) => eb.and([eb("meeting.id", "=", meeting.id)]));
   return {
     ...toMeeting(meeting),
+    people: people.get(meeting.id) ?? [],
     summary:
       meeting.overview == null || meeting.topics == null
         ? null

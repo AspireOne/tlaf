@@ -379,6 +379,19 @@ test("a jump brings a reader who scrolled away back to what is playing", async (
   expect(scrollTo).toHaveBeenCalledOnce();
 });
 
+test("somebody who was in the call but said nothing is listed with no share", async () => {
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({ ...MEETING, people: [...MEETING.people, "Petr Tichý"] }),
+    ),
+  );
+  renderApp("/meetings/m1");
+
+  const people = await screen.findByRole("list", { name: "Kdo byl v hovoru" });
+  expect(within(people).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(people).getByText("Petr Tichý")).toHaveTextContent(/0\s%/u);
+});
+
 test("without audio, timestamps are plain text and there is no player", async () => {
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>

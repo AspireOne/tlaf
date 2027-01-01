@@ -9,6 +9,8 @@ import { Timestamp } from "./timestamp";
 type TranscriptProps = {
   blocks: readonly TranscriptBlock[];
   speakers: ReadonlyMap<string, Speaker>;
+  /** Everybody in the call, also those who said nothing. */
+  people: readonly string[];
   /** The block that sounds now, or -1. */
   currentIndex: number;
   isPlaying: boolean;
@@ -23,6 +25,7 @@ type TranscriptProps = {
 export function Transcript({
   blocks,
   speakers,
+  people,
   currentIndex,
   isPlaying,
   jumpCount,
@@ -65,7 +68,7 @@ export function Transcript({
 
   return (
     <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-y-auto p-2 lg:p-3">
-      <SpeakerShares speakers={[...speakers.values()]} />
+      <SpeakerShares speakers={speakers} people={people} />
       <ol ref={listRef}>
         {blocks.map((block, index) => (
           <Block

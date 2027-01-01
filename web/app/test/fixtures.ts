@@ -40,6 +40,7 @@ export const MEETING: Schemas["Meeting"] = {
     ],
     topics: [{ heading: "Termín", points: [{ text: "Rozhodnuto: pátek.", atMs: 65_000 }] }],
   },
+  people: ["Anna Nová", "Boris Malý"],
   ownerId: USER.id,
   ownerName: "Anna Nová",
   share: SHARE,
@@ -49,7 +50,6 @@ export const MEETING: Schemas["Meeting"] = {
 export const LISTED: Schemas["MeetingListItem"] = {
   ...MEETING,
   overview: "Domluvili jsme se na pátku.",
-  people: ["Anna Nová", "Boris Malý"],
   topics: ["Termín"],
   openActionItems: 1,
 };
