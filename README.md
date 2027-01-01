@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/images/banner.webp" alt="Tl;Af. Too long; already forgot." width="100%"></h1>
+<h1 align="center"><img src="docs/images/banner.webp" alt="Tl;Af. Too long; Already forgot." width="100%"></h1>
 
 <p align="center">
   <b>Your Google Meet calls, turned into notes you can check.</b><br>
