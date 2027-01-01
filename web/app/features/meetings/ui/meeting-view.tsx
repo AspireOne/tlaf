@@ -5,9 +5,8 @@ import { usePlayer } from "@/features/meetings/hooks/use-player";
 import { usePlayerKeys } from "@/features/meetings/hooks/use-player-keys";
 import { findCurrentBlock } from "@/features/meetings/lib/current-block";
 import { meetingName } from "@/features/meetings/lib/meeting-name";
-import { listSpeakers, type Speaker } from "@/features/meetings/lib/speakers";
+import { listSpeakers } from "@/features/meetings/lib/speakers";
 import { summaryToMarkdown, transcriptToText } from "@/features/meetings/lib/summary-text";
-import { formatShare } from "@/shared/lib/format";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Page } from "@/shared/ui/page";
 import { SegmentedControl } from "@/shared/ui/segmented-control";
@@ -69,8 +68,15 @@ export function MeetingView({
   const name = meetingName(meeting.title);
 
   return (
-    <>
-      <Page size={hasTranscript ? "wide" : "default"} className="flex-1">
+    <div
+      data-workspace={hasTranscript || undefined}
+      // Without a height of its own, it gets exactly what the window has left, if that is usable.
+      className="flex flex-1 flex-col workspace:relative workspace:min-h-96 workspace:basis-0"
+    >
+      <Page
+        size={hasTranscript ? "wide" : "default"}
+        className="flex-1 workspace:min-h-0 workspace:gap-4 workspace:py-4"
+      >
         <header>
           {breadcrumbs}
           <div className="flex flex-col justify-between gap-x-6 gap-y-5 md:flex-row md:items-center">
@@ -83,7 +89,6 @@ export function MeetingView({
             </div>
             {actions}
           </div>
-          <SpeakerShares speakers={[...speakers.values()]} />
         </header>
         {hasTranscript && (
           <SegmentedControl
@@ -94,10 +99,15 @@ export function MeetingView({
             onValueChange={setPhoneView}
           />
         )}
-        <div className={cn("grid items-start gap-6", hasTranscript && "lg:grid-cols-2")}>
+        <div
+          className={cn(
+            "grid items-start gap-6 workspace:min-h-0 workspace:flex-1 workspace:grid-rows-[minmax(0,1fr)] workspace:items-stretch workspace:gap-4",
+            hasTranscript && "lg:grid-cols-2",
+          )}
+        >
           <article
             className={cn(
-              "flex min-w-0 flex-col gap-6",
+              "flex min-w-0 flex-col gap-6 workspace:min-h-0 workspace:gap-4",
               hasTranscript && phoneView !== "notes" && "max-lg:hidden",
             )}
           >
@@ -106,7 +116,7 @@ export function MeetingView({
             )}
             {/* After a failure, the previous notes are better than none. */}
             {summary != null && (status === "ready" || status === "failed") && (
-              <Card className="gap-0 pt-0 text-base lg:[--card-spacing:--spacing(8)]">
+              <Card className="gap-0 py-0 text-base sm:[--card-spacing:--spacing(5)] workspace:min-h-0 workspace:flex-1">
                 <PanelHeader
                   title="Zápis"
                   fileName={`${name}.md`}
@@ -114,7 +124,7 @@ export function MeetingView({
                   action={reprocess?.summary}
                   onConnectAi={onConnectAi}
                 />
-                <CardContent className="pt-(--card-spacing)">
+                <CardContent className="relative py-(--card-spacing) workspace:min-h-0 workspace:flex-1 workspace:overflow-y-auto">
                   <Summary summary={summary} onPlay={onPlay} onToggle={onToggleActionItem} />
                 </CardContent>
               </Card>
@@ -124,11 +134,17 @@ export function MeetingView({
             <section
               aria-labelledby="transcript-heading"
               className={cn(
-                "min-w-0 lg:sticky lg:top-6",
+                "min-w-0 workspace:min-h-0",
                 phoneView !== "transcript" && "max-lg:hidden",
               )}
             >
-              <Card className="gap-0 py-0 text-base sm:[--card-spacing:--spacing(5)] lg:h-[calc(100dvh-8.5rem)]">
+              <Card
+                className={cn(
+                  "gap-0 py-0 text-base sm:[--card-spacing:--spacing(5)] workspace:h-full",
+                  // The player lies here.
+                  hasAudio && "workspace:pb-16",
+                )}
+              >
                 <PanelHeader
                   id="transcript-heading"
                   title="Přepis"
@@ -147,6 +163,7 @@ export function MeetingView({
                   }
                   isOpenedAtCurrent={openAtMs != null}
                   isPlaying={player.isPlaying}
+                  jumpCount={player.jumpCount}
                   onPlay={onPlay}
                 />
               </Card>
@@ -166,32 +183,6 @@ export function MeetingView({
           />
         </>
       )}
-    </>
-  );
-}
-
-function SpeakerShares({ speakers }: { speakers: readonly Speaker[] }) {
-  if (speakers.length === 0) return null;
-  return (
-    <div className="mt-5 flex flex-col gap-2.5">
-      {speakers.length > 1 && (
-        <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-          {speakers.map(({ name, color, share }) => (
-            <span key={name} style={{ backgroundColor: color, flexGrow: share }} />
-          ))}
-        </div>
-      )}
-      <ul aria-label="Kdo mluvil" className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-        {speakers.map(({ name, color, share }) => (
-          <li key={name} className="flex items-center gap-2">
-            <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: color }} />
-            {name}
-            {speakers.length > 1 && (
-              <span className="text-muted-foreground tabular-nums">{formatShare(share)}</span>
-            )}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

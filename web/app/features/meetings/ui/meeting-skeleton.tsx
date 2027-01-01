@@ -11,15 +11,15 @@ const LINE_WIDTHS = ["w-11/12", "w-full", "w-4/5", "w-2/3", "w-full", "w-5/6", "
 export function MeetingSkeleton() {
   return (
     <Loading>
-      <Page size="wide">
+      <Page size="wide" data-workspace className="workspace:gap-4 workspace:py-4">
         <div className="flex items-center gap-4 sm:gap-5">
-          <Skeleton className="h-16 w-14 shrink-0 sm:w-16" />
+          <Skeleton className="h-16 w-14 shrink-0 sm:w-16 workspace:h-15 workspace:w-14" />
           <div className="flex-1">
-            <Skeleton className="h-10 w-3/5" />
+            <Skeleton className="h-10 w-3/5 workspace:h-8" />
             <Skeleton className="mt-2.5 h-5 w-2/5" />
           </div>
         </div>
-        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid items-start gap-6 lg:grid-cols-2 workspace:gap-4">
           <TextPanel />
           <TextPanel className="max-lg:hidden" />
         </div>

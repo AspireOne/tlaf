@@ -35,11 +35,15 @@ export function usePlayer(startMs: number, version: number | null) {
   /** Where to go on once the recording has loaded, for the first time or again. */
   const positionMs = useRef(startMs);
   const [currentMs, setCurrentMs] = useState(startMs);
+  const [jumpCount, setJumpCount] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [rate, setRate] = useState(readRate);
 
   const seek = useCallback((ms: number) => {
     positionMs.current = Math.max(0, ms);
+    // At once, so that whoever reacts to the jump already sees where it leads.
+    setCurrentMs(positionMs.current);
+    setJumpCount((count) => count + 1);
     if (audioRef.current != null) audioRef.current.currentTime = positionMs.current / 1000;
   }, []);
 
@@ -102,6 +106,8 @@ export function usePlayer(startMs: number, version: number | null) {
   return {
     audioProps,
     currentMs,
+    /** Changes with every jump, which tells it from playing on. */
+    jumpCount,
     isPlaying,
     rate,
     /** Jumps to a moment without starting or stopping. */

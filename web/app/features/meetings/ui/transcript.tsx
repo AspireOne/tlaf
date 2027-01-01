@@ -3,6 +3,7 @@ import { memo, useEffect, useRef } from "react";
 
 import { speakerName, type Speaker, type TranscriptBlock } from "@/features/meetings/lib/speakers";
 
+import { SpeakerShares } from "./speaker-shares";
 import { Timestamp } from "./timestamp";
 
 type TranscriptProps = {
@@ -11,6 +12,8 @@ type TranscriptProps = {
   /** The block that sounds now, or -1. */
   currentIndex: number;
   isPlaying: boolean;
+  /** Changes when somebody jumps to another moment. */
+  jumpCount: number;
   /** Somebody came to read the current block, so it is shown right away. */
   isOpenedAtCurrent: boolean;
   onPlay: ((ms: number) => void) | null;
@@ -22,9 +25,11 @@ export function Transcript({
   speakers,
   currentIndex,
   isPlaying,
+  jumpCount,
   isOpenedAtCurrent,
   onPlay,
 }: TranscriptProps) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const openedIndex = useRef(isOpenedAtCurrent ? currentIndex : -1);
 
@@ -32,31 +37,61 @@ export function Transcript({
     listRef.current?.children[openedIndex.current]?.scrollIntoView({ block: "center" });
   }, []);
 
+  const previous = useRef({ isPlaying, jumpCount });
+  const followedIndex = useRef(currentIndex);
   useEffect(() => {
+    // Otherwise somebody has just pressed play or jumped, and wants to see where.
+    const isPlayingOn = previous.current.isPlaying && previous.current.jumpCount === jumpCount;
+    previous.current = { isPlaying, jumpCount };
     if (!isPlaying || currentIndex < 0) return;
-    const list = listRef.current;
-    // Follow only a reader who is here: not one selecting text, and not the whole page on phones.
-    if (list == null || list.scrollHeight <= list.clientHeight || list.matches(":hover")) return;
-    const block = list.children[currentIndex];
-    if (!(block instanceof HTMLElement)) return;
-    list.scrollTo({ top: block.offsetTop - list.clientHeight / 3, behavior: "smooth" });
-  }, [currentIndex, isPlaying]);
+    const scroller = scrollerRef.current;
+    const items = listRef.current?.children;
+    const block = items?.[currentIndex];
+    if (scroller == null || !(block instanceof HTMLElement)) return;
+    // On phones, the whole page scrolls.
+    if (scroller.scrollHeight <= scroller.clientHeight) return;
+    if (isSelectingIn(scroller)) return;
+    // Who scrolled away to read is left there, until they come back to what is playing.
+    const isReaderHere = [block, items?.[followedIndex.current]].some(
+      (shown) => shown != null && isInView(shown, scroller),
+    );
+    if (isPlayingOn && !isReaderHere) return;
+    followedIndex.current = currentIndex;
+    const top = block.offsetTop - scroller.clientHeight / 3;
+    // Gliding helps the eye follow to the next block. After a long skip it would only take time.
+    const isNear = Math.abs(top - scroller.scrollTop) <= scroller.clientHeight;
+    scroller.scrollTo({ top, behavior: isNear ? "smooth" : "instant" });
+  }, [currentIndex, isPlaying, jumpCount]);
 
   return (
-    <ol ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto p-2 lg:p-3">
-      {blocks.map((block, index) => (
-        <Block
-          key={`${block.startMs}-${speakerName(block.speaker)}`}
-          block={block}
-          color={speakers.get(speakerName(block.speaker))?.color}
-          // A name repeats only after somebody else spoke.
-          showName={index === 0 || blocks[index - 1]?.speaker !== block.speaker}
-          isCurrent={index === currentIndex}
-          onPlay={onPlay}
-        />
-      ))}
-    </ol>
+    <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-y-auto p-2 lg:p-3">
+      <SpeakerShares speakers={[...speakers.values()]} />
+      <ol ref={listRef}>
+        {blocks.map((block, index) => (
+          <Block
+            key={`${block.startMs}-${speakerName(block.speaker)}`}
+            block={block}
+            color={speakers.get(speakerName(block.speaker))?.color}
+            // A name repeats only after somebody else spoke.
+            showName={index === 0 || blocks[index - 1]?.speaker !== block.speaker}
+            isCurrent={index === currentIndex}
+            onPlay={onPlay}
+          />
+        ))}
+      </ol>
+    </div>
   );
+}
+
+function isInView(element: Element, scroller: Element): boolean {
+  const { top, bottom } = element.getBoundingClientRect();
+  const view = scroller.getBoundingClientRect();
+  return bottom > view.top && top < view.bottom;
+}
+
+function isSelectingIn(element: Element): boolean {
+  const selection = document.getSelection();
+  return selection != null && !selection.isCollapsed && element.contains(selection.anchorNode);
 }
 
 const Block = memo(function Block({

@@ -57,7 +57,7 @@ export function MeetingPage({
         openAtMs={openAtMs}
         audioUrl={`/api/meetings/${meetingId}/audio`}
         breadcrumbs={
-          <Breadcrumb className="mb-5">
+          <Breadcrumb className="mb-5 workspace:hidden">
             <BreadcrumbList className="flex-nowrap">
               <BreadcrumbItem>
                 <BreadcrumbLink render={<Link to="/meetings" />}>Schůzky</BreadcrumbLink>

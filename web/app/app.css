@@ -18,6 +18,18 @@
   }
 }
 
+/*
+ * A `data-workspace` page fills the window, and its panels scroll instead of it. Where they do not
+ * fit next to each other, it scrolls like any other page.
+ */
+@custom-variant workspace {
+  @media (width >= 64rem) {
+    &:where([data-workspace], [data-workspace] *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --font-sans: "Figtree Variable", system-ui, sans-serif;
   --font-heading: "Bricolage Grotesque Variable", var(--font-sans);
@@ -63,8 +75,8 @@
 /*
  * Near-black ink, indigo and coral, on almost neutral greys. Indigo marks what people can do, and
  * what jumps to a moment. Coral only marks recording, and the name: the logo's dot, and the
- * initials on the sign-in page. `ink` is the frame around the content (navbar, player): it is dark
- * in both themes, so those elements also carry `data-theme="dark"`, which turns every other token.
+ * initials on the sign-in page. `ink` is the navbar above the content: it is dark in both
+ * themes, so it also carries `data-theme="dark"`, which turns every other token.
  * Hence the tokens are declared again there, not only on the root: a variable is resolved where it
  * is declared.
  */

@@ -13,12 +13,14 @@ export function CalendarLeaf({ instant }: { instant: string }) {
   return (
     <div
       aria-hidden
-      className="w-14 shrink-0 overflow-hidden rounded-lg bg-card text-center font-heading shadow-xs ring-1 ring-foreground/10 sm:w-16"
+      className="w-14 shrink-0 overflow-hidden rounded-lg bg-card text-center font-heading shadow-xs ring-1 ring-foreground/10 sm:w-16 workspace:w-14"
     >
       <div className="bg-primary py-0.5 text-xs font-semibold text-primary-foreground">
         {MONTH.format(date)}
       </div>
-      <div className="py-1 text-2xl font-bold tabular-nums sm:text-3xl">{date.getDate()}</div>
+      <div className="py-1 text-2xl font-bold tabular-nums sm:text-3xl workspace:text-2xl">
+        {date.getDate()}
+      </div>
     </div>
   );
 }
@@ -35,7 +37,7 @@ export function MeetingTimes({
   return (
     <p
       className={cn(
-        "mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-muted-foreground [&_svg]:size-4",
+        "mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-muted-foreground workspace:mt-0.5 workspace:text-sm [&_svg]:size-4",
         className,
       )}
     >

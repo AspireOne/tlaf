@@ -5,7 +5,7 @@ import { ThemeSwitch } from "./theme-switch";
 export function VisitorHeader() {
   return (
     <header data-theme="dark" className="bg-ink text-foreground">
-      <div className="mx-auto flex h-16 max-w-page items-center justify-between px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-14 max-w-page items-center justify-between px-4 sm:px-6 lg:px-10">
         <Brand />
         <ThemeSwitch />
       </div>

@@ -35,7 +35,7 @@ export function AppHeader({
 }) {
   return (
     <header data-theme="dark" className="bg-ink text-foreground [view-transition-name:header]">
-      <div className="mx-auto flex h-16 max-w-page items-center gap-2 px-4 sm:gap-8 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-14 max-w-page items-center gap-2 px-4 sm:gap-8 sm:px-6 lg:px-10">
         <Brand className="max-sm:[&>span]:hidden" />
         <nav aria-label="Hlavní" className="flex gap-0.5 sm:gap-1">
           <PageLink to="/">Přehled</PageLink>

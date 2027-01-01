@@ -344,6 +344,41 @@ test("a shared link that needs an account asks to sign in", async () => {
   expect(history.location.search).toContain("next");
 });
 
+test("the arrows jump after a click in the player, but not while writing the title", async () => {
+  renderApp("/meetings/m1");
+  await userEvent.click(await screen.findByRole("button", { name: "Přehrát" }));
+  const audio = playedAudio();
+
+  await userEvent.click(screen.getByRole("textbox", { name: "Název schůzky" }));
+  await userEvent.keyboard("{ArrowRight}");
+  expect(audio.currentTime).toBe(0);
+
+  screen.getByRole("button", { name: "Přehrát" }).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(audio.currentTime).toBe(10);
+
+  screen.getByRole("slider", { name: "Pozice v nahrávce" }).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(audio.currentTime).toBe(20);
+});
+
+test("a jump brings a reader who scrolled away back to what is playing", async () => {
+  // jsdom has no layout: every block is out of view, as if somebody had scrolled away.
+  vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(1000);
+  const scrollTo = vi.fn();
+  Element.prototype.scrollTo = scrollTo;
+  onTestFinished(() => void Reflect.deleteProperty(Element.prototype, "scrollTo"));
+  renderApp("/meetings/m1");
+  await userEvent.click(await screen.findByRole("button", { name: "Přehrát" }));
+  fireEvent.play(playedAudio());
+  scrollTo.mockClear();
+
+  // Ten seconds on, the same block still sounds.
+  await userEvent.keyboard("{ArrowRight}");
+
+  expect(scrollTo).toHaveBeenCalledOnce();
+});
+
 test("without audio, timestamps are plain text and there is no player", async () => {
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>
