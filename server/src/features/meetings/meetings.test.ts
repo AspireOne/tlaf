@@ -706,10 +706,10 @@ test("people of the names Meet showed are suggested, and nobody without access",
   await app.signUp("Boris");
   const former = await app.signUp("Cyril");
   const formerId = await idOf(former);
-  await app.db.updateTable("user").set({ name: "Novák Jan" }).where("name", "=", "Boris").execute();
+  await app.db.updateTable("user").set({ name: "Jan Novák" }).where("name", "=", "Boris").execute();
   await app.db
     .insertInto("participant")
-    .values({ meetingId, deviceId: "jan", name: "Jan Novak" })
+    .values({ meetingId, deviceId: "jan", name: "jan  NOVÁK" })
     .execute();
   await app.db
     .updateTable("user")
@@ -718,8 +718,17 @@ test("people of the names Meet showed are suggested, and nobody without access",
     .execute();
 
   expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([
-    { name: "Novák Jan", wasInCall: true },
+    { name: "Jan Novák", wasInCall: true },
   ]);
+  for (const name of ["Jan Novak", "Novák Jan"]) {
+    await app.db.updateTable("participant").set({ name }).where("deviceId", "=", "jan").execute();
+    expect(await anna.ok("GET", `${path}/colleagues`)).toMatchObject([{ wasInCall: false }]);
+  }
+  await app.db
+    .updateTable("participant")
+    .set({ name: "Jan Novák" })
+    .where("deviceId", "=", "jan")
+    .execute();
   expect((await anna.send("PUT", `${path}/readers/${formerId}`)).status).toBe(404);
 
   // It may have been the owner whom Meet showed under that name.

@@ -1,4 +1,3 @@
-import { toSearchText } from "#/features/meetings/search-text.ts";
 import { AppError } from "#/shared/http/errors.ts";
 
 import type { Database } from "#/shared/db/schema.ts";
@@ -77,8 +76,12 @@ export async function listColleagues(db: Kysely<Database>, ownerId: number, meet
     });
 }
 
-/** The same for "Jan Novák" and "Novak Jan". */
-const nameKey = (name: string) => toSearchText(name).split(/\s+/u).toSorted().join(" ");
+/**
+ * Only case and spacing may differ. Meet and the account usually take the name from the same Google
+ * account, while accents and the order of words can tell two people apart.
+ */
+const nameKey = (name: string) =>
+  name.normalize("NFC").toLowerCase().trim().replaceAll(/\s+/gu, " ");
 
 export async function addReader(
   db: Kysely<Database>,
