@@ -1,0 +1,141 @@
+/*
+ * The logo on the move, in the splash screen of index.html and in `Semicolon`. It collapses into a
+ * drop, which bursts into a waveform and snaps back: a long meeting made short. Each cycle starts
+ * and ends as the plain logo, so it can begin and stop there without a jump.
+ *
+ * Whoever shows it may set `--wait`, the delay before the first cycle, `--cycles`, their number, and
+ * `--spread`, which below 1 keeps the waveform narrower.
+ */
+.semicolon-moving {
+  --cycle: 3.4s;
+
+  overflow: visible;
+}
+
+.semicolon-moving :is(.dot, .tail, .bar, .bar rect) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.semicolon-moving :is(.dot, .tail, .bar) {
+  animation: var(--cycle) var(--wait, 0s) var(--cycles, infinite);
+}
+
+.semicolon-moving .dot {
+  animation-name: semicolon-dot;
+}
+
+.semicolon-moving .tail {
+  animation-name: semicolon-tail;
+}
+
+/* `--x` is how far a bar stands from the middle, `--drop` its scale when it is as high as wide. */
+.semicolon-moving .bar {
+  opacity: 0;
+  animation-name: semicolon-bar;
+}
+
+.semicolon-moving .bar rect {
+  animation: sound 420ms var(--beat) ease-in-out infinite alternate;
+}
+
+@keyframes semicolon-dot {
+  0%,
+  22% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  /* Takes a breath before the fall. */
+  27% {
+    transform: translateY(-7px) scale(0.94, 1.08);
+    animation-timing-function: ease-in;
+  }
+  34% {
+    opacity: 1;
+    transform: translateY(28.5px) scale(0.375);
+  }
+  34.01%,
+  79.99% {
+    opacity: 0;
+    transform: translateY(28.5px) scale(0.375);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(28.5px) scale(0.375);
+    animation-timing-function: ease-out;
+  }
+  86% {
+    transform: translateY(-9px) scale(0.92, 1.12);
+    animation-timing-function: ease-in-out;
+  }
+  91% {
+    transform: translateY(2px) scale(1.1, 0.9);
+    animation-timing-function: ease-in-out;
+  }
+  96%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes semicolon-tail {
+  0%,
+  24% {
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  34% {
+    opacity: 1;
+    transform: translateY(-25px) scale(0.3);
+  }
+  34.01%,
+  79.99% {
+    opacity: 0;
+    transform: translateY(-25px) scale(0.3);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-25px) scale(0.3);
+    animation-timing-function: ease-out;
+  }
+  87% {
+    transform: translateY(4px) scale(0.96, 1.1) rotate(-8deg);
+    animation-timing-function: ease-in-out;
+  }
+  92% {
+    transform: translateY(-1px) scale(1.03, 0.96) rotate(3deg);
+    animation-timing-function: ease-in-out;
+  }
+  97%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes semicolon-bar {
+  0%,
+  33.99% {
+    opacity: 0;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+  }
+  34% {
+    opacity: 1;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+    animation-timing-function: cubic-bezier(0.3, 1.5, 0.6, 1);
+  }
+  45%,
+  70% {
+    opacity: 1;
+    transform: translateX(calc(var(--x) * (var(--spread, 1) - 1)));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+  }
+  80.01%,
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+  }
+}

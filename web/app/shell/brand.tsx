@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
 
-import { Semicolon } from "@/shared/ui/semicolon";
+import { Logo } from "@/shared/ui/logo";
 
 /** The name of the app. Leads to the first page. */
 export function Brand({ className }: { className?: string }) {
@@ -9,13 +8,9 @@ export function Brand({ className }: { className?: string }) {
     <Link
       to="/"
       aria-label="Tl;Af"
-      className={cn(
-        "flex items-center gap-2.5 rounded-md font-heading text-xl font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        className,
-      )}
+      className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <Semicolon className="h-7" />
-      <span>Tl;Af</span>
+      <Logo className={className} />
     </Link>
   );
 }

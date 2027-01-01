@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/figtree";
 @import "@fontsource-variable/bricolage-grotesque";
+@import "./semicolon.css";
 @import "./splash.css";
 
 /* The system's color scheme, unless somebody chose one: then `data-theme` holds it. */

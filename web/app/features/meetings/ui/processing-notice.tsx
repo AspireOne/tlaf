@@ -3,6 +3,7 @@ import { MicOffIcon, TriangleAlertIcon } from "lucide-react";
 import { formatShare } from "@/shared/lib/format";
 import { Card, CardContent, CardHeader } from "@/shared/ui/card";
 import { Notice } from "@/shared/ui/notice";
+import { Semicolon } from "@/shared/ui/semicolon";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 import { ProcessingSteps } from "./processing-steps";
@@ -23,7 +24,7 @@ export function ProcessingNotice({ meeting, retry }: { meeting: Meeting; retry?:
   const { status, durationMs, transcribedMs, transcript, waitsForService } = meeting;
   if (waitsForService && status !== "recording") {
     return (
-      <OnTheWay title="Zpracování na chvíli stojí" status={status}>
+      <OnTheWay title="Zpracování na chvíli stojí" status={status} isPaused>
         Služba, která ho dělá, teď neodpovídá. Nic se neztratilo a pokračovat se bude samo.
       </OnTheWay>
     );
@@ -82,29 +83,38 @@ export function ProcessingNotice({ meeting, retry }: { meeting: Meeting; retry?:
 function OnTheWay({
   title,
   status,
+  isPaused = false,
   children,
 }: {
   title: string;
   status: Meeting["status"];
+  isPaused?: boolean;
   children: ReactNode;
 }) {
+  const isRecording = status === "recording";
   return (
     <Card className="animate-in text-base fade-in">
       <CardHeader className="flex flex-wrap items-center justify-between gap-4 border-b">
         <ProcessingSteps status={status} />
       </CardHeader>
       <CardContent className="flex items-center gap-4" role="status">
-        <Waveform isRecording={status === "recording"} />
+        {isRecording && <Waveform isRecording />}
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold">{title}</h2>
           <div className="mt-0.5 text-sm text-muted-foreground">{children}</div>
         </div>
       </CardContent>
-      <CardContent aria-hidden className="flex max-w-3xl flex-col gap-3 pt-2 opacity-70">
-        {["w-11/12", "w-full", "w-3/5", "mt-5 w-1/4", "w-4/5", "w-2/3"].map((width) => (
-          <Skeleton key={width} className={`h-3.5 animate-none ${width}`} />
-        ))}
-      </CardContent>
+      {isRecording ? (
+        <CardContent aria-hidden className="flex max-w-3xl flex-col gap-3 pt-2 opacity-70">
+          {["w-11/12", "w-full", "w-3/5", "mt-5 w-1/4", "w-4/5", "w-2/3"].map((width) => (
+            <Skeleton key={width} className={`h-3.5 animate-none ${width}`} />
+          ))}
+        </CardContent>
+      ) : (
+        <CardContent className="flex justify-center py-10">
+          <Semicolon isMoving={!isPaused} className="h-28" />
+        </CardContent>
+      )}
     </Card>
   );
 }

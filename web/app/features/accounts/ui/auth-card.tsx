@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { Logo } from "@/shared/ui/logo";
 import { Semicolon } from "@/shared/ui/semicolon";
 
 import type { ReactNode } from "react";
@@ -13,10 +14,7 @@ export function AuthCard({ children }: { children: ReactNode }) {
         className="relative isolate flex flex-col justify-between overflow-hidden bg-ink px-6 py-5 text-foreground lg:w-[45%] lg:p-12"
       >
         <Semicolon className="absolute -right-28 -bottom-24 -z-10 h-[85%] rotate-12 text-primary max-lg:hidden 2xl:-right-16" />
-        <p className="flex items-center gap-2.5 font-heading text-xl font-bold">
-          <Semicolon className="h-7" />
-          Tl;Af
-        </p>
+        <Logo startsMoving className="self-start" />
         <p
           lang="en"
           className="font-heading text-5xl leading-none font-bold tracking-tight whitespace-nowrap max-lg:hidden xl:text-6xl 2xl:text-7xl"
