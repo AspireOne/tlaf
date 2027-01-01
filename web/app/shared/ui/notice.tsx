@@ -1,17 +1,15 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-import { Semicolon } from "@/shared/ui/semicolon";
-
 import type { ComponentProps, ReactNode } from "react";
 
 const noticeVariants = cva(
-  "relative isolate flex flex-wrap items-center gap-x-4 gap-y-3 overflow-hidden rounded-xl p-4 sm:px-6 sm:py-5",
+  "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl p-4 sm:px-6 sm:py-5",
   {
     variants: {
       variant: {
         /** Asks people to do something, before anything else on the page. */
-        brand: "bg-primary/80 text-primary-foreground",
+        brand: "bg-link-soft/50 ring-1 ring-link/15 ring-inset",
         neutral: "bg-secondary text-secondary-foreground",
         destructive: "bg-destructive/10",
       },
@@ -23,7 +21,7 @@ const noticeVariants = cva(
 const iconVariants = cva("grid size-10 shrink-0 place-items-center rounded-lg [&_svg]:size-5", {
   variants: {
     variant: {
-      brand: "bg-primary-foreground/15",
+      brand: "bg-link/10 text-link",
       neutral: "bg-card text-muted-foreground",
       destructive: "bg-destructive/15 text-destructive",
     },
@@ -48,9 +46,6 @@ export function Notice({
   }) {
   return (
     <div data-slot="notice" className={cn(noticeVariants({ variant }), className)} {...props}>
-      {variant === "brand" && (
-        <Semicolon className="absolute top-1/2 right-48 -z-10 h-28 -translate-y-1/2 rotate-12 opacity-30 max-md:hidden" />
-      )}
       <span aria-hidden className={iconVariants({ variant })}>
         {icon}
       </span>

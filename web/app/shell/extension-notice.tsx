@@ -25,9 +25,9 @@ export function ExtensionNotice() {
       title={title}
       action={
         extension.state === "disconnected" ? (
-          <ConnectButton variant="inverse" />
+          <ConnectButton />
         ) : (
-          <Link to="/settings/extension" className={cn(buttonVariants({ variant: "inverse" }))}>
+          <Link to="/settings/extension" className={cn(buttonVariants())}>
             {ACTIONS[extension.state]}
           </Link>
         )
