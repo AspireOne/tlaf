@@ -26,7 +26,7 @@ export function Summary({
 }) {
   return (
     <div className="flex max-w-3xl flex-col gap-8 text-pretty">
-      <p className="leading-relaxed">{overview}</p>
+      <p className="leading-relaxed text-prose">{overview}</p>
       {actionItems.length > 0 && (
         <section className="rounded-lg bg-link-soft/60 p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -51,7 +51,7 @@ export function Summary({
           <h2 className="mb-3 text-xl font-semibold">{heading}</h2>
           <ul className="flex flex-col gap-2.5">
             {points.map(({ text, atMs }) => (
-              <li key={`${atMs}-${text}`} className="flex gap-3 leading-relaxed">
+              <li key={`${atMs}-${text}`} className="flex gap-3 leading-relaxed text-prose">
                 <span
                   aria-hidden
                   className="mt-[0.7em] size-1.5 shrink-0 rounded-full bg-primary/50"

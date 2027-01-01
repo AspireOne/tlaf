@@ -24,7 +24,7 @@ export function LatestNotes({ meeting }: { meeting: components["schemas"]["Meeti
       <span className="max-w-[36ch] font-heading text-2xl leading-tight font-semibold text-balance sm:text-3xl">
         <MeetingLink meetingId={id}>{meetingName(title)}</MeetingLink>
       </span>
-      <span className="line-clamp-5 max-w-prose text-base leading-relaxed text-pretty">
+      <span className="line-clamp-5 max-w-prose text-base leading-relaxed text-pretty text-prose">
         {overview}
       </span>
       <TopicTags topics={meeting.topics} />

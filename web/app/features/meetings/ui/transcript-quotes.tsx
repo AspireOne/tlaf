@@ -46,7 +46,7 @@ export function TranscriptQuotes({ quotes, search }: { quotes: readonly Quote[];
                         {formatTimestamp(quote.startMs)}
                       </span>
                       <span className="min-w-0">
-                        <span className="line-clamp-3 text-pretty">
+                        <span className="line-clamp-3 text-pretty text-prose">
                           {markMatches(quote.text, search).map(({ text, isMatch }, index) =>
                             isMatch ? (
                               // oxlint-disable-next-line react/no-array-index-key -- Parts have no identity.

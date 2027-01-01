@@ -50,6 +50,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-foreground: var(--foreground);
+  --color-prose: var(--prose);
   --color-background: var(--background);
   --color-link: var(--link);
   --color-link-soft: var(--link-soft);
@@ -79,11 +80,15 @@
  * themes, so it also carries `data-theme="dark"`, which turns every other token.
  * Hence the tokens are declared again there, not only on the root: a variable is resolved where it
  * is declared.
+ *
+ * `prose` is for paragraphs of notes and transcripts. It is a little softer than `foreground`, so
+ * that headings, names and tasks stand out, and clearly stronger than `muted-foreground`.
  */
 :root,
 [data-theme] {
   --background: light-dark(oklch(0.972 0.005 276), oklch(0.175 0.012 276));
-  --foreground: light-dark(oklch(0.24 0.024 276), oklch(0.95 0.006 276));
+  --foreground: light-dark(oklch(0.27 0.024 276), oklch(0.92 0.006 276));
+  --prose: light-dark(oklch(0.41 0.022 276), oklch(0.86 0.01 276));
   --card: light-dark(oklch(1 0 0), oklch(0.22 0.016 276));
   --card-foreground: var(--foreground);
   --popover: light-dark(oklch(1 0 0), oklch(0.26 0.018 276));
@@ -93,7 +98,7 @@
   --secondary: light-dark(oklch(0.94 0.008 276), oklch(0.31 0.018 276));
   --secondary-foreground: var(--foreground);
   --muted: light-dark(oklch(0.95 0.007 276), oklch(0.285 0.017 276));
-  --muted-foreground: light-dark(oklch(0.49 0.021 276), oklch(0.74 0.015 276));
+  --muted-foreground: light-dark(oklch(0.52 0.021 276), oklch(0.74 0.015 276));
   --accent: light-dark(oklch(0.94 0.012 276), oklch(0.33 0.024 276));
   --accent-foreground: var(--foreground);
   --destructive: light-dark(oklch(0.54 0.2 25), oklch(0.72 0.16 25));
