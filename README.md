@@ -38,7 +38,7 @@ Notes and tasks on the left, the transcript on the right, and a player that show
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/notes-dark.webp">
-  <img src="docs/images/notes-light.webp" alt="A meeting: its notes and tasks beside the transcript, with the player at the bottom" width="100%">
+  <img src="docs/images/notes-light.webp" alt="A meeting: its notes and tasks beside the transcript, with the player under the transcript" width="100%">
 </picture>
 
 ### Nothing forgotten
