@@ -11,6 +11,8 @@ const pageVariants = cva(
         default: "max-w-page",
         /** For two columns of text next to each other. */
         wide: "max-w-page-wide",
+        /** For one long text. */
+        narrow: "max-w-3xl",
       },
     },
     defaultVariants: { size: "default" },

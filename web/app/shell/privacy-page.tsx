@@ -5,9 +5,10 @@ import { $api } from "@/shared/api/client";
 import { formatDate } from "@/shared/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { LoadError } from "@/shared/ui/load-error";
+import { Loading } from "@/shared/ui/loading";
 import { Notice } from "@/shared/ui/notice";
 import { Page, PageHeader } from "@/shared/ui/page";
-import { PageSpinner } from "@/shared/ui/page-spinner";
+import { Skeleton } from "@/shared/ui/skeleton";
 import { ExternalLink } from "@/shared/ui/text-link";
 
 import type { components } from "@generated/api/schema";
@@ -26,10 +27,10 @@ const CZECH_AUTHORITY_URL = "https://uoou.gov.cz";
  */
 export function PrivacyPage() {
   const { data: facts, error } = $api.useQuery("get", "/api/privacy");
-  if (facts == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  if (facts == null) return error == null ? <PrivacySkeleton /> : <LoadError error={error} />;
   const { operator, audioDays } = facts;
   return (
-    <Page className="max-w-3xl">
+    <Page size="narrow">
       <PageHeader
         title="Zásady ochrany soukromí"
         description={`Jak se na tomto serveru Tl;Af zachází s osobními údaji. Poslední změna ${formatDate(LAST_CHANGED)}.`}
@@ -207,6 +208,27 @@ export function PrivacyPage() {
         </p>
       </Section>
     </Page>
+  );
+}
+
+/** Holds the place of the text. */
+function PrivacySkeleton() {
+  return (
+    <Loading>
+      <Page size="narrow">
+        <Skeleton className="h-10 w-4/5" />
+        {["a", "b", "c"].map((key) => (
+          <Card key={key}>
+            <CardContent className="flex flex-col gap-4">
+              <Skeleton className="h-6 w-2/5" />
+              <Skeleton className="h-4" />
+              <Skeleton className="h-4" />
+              <Skeleton className="h-4 w-3/5" />
+            </CardContent>
+          </Card>
+        ))}
+      </Page>
+    </Loading>
   );
 }
 

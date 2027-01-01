@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Badge } from "@/shared/ui/badge";
 import { Card, CardContent } from "@/shared/ui/card";
 import { LoadError } from "@/shared/ui/load-error";
+import { Loading } from "@/shared/ui/loading";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TooltipButton } from "@/shared/ui/tooltip-button";
@@ -79,26 +80,24 @@ export function PeoplePage({
   );
 }
 
-/** Holds the place of the list. Appears only when loading takes a while. */
+/** Holds the place of the list. */
 function PeopleSkeleton() {
   return (
-    <Card
-      role="status"
-      aria-label="Načítám"
-      className="animate-in delay-300 fill-mode-backwards fade-in"
-    >
-      <CardContent className="divide-y">
-        {["a", "b", "c", "d"].map((key) => (
-          <div key={key} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0">
-            <Skeleton className="size-10 rounded-full" />
-            <div className="flex-1">
-              <Skeleton className="h-5 w-1/3" />
-              <Skeleton className="mt-2.5 h-4 w-2/3" />
+    <Loading>
+      <Card>
+        <CardContent className="divide-y">
+          {["a", "b", "c", "d"].map((key) => (
+            <div key={key} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0">
+              <Skeleton className="size-10 rounded-full" />
+              <div className="flex-1">
+                <Skeleton className="h-5 w-1/3" />
+                <Skeleton className="mt-2.5 h-4 w-2/3" />
+              </div>
             </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+          ))}
+        </CardContent>
+      </Card>
+    </Loading>
   );
 }
 

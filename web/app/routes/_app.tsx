@@ -4,7 +4,6 @@ import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { announceAccountChange } from "@/shared/api/account-change";
 import { $api, ApiError } from "@/shared/api/client";
 import { LoadError } from "@/shared/ui/load-error";
-import { PageSpinner } from "@/shared/ui/page-spinner";
 import { AppHeader } from "@/shell/app-header";
 import { ConnectionBanner } from "@/shell/connection-banner";
 import { SignInRedirect } from "@/shell/sign-in-redirect";
@@ -26,7 +25,8 @@ function AppLayout() {
   if (error instanceof ApiError && error.code === "signed_out") {
     return <SignInRedirect />;
   }
-  if (user == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  // Nothing, so that the splash screen stays.
+  if (user == null) return error == null ? null : <LoadError error={error} />;
   return (
     // Starts over when somebody else signs in, in another tab for example.
     <div key={user.id} className="flex min-h-dvh flex-col">

@@ -1,0 +1,173 @@
+/*
+ * The splash screen of index.html. It covers the page for as long as the app has drawn nothing but
+ * the region for toasts, so a route that has nothing to show yet only has to return null, and a
+ * crash still uncovers its message.
+ *
+ * The logo collapses into a drop, which bursts into a waveform and snaps back: a long meeting made
+ * short. It starts and ends as the plain logo, because most loads are over before it moves.
+ */
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--background);
+  transition:
+    opacity 200ms ease-out,
+    display 200ms allow-discrete;
+
+  --cycle: 3.4s;
+  /* Quick loads show nothing. */
+  --wait: 150ms;
+}
+
+#root:has(> :not([aria-live])) + #splash {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#splash svg {
+  width: 8rem;
+  overflow: visible;
+  animation: splash-appear 250ms var(--wait) ease-out backwards;
+}
+
+#splash :is(.dot, .tail, .bar, .bar rect) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+#splash .dot {
+  fill: var(--live);
+  animation: splash-dot var(--cycle) var(--wait) infinite;
+}
+
+#splash .tail {
+  fill: currentColor;
+  animation: splash-tail var(--cycle) var(--wait) infinite;
+}
+
+/* `--x` is how far a bar stands from the middle, `--drop` its scale when it is as high as wide. */
+#splash .bar {
+  fill: currentColor;
+  opacity: 0;
+  animation: splash-bar var(--cycle) var(--wait) infinite;
+}
+
+#splash .bar.middle {
+  fill: var(--live);
+}
+
+#splash .bar rect {
+  animation: sound 420ms var(--beat) ease-in-out infinite alternate;
+}
+
+@keyframes splash-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes splash-dot {
+  0%,
+  22% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  /* Takes a breath before the fall. */
+  27% {
+    transform: translateY(-7px) scale(0.94, 1.08);
+    animation-timing-function: ease-in;
+  }
+  34% {
+    opacity: 1;
+    transform: translateY(28.5px) scale(0.375);
+  }
+  34.01%,
+  79.99% {
+    opacity: 0;
+    transform: translateY(28.5px) scale(0.375);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(28.5px) scale(0.375);
+    animation-timing-function: ease-out;
+  }
+  86% {
+    transform: translateY(-9px) scale(0.92, 1.12);
+    animation-timing-function: ease-in-out;
+  }
+  91% {
+    transform: translateY(2px) scale(1.1, 0.9);
+    animation-timing-function: ease-in-out;
+  }
+  96%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes splash-tail {
+  0%,
+  24% {
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  34% {
+    opacity: 1;
+    transform: translateY(-25px) scale(0.3);
+  }
+  34.01%,
+  79.99% {
+    opacity: 0;
+    transform: translateY(-25px) scale(0.3);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-25px) scale(0.3);
+    animation-timing-function: ease-out;
+  }
+  87% {
+    transform: translateY(4px) scale(0.96, 1.1) rotate(-8deg);
+    animation-timing-function: ease-in-out;
+  }
+  92% {
+    transform: translateY(-1px) scale(1.03, 0.96) rotate(3deg);
+    animation-timing-function: ease-in-out;
+  }
+  97%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes splash-bar {
+  0%,
+  33.99% {
+    opacity: 0;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+  }
+  34% {
+    opacity: 1;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+    animation-timing-function: cubic-bezier(0.3, 1.5, 0.6, 1);
+  }
+  45%,
+  70% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+  }
+  80.01%,
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--x) * -1)) scaleY(var(--drop));
+  }
+}

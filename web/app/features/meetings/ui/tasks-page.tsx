@@ -6,9 +6,10 @@ import { $api } from "@/shared/api/client";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/shared/ui/empty";
 import { LoadError } from "@/shared/ui/load-error";
+import { Loading } from "@/shared/ui/loading";
 import { Page, PageHeader } from "@/shared/ui/page";
-import { PageSpinner } from "@/shared/ui/page-spinner";
 import { SegmentedControl } from "@/shared/ui/segmented-control";
+import { Skeleton } from "@/shared/ui/skeleton";
 
 import { TaskList } from "./task-list";
 import { TaskMeeting } from "./task-meeting";
@@ -54,7 +55,7 @@ export function TasksPage({ userName }: { userName: string }) {
       </PageHeader>
       {tasks == null || meetings == null ? (
         error == null ? (
-          <PageSpinner />
+          <TasksSkeleton />
         ) : (
           <LoadError error={error} />
         )
@@ -82,6 +83,34 @@ export function TasksPage({ userName }: { userName: string }) {
         </div>
       )}
     </Page>
+  );
+}
+
+/** Holds the place of the tasks of a few meetings. */
+function TasksSkeleton() {
+  return (
+    <Loading>
+      <div className="flex flex-col gap-4">
+        {["a", "b", "c"].map((key) => (
+          <Card key={key}>
+            <CardContent className="grid gap-x-8 gap-y-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+              <div className="flex gap-4">
+                <Skeleton className="h-16 w-14 shrink-0 sm:w-16" />
+                <div className="flex-1">
+                  <Skeleton className="h-6 w-4/5" />
+                  <Skeleton className="mt-3 h-4 w-3/5" />
+                </div>
+              </div>
+              <div className="flex flex-col gap-5 max-lg:border-t max-lg:pt-5 lg:border-l lg:pl-8">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-5 w-3/5" />
+                <Skeleton className="h-5 w-2/3" />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </Loading>
   );
 }
 

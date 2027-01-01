@@ -12,9 +12,9 @@ import {
   BreadcrumbSeparator,
 } from "@/shared/ui/breadcrumb";
 import { LoadError } from "@/shared/ui/load-error";
-import { PageSpinner } from "@/shared/ui/page-spinner";
 
 import { MeetingMenu } from "./meeting-menu";
+import { MeetingSkeleton } from "./meeting-skeleton";
 import { MeetingView } from "./meeting-view";
 import { ReprocessButton, RetryButton, TranscriptionModelName } from "./reprocess-button";
 import { ShareControl } from "./share-control";
@@ -44,7 +44,7 @@ export function MeetingPage({
   );
 
   if (meeting == null) {
-    return error == null ? <PageSpinner /> : <LoadError error={error} />;
+    return error == null ? <MeetingSkeleton /> : <LoadError error={error} />;
   }
   const { share, ownerName } = meeting;
   const name = meetingName(meeting.title);

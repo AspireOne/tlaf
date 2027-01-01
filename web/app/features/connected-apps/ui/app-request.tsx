@@ -4,8 +4,9 @@ import { $api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardTitle } from "@/shared/ui/card";
 import { LoadError } from "@/shared/ui/load-error";
+import { Loading } from "@/shared/ui/loading";
 import { Notice } from "@/shared/ui/notice";
-import { PageSpinner } from "@/shared/ui/page-spinner";
+import { Skeleton } from "@/shared/ui/skeleton";
 
 /** Asks whether an app may read one's meetings. The app itself sent the person here. */
 export function AppRequest({ requestId }: { requestId: string }) {
@@ -29,7 +30,7 @@ export function AppRequest({ requestId }: { requestId: string }) {
       </Notice>
     );
   }
-  if (app == null) return error == null ? <PageSpinner /> : <LoadError error={error} />;
+  if (app == null) return error == null ? <AppRequestSkeleton /> : <LoadError error={error} />;
   const { name, host, returnsTo } = app;
   const decide = (isAllowed: boolean) => answer.mutate({ params, body: { isAllowed } });
   return (
@@ -63,5 +64,21 @@ export function AppRequest({ requestId }: { requestId: string }) {
         </Button>
       </CardFooter>
     </Card>
+  );
+}
+
+/** Holds the place of the question. */
+function AppRequestSkeleton() {
+  return (
+    <Loading>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <Skeleton className="h-8 w-3/5" />
+          <Skeleton className="h-5 w-4/5" />
+          <Skeleton className="mt-2 h-24" />
+          <Skeleton className="h-9 w-44 self-end" />
+        </CardContent>
+      </Card>
+    </Loading>
   );
 }

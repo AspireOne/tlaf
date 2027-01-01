@@ -8,10 +8,12 @@ import { reloadOnAccountChange } from "@/shared/api/account-change";
 import { createQueryClient } from "@/shared/api/query-client";
 
 import { createAppRouter } from "./routes/-app-router";
-import "./app.css";
 
 // Otherwise zod probes `eval`, which the content security policy blocks and reports.
 z.config({ jitless: true });
+
+// Moves even for people who asked their system for less motion, in browsers that have this.
+void navigator.preferences?.reducedMotion?.requestOverride?.("no-preference");
 
 reloadOnAccountChange();
 

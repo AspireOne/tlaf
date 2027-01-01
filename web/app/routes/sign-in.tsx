@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { SignInCard } from "@/features/accounts/ui/sign-in-card";
 import { announceAccountChange } from "@/shared/api/account-change";
-import { PageSpinner } from "@/shared/ui/page-spinner";
 
 const searchSchema = z.object({
   /** Where to go afterwards. Only a path of this app, so a link cannot lead people elsewhere. */
@@ -44,5 +43,5 @@ function SignedIn({ next }: { next: string }) {
     router.history.replace(next);
   });
   useEffect(() => goOn(), []);
-  return <PageSpinner />;
+  return null;
 }

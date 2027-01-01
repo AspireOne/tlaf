@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/figtree";
 @import "@fontsource-variable/bricolage-grotesque";
+@import "./splash.css";
 
 /* The system's color scheme, unless somebody chose one: then `data-theme` holds it. */
 @custom-variant dark {
@@ -118,9 +119,12 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
   }
   html {
     @apply font-sans;
+    /* Pages with and without a scrollbar are equally wide. */
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground;

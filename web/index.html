@@ -11,9 +11,33 @@
     <!-- `--ink` in app.css: the bar at the top of the page. -->
     <meta name="theme-color" content="#181b2a" />
     <script src="/theme.js"></script>
+    <!-- Linked here, not imported in main.tsx, so that the splash screen does not wait for scripts. -->
+    <link rel="stylesheet" href="/app/app.css" />
   </head>
   <body>
     <div id="root"></div>
+    <!-- Moves and hides by itself, see splash.css. Has to follow #root. The mark is that of logo.svg. -->
+    <div id="splash" role="status" aria-label="Načítám">
+      <svg aria-hidden="true" viewBox="0 6.5 128 128">
+        <g class="bar" style="--x: -40px; --drop: 0.33; --beat: -0.1s">
+          <rect x="18" y="52.5" width="12" height="36" rx="6" />
+        </g>
+        <g class="bar" style="--x: -20px; --drop: 0.19; --beat: -0.5s">
+          <rect x="38" y="38.5" width="12" height="64" rx="6" />
+        </g>
+        <g class="bar" style="--x: 20px; --drop: 0.17; --beat: -0.7s">
+          <rect x="78" y="34.5" width="12" height="72" rx="6" />
+        </g>
+        <g class="bar" style="--x: 40px; --drop: 0.3; --beat: -0.3s">
+          <rect x="98" y="50.5" width="12" height="40" rx="6" />
+        </g>
+        <g class="bar middle" style="--x: 0px; --drop: 0.13; --beat: -0.2s">
+          <rect x="58" y="24.5" width="12" height="92" rx="6" />
+        </g>
+        <path class="tail" d="M48 76h32v10c0 14-8 24-22 29l-6-9c8-3 12-8 12-14H48z" />
+        <circle class="dot" cx="64" cy="42" r="16" />
+      </svg>
+    </div>
     <script type="module" src="/app/main.tsx"></script>
   </body>
 </html>
