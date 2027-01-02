@@ -24,7 +24,7 @@ export function MeetingTiles({ meetings }: { meetings: readonly Meeting[] }) {
       <li className="lg:odd:col-span-full">
         <Link
           to="/meetings"
-          className="group/all flex h-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed px-6 py-5 text-center text-sm transition-colors outline-none hover:border-link/30 hover:bg-link-soft/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="group/all flex h-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input px-6 py-5 text-center text-sm transition-colors outline-none hover:border-link/30 hover:bg-link-soft/50 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <span className="flex items-center gap-1.5 text-base font-semibold group-hover/all:text-link">
             Všechny schůzky
