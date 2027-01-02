@@ -30,7 +30,7 @@ export function AuthCard({ children }: { children: ReactNode }) {
         <div className="w-full max-w-sm">
           <h1 className="text-3xl font-bold">Přihlášení</h1>
           <p className="mt-2 text-pretty text-muted-foreground">
-            Tl;Af nahraje hovor v Google Meet a připraví z něj přepis, zápis a seznam úkolů.
+            Tl;Af nahraje hovor v Google Meet a připraví z něj přepis, zápis a akční body.
           </p>
           <div className="mt-6">{children}</div>
         </div>

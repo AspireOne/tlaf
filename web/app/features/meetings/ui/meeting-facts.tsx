@@ -23,7 +23,7 @@ export function MeetingFacts({
       {openActionItems > 0 && (
         <span className="flex items-center gap-1.5">
           <ListTodoIcon aria-hidden />
-          {formatTaskCount(openActionItems)}
+          {formatActionItemCount(openActionItems)}
         </span>
       )}
       {people.length > 0 && (
@@ -53,6 +53,10 @@ function People({ names }: { names: readonly string[] }) {
 }
 
 const PLURAL = new Intl.PluralRules("cs");
-const TASKS: Partial<Record<Intl.LDMLPluralRule, string>> = { one: "úkol", few: "úkoly" };
+const ACTION_ITEMS: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: "akční bod",
+  few: "akční body",
+};
 
-const formatTaskCount = (count: number) => `${count} ${TASKS[PLURAL.select(count)] ?? "úkolů"}`;
+const formatActionItemCount = (count: number) =>
+  `${count} ${ACTION_ITEMS[PLURAL.select(count)] ?? "akčních bodů"}`;

@@ -30,9 +30,9 @@ export function Summary({
       {actionItems.length > 0 && (
         <section className="rounded-lg bg-link-faint p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xl font-semibold">Úkoly</h2>
+            <h2 className="text-xl font-semibold">Akční body</h2>
             <TooltipButton
-              label="Zkopírovat úkoly"
+              label="Zkopírovat akční body"
               className="-my-1.5 -mr-2"
               onClick={() => void copyActionItems(actionItems)}
             >
@@ -69,8 +69,9 @@ export function Summary({
 }
 
 async function copyActionItems(actionItems: readonly ActionItem[]) {
-  if (await copyText(actionItemsToMarkdown(actionItems))) toast.success("Úkoly jsou zkopírované");
-  else toast.error("Prohlížeč nedovolil kopírování. Označte úkoly a zkopírujte je ručně.");
+  if (await copyText(actionItemsToMarkdown(actionItems)))
+    toast.success("Akční body jsou zkopírované");
+  else toast.error("Prohlížeč nedovolil kopírování. Označte akční body a zkopírujte je ručně.");
 }
 
 function ActionItemRow({

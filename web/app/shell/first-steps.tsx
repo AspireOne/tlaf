@@ -62,8 +62,8 @@ export function FirstSteps() {
         </Step>
         <Step number={4} title="Po hovoru si přečtěte zápis">
           <p>
-            Objeví se tady pár minut po jeho konci: shrnutí, úkoly a přepis, ve kterém každý okamžik
-            jde přehrát.
+            Objeví se tady pár minut po jeho konci: shrnutí, akční body a přepis, ve kterém každý
+            okamžik jde přehrát.
           </p>
         </Step>
       </ol>

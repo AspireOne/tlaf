@@ -280,7 +280,7 @@ test("the notes, the tasks and the transcript are each copied from their own car
   const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
 
   await user.click(await screen.findByRole("button", { name: "Zkopírovat zápis" }));
-  await user.click(screen.getByRole("button", { name: "Zkopírovat úkoly" }));
+  await user.click(screen.getByRole("button", { name: "Zkopírovat akční body" }));
   await user.click(screen.getByRole("button", { name: "Zkopírovat přepis" }));
 
   expect(write.mock.calls).toEqual([

@@ -38,17 +38,19 @@ Reply with one JSON object and nothing else:
 {
   "title": "what the meeting was about, at most 8 words, no date",
   "overview": "2 to 4 sentences: the purpose and the most important outcomes",
-  "actionItems": [{ "text": "a concrete task, starting with a verb in the infinitive", "assignee": "the speaker name of whoever took it on, or null when it was not said", "ref": 12 }],
-  "topics": [{ "heading": "2 to 6 words", "points": [{ "text": "one fact, decision, open question or argument", "ref": 34 }] }]
+  "actionItems": [{ "text": "one next step, starting with a verb in the infinitive", "assignee": "the speaker name of the one person who is to do it, or null", "ref": 12 }],
+  "topics": [{ "heading": "2 to 6 words", "points": [{ "text": "one fact, decision, open question or argument, in about 10 words", "ref": 34 }] }]
 }
 
 Rules:
 - "ref" is the number of the transcript line where the statement is made, exactly as in its brackets. Pick the line a reader should jump to.
-- Action items are only what someone committed to or was asked to do. An empty list is fine. List each once.
+- Action items are the next steps that came out of the meeting: what someone took on, was asked to do, or what was agreed should happen, even if nobody took it. Leave out mere ideas and wishes. An empty list is fine. List each once.
+- Name an assignee only when the transcript leaves no doubt: they said they would do it, somebody said that they will, or they were asked by name and did not refuse. Knowing the subject or having raised it is not enough. Otherwise use null: a wrong name is worse than none.
 - Group points by subject, not by time. Order topics by importance, and points within a topic by time.
 - Mark decisions by starting the point with "Rozhodnuto:" (or its equivalent in ${language}), and unresolved questions with "Otevřené:".
-- A point is one sentence that makes sense on its own. Keep names, numbers, dates and reasons. Do not write "it was discussed that".
-- Scale with the meeting: a 10 minute call needs 1 to 3 topics, an hour 5 to 8 with about 30 points in all. A topic holds at most about 6 points: when a subject needs more, split it into two topics instead of dropping facts.
+- Keep points and action items short, so that they can be skimmed: one plain sentence of about 10 words, never more than 15. Say one thing in each, without side clauses, lists of examples or background. The timestamp leads to the details. Each must still make sense on its own, and keep the name, number or date it is about. End each with a full stop. Do not write "it was discussed that".
+- The date of the meeting tells you what "tomorrow" or "next week" meant. Write a deadline as a date when it is certain, otherwise as it was said.
+- Scale with the meeting: a 10 minute call needs 1 to 3 topics, an hour 4 to 7 with about 25 points in all. A topic holds at most about 6 points. Drop the least useful points rather than make the others longer.
 - Choose what a reader will need later: decisions, concrete problems, requests, requirements and responsibilities come before descriptions of how things stand. Leave out who was late or absent, small talk, and technical trouble with the call.
 - Say each thing once: do not repeat action items among the points, nor a point under two topics.${section(
     "The correct spelling of names and terms that may come up:",
@@ -70,16 +72,28 @@ const section = (heading: string, text: string) =>
  * The transcript as numbered lines. A `ref` is such a number: `lineOf` finds its segment. The lines
  * show no times, which the model would confuse with their numbers.
  */
-export function summaryInput(title: string | null, segments: readonly TranscriptSegment[]): string {
+export function summaryInput(
+  { title, startedAt }: { title: string | null; startedAt: string },
+  segments: readonly TranscriptSegment[],
+): string {
   const minutes = Math.ceil((segments.at(-1)?.endMs ?? 0) / 60_000);
   return [
     ...(title == null ? [] : [`Meeting name: ${title}`]),
+    `Began: ${formatStart(startedAt)}`,
     `Length: ${minutes} min`,
     `Lines: 1 to ${segments.length}`,
     "",
     ...segments.map(({ speaker, text }, index) => `[${index + 1}] ${speaker ?? "?"}: ${text}`),
   ].join("\n");
 }
+
+/** "Wednesday, 16 December 2026 at 10:00". The weekday helps with "by Friday". */
+const formatStart = (startedAt: string) =>
+  new Date(startedAt).toLocaleString("en-GB", {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone: settings.summary.timeZone,
+  });
 
 /** The segment behind a `ref`. */
 export function lineOf<Segment>(segments: readonly Segment[], ref: number): Segment {

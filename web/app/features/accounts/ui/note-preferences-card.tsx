@@ -88,7 +88,7 @@ export function NotePreferencesCard() {
             maxLength={2000}
             disabled={data == null}
             readOnly={save.isPending}
-            placeholder="Piš stručně. U každého úkolu uveď termín, pokud zazněl."
+            placeholder="Piš stručně. U každého akčního bodu uveď termín, pokud zazněl."
             value={draft.noteInstructions ?? data?.noteInstructions ?? ""}
             onChange={(event) => change({ noteInstructions: event.target.value })}
           />

@@ -15,7 +15,7 @@ import type { components } from "@generated/api/schema";
 import type { ReactNode } from "react";
 
 /** Change it with every change of what the text says. */
-const LAST_CHANGED = "2026-12-30";
+const LAST_CHANGED = "2027-01-02";
 
 const DEEPSEEK_POLICY_URL = "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html";
 const GOOGLE_POLICY_URL = "https://policies.google.com/privacy?hl=cs";
@@ -40,8 +40,8 @@ export function PrivacyPage() {
         <p>
           <strong>O účastnících nahraného hovoru:</strong> zvuk celého hovoru, jména a označení
           zařízení z Google Meet, kdy kdo mluvil, název, kód a čas hovoru. Z toho vzniká přepis a
-          zápis s úkoly. Obsahují všechno, co v hovoru zaznělo, tedy i údaje o lidech, kteří v něm
-          nebyli. Obraz, sdílená obrazovka ani chat se nenahrávají.
+          zápis s akčními body. Obsahují všechno, co v hovoru zaznělo, tedy i údaje o lidech, kteří
+          v něm nebyli. Obraz, sdílená obrazovka ani chat se nenahrávají.
         </p>
         <p>
           <strong>O lidech s účtem:</strong> jméno, e-mail, číslo účtu Google, adresa profilové
@@ -109,8 +109,8 @@ export function PrivacyPage() {
       <Section title="Připojené aplikace">
         <p>
           Kdo má účet, může si k němu připojit aplikaci s umělou inteligencí, například Claude Code
-          nebo ChatGPT. Ta pak čte název, čas, účastníky, zápis, přepis a úkoly schůzek, které vidí
-          on, a dostane je i ten, kdo ji provozuje. Zvuk nedostane a nic nezmění.
+          nebo ChatGPT. Ta pak čte název, čas, účastníky, zápis, přepis a akční body schůzek, které
+          vidí on, a dostane je i ten, kdo ji provozuje. Zvuk nedostane a nic nezmění.
         </p>
         <p>
           Jak s údaji zachází, říkají zásady té aplikace. Kdo si ji připojil, ji může kdykoli
@@ -121,9 +121,9 @@ export function PrivacyPage() {
       <Section title="Co se posílá do DeepSeeku">
         <p>
           Zvuk na text přepisuje program na straně provozovatele. Zápis ale píše jazykový model
-          společnosti Hangzhou DeepSeek Artificial Intelligence Co., Ltd. Dostane název schůzky,
-          její délku, celý přepis se jmény mluvčích a slovníček a pokyny toho, kdo nahrával. Zvuk
-          ani e-maily z účtů nedostane.
+          společnosti Hangzhou DeepSeek Artificial Intelligence Co., Ltd. Dostane název schůzky, kdy
+          začala, její délku, celý přepis se jmény mluvčích a slovníček a pokyny toho, kdo nahrával.
+          Zvuk ani e-maily z účtů nedostane.
         </p>
         <p>
           DeepSeek podle <ExternalLink href={DEEPSEEK_POLICY_URL}>svých zásad</ExternalLink> ukládá

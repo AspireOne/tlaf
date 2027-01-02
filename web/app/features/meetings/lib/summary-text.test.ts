@@ -16,7 +16,7 @@ test("copies the whole summary as Markdown", () => {
 
 Domluvili jsme termín.
 
-## Úkoly
+## Akční body
 
 - [x] Poslat návrh (Anna)
 - [ ] Zavolat klientovi

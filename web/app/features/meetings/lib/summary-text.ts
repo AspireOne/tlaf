@@ -12,7 +12,7 @@ export function summaryToMarkdown(
   const sections = [
     `# ${title}`,
     overview,
-    ...(actionItems.length === 0 ? [] : [`## Úkoly\n\n${actionItemsToMarkdown(actionItems)}`]),
+    ...(actionItems.length === 0 ? [] : [`## Akční body\n\n${actionItemsToMarkdown(actionItems)}`]),
     ...topics.map(
       ({ heading, points }) =>
         `## ${heading}\n\n${points

@@ -25,7 +25,7 @@ export function ConnectedApps() {
     <>
       <SettingsSection
         title="Připojené aplikace"
-        description="Umí číst zápisy, přepisy a úkoly ze schůzek, které vidíte vy. Nic nezmění."
+        description="Umí číst zápisy, přepisy a akční body ze schůzek, které vidíte vy. Nic nezmění."
       >
         <AppList />
       </SettingsSection>

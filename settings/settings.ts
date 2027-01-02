@@ -182,6 +182,8 @@ export const settings = {
       },
     ],
     language: "Czech",
+    /** The model learns when a meeting began in this time zone. */
+    timeZone: "Europe/Prague",
     /** An hour-long meeting takes one to three minutes. */
     timeoutSeconds: 600,
   },

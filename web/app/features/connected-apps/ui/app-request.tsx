@@ -45,7 +45,7 @@ export function AppRequest({ requestId }: { requestId: string }) {
       </CardContent>
       <CardContent className="space-y-3">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Uvidí zápisy, přepisy a úkoly ze schůzek, které vidíte vy.</li>
+          <li>Uvidí zápisy, přepisy a akční body ze schůzek, které vidíte vy.</li>
           <li>Co si přečte, dostane i ten, kdo provozuje její umělou inteligenci.</li>
           <li>Nic nezmění ani nesmaže. Zvuk nedostane.</li>
         </ul>

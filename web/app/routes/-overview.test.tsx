@@ -42,7 +42,13 @@ test("earlier meetings say as much as the latest one", async () => {
 
   const row = within(await screen.findByRole("region", { name: "Další schůzky" }));
   expect(row.getByRole("link", { name: "Zimní servis" })).toBeVisible();
-  for (const text of ["Servis začne v lednu.", "Harmonogram", "Tomáš Horák", "3 úkoly", "2 min"]) {
+  for (const text of [
+    "Servis začne v lednu.",
+    "Harmonogram",
+    "Tomáš Horák",
+    "3 akční body",
+    "2 min",
+  ]) {
     expect(row.getByText(text)).toBeVisible();
   }
   expect(row.getByRole("button", { name: /změnit sdílení/u })).toBeVisible();

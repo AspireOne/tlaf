@@ -17,7 +17,7 @@ export function Highlights({ meeting, kind }: { meeting: Meeting; kind: "tasks" 
     <section className="flex flex-col rounded-lg bg-link-faint p-4 sm:p-5 lg:min-h-60">
       <div className="mb-3 flex items-baseline gap-2">
         <h3 className="font-heading text-lg font-semibold">
-          {kind === "tasks" ? "Úkoly" : "Témata"}
+          {kind === "tasks" ? "Akční body" : "Témata"}
         </h3>
         <span className="font-medium text-muted-foreground tabular-nums">
           {kind === "tasks" ? meeting.openActionItems : meeting.topics.length}

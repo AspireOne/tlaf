@@ -17,12 +17,12 @@ type Part = "summary" | "transcript";
 const TEXTS: Record<Part, { label: string; description: string }> = {
   summary: {
     label: "Přegenerovat zápis",
-    description: "Nový zápis nahradí současný i s úkoly, včetně těch odškrtnutých.",
+    description: "Nový zápis nahradí současný i s akčními body, včetně těch odškrtnutých.",
   },
   transcript: {
     label: "Přegenerovat přepis",
     description:
-      "Nahrávka se přepíše znovu. Dosavadní přepis i zápis s úkoly, včetně těch odškrtnutých, se nahradí.",
+      "Nahrávka se přepíše znovu. Dosavadní přepis i zápis s akčními body, včetně těch odškrtnutých, se nahradí.",
   },
 };
 
