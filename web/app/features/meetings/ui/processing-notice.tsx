@@ -88,6 +88,7 @@ function OnTheWay({
 }) {
   return (
     <Card className="animate-in text-base fade-in workspace:min-h-0 workspace:flex-1 workspace:pt-0">
+      {/* Beside the transcript, as high as its `PanelHeader`, so that their lines meet. */}
       <CardHeader className="relative flex items-center justify-center border-b workspace:h-13.25 workspace:shrink-0 workspace:py-0!">
         <ProcessingSteps status={status} progress={progress} />
         {progress !== undefined && (
