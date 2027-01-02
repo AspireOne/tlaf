@@ -5,8 +5,10 @@ import { toast } from "sonner";
 import { describeShare } from "@/features/meetings/lib/share-access";
 import { copyText } from "@/shared/lib/copy-text";
 import { Button } from "@/shared/ui/button";
+import { HoverCardTrigger } from "@/shared/ui/hover-card";
 import { TooltipButton } from "@/shared/ui/tooltip-button";
 
+import { READERS_DELAY_MS, ReadersHoverCard } from "./readers-hover-card";
 import { ShareDialog } from "./share-dialog";
 
 import type { components } from "@generated/api/schema";
@@ -39,34 +41,43 @@ export function ShareControl({
   const { isShared, label, hint, Icon } = describeShare(share);
   return (
     <div className="flex h-12 min-w-0 divide-x overflow-hidden rounded-lg bg-card shadow-xs ring-1 ring-foreground/10 max-sm:flex-1">
-      <ShareDialog
-        meetingId={meetingId}
-        share={share}
-        isRecording={isRecording}
-        trigger={
-          <Button
-            variant="ghost"
-            aria-label={`${label}, změnit sdílení`}
-            className="h-full min-w-0 flex-1 justify-start gap-2.5 rounded-none pr-3.5 pl-2 text-left focus-visible:ring-inset"
-          >
-            <span
-              className={cn(
-                "grid size-8 shrink-0 place-items-center rounded-md",
-                isShared ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-              )}
+      <ReadersHoverCard readers={share.readers}>
+        <ShareDialog
+          meetingId={meetingId}
+          share={share}
+          isRecording={isRecording}
+          trigger={
+            <HoverCardTrigger
+              delay={READERS_DELAY_MS}
+              render={
+                <Button
+                  variant="ghost"
+                  aria-label={`${label}, změnit sdílení`}
+                  className="h-full min-w-0 flex-1 justify-start gap-2.5 rounded-none pr-3.5 pl-2 text-left focus-visible:ring-inset"
+                />
+              }
             >
-              <Icon />
-            </span>
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate font-semibold">{label}</span>
-              <span className="block truncate text-xs font-normal text-muted-foreground">
-                {hint}
+              <span
+                className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-md",
+                  isShared
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                <Icon />
               </span>
-            </span>
-            <span className="ml-auto pl-3 text-link">{isShared ? "Změnit" : "Sdílet"}</span>
-          </Button>
-        }
-      />
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate font-semibold">{label}</span>
+                <span className="block truncate text-xs font-normal text-muted-foreground">
+                  {hint}
+                </span>
+              </span>
+              <span className="ml-auto pl-3 text-link">{isShared ? "Změnit" : "Sdílet"}</span>
+            </HoverCardTrigger>
+          }
+        />
+      </ReadersHoverCard>
       {isShared && (
         <TooltipButton
           variant="ghost"

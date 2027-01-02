@@ -17,7 +17,7 @@ export function describeShare({ access, readers }: Share) {
     case "members":
       return {
         isShared: true,
-        label: "Sdílené v Tl;Af",
+        label: "Sdílené odkazem (jen Tl;Af)",
         hint: "Kdo má odkaz a účet",
         Icon: UsersIcon,
       };
@@ -27,7 +27,18 @@ export function describeShare({ access, readers }: Share) {
         return { isShared: false, label: "Soukromé", hint: "Vidíte jen vy", Icon: LockIcon };
       }
       const hint = others.length === 0 ? first.name : `${first.name} a další ${others.length}`;
-      return { isShared: true, label: "Sdílené s lidmi", hint, Icon: UsersIcon };
+      return {
+        isShared: true,
+        label: `Sdílené ${withPeople(readers.length)} v Tl;Af`,
+        hint,
+        Icon: UsersIcon,
+      };
     }
   }
 }
+
+/** Numbers that Czech says with "se": "se 3 lidmi", but "s 5 lidmi". */
+const WITH_SE = /^(?:[23467]|1[467]|[467]\d|1\d\d)$/u;
+
+const withPeople = (count: number) =>
+  count === 1 ? "s 1 člověkem" : `${WITH_SE.test(String(count)) ? "se" : "s"} ${count} lidmi`;

@@ -12,7 +12,8 @@ import {
   ComboboxList,
 } from "@/shared/ui/combobox";
 import { TooltipButton } from "@/shared/ui/tooltip-button";
-import { UserAvatar } from "@/shared/ui/user-avatar";
+
+import { SharePerson } from "./share-person";
 
 import type { components } from "@generated/api/schema";
 
@@ -73,7 +74,7 @@ export function ShareReaders({
             {(person: Colleague) => (
               // Not the whole field: the next name can be typed meanwhile.
               <ComboboxItem key={person.id} value={person} disabled={add.isPending}>
-                <Person person={person} />
+                <SharePerson person={person} />
               </ComboboxItem>
             )}
           </ComboboxList>
@@ -87,7 +88,7 @@ export function ShareReaders({
         >
           {readers.map((person) => (
             <li key={person.id} className="flex items-center gap-3">
-              <Person person={person} />
+              <SharePerson person={person} />
               <RemoveButton meetingId={meetingId} person={person} />
             </li>
           ))}
@@ -105,7 +106,7 @@ export function ShareReaders({
           >
             {fromCall.map((person) => (
               <li key={person.id} className="flex items-center gap-3">
-                <Person person={person} />
+                <SharePerson person={person} />
                 <AddButton meetingId={meetingId} person={person} />
               </li>
             ))}
@@ -150,17 +151,5 @@ function RemoveButton({ meetingId, person: { id: userId, name } }: RowButtonProp
     >
       {remove.isPending ? <Loader2Icon className="animate-spin" /> : <XIcon strokeWidth={2.75} />}
     </TooltipButton>
-  );
-}
-
-function Person({ person }: { person: Colleague }) {
-  return (
-    <>
-      <UserAvatar user={person} size="lg" />
-      <span className="min-w-0 flex-1 leading-snug">
-        <span className="block truncate font-medium">{person.name}</span>
-        <span className="block truncate text-muted-foreground">{person.email}</span>
-      </span>
-    </>
   );
 }

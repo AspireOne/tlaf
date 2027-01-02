@@ -2,7 +2,9 @@ import { cn } from "cn";
 
 import { describeShare } from "@/features/meetings/lib/share-access";
 import { Button } from "@/shared/ui/button";
+import { HoverCardTrigger } from "@/shared/ui/hover-card";
 
+import { READERS_DELAY_MS, ReadersHoverCard } from "./readers-hover-card";
 import { ShareDialog } from "./share-dialog";
 import { SharedBy } from "./shared-by";
 
@@ -19,25 +21,32 @@ export function ShareStatus({
   if (share == null) return <SharedBy ownerName={ownerName} />;
   const { isShared, label, Icon } = describeShare(share);
   return (
-    <ShareDialog
-      meetingId={meetingId}
-      share={share}
-      isRecording={status === "recording"}
-      trigger={
-        <Button
-          variant="ghost"
-          size="xs"
-          aria-label={`${label}, změnit sdílení`}
-          title="Změnit sdílení"
-          className={cn(
-            "relative z-1 -my-0.5 -mr-2",
-            isShared ? "text-link hover:text-link" : "text-muted-foreground",
-          )}
-        >
-          <Icon />
-          {label}
-        </Button>
-      }
-    />
+    <ReadersHoverCard readers={share.readers}>
+      <ShareDialog
+        meetingId={meetingId}
+        share={share}
+        isRecording={status === "recording"}
+        trigger={
+          <HoverCardTrigger
+            delay={READERS_DELAY_MS}
+            render={
+              <Button
+                variant="outline"
+                size="xs"
+                aria-label={`${label}, změnit sdílení`}
+                title={share.readers.length === 0 ? "Změnit sdílení" : undefined}
+                className={cn(
+                  "relative z-1 -my-0.5",
+                  isShared ? "text-link hover:text-link" : "text-muted-foreground",
+                )}
+              />
+            }
+          >
+            <Icon />
+            {label}
+          </HoverCardTrigger>
+        }
+      />
+    </ReadersHoverCard>
   );
 }
