@@ -110,6 +110,9 @@ export function createTranscribeHandler({ db, audioFiles, stt, now }: Transcribe
               startMs: slice.startMs + segment.startMs,
               endMs: slice.startMs + segment.endMs,
               text: segment.text,
+              wordStartsMs:
+                segment.wordStartsMs &&
+                JSON.stringify(segment.wordStartsMs.map((ms) => slice.startMs + ms)),
               searchText: toSearchText(segment.text),
             })),
           )

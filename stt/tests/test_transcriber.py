@@ -2,9 +2,10 @@ import weakref
 
 import numpy as np
 import pytest
+from onnx_asr.asr import TimestampedResult
 
 from stt import transcriber
-from stt.transcriber import ModelChoice, SpeechOptions, transcribe
+from stt.transcriber import ModelChoice, SpeechOptions, find_word_starts, transcribe
 
 FIRST = ModelChoice("first", "repository", "revision", "int8")
 SECOND = ModelChoice("second", "repository", "revision", "int8")
@@ -67,3 +68,12 @@ def test_a_finished_request_no_longer_holds_its_model(
     run(FIRST)
 
     assert len(models) == 1
+
+
+def test_every_word_gets_one_time_however_the_model_splits_it() -> None:
+    tokens = [" Dob", "rý", " ", "den", ",", " za", "čneme."]
+    timestamps = [0.0, 0.16, 0.4, 0.48, 0.64, 1.2, 1.36]
+
+    starts = find_word_starts(TimestampedResult("Dobrý den, začneme.", timestamps, tokens), 5000)
+
+    assert starts == [5000, 5480, 6200]

@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import { toBlocks } from "#/features/meetings/processing/transcript-blocks.ts";
 import { TopicsSchema } from "#/features/meetings/topics.ts";
 import { AppError } from "#/shared/http/errors.ts";
@@ -145,7 +147,7 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
   const segments = isTranscribed(meeting)
     ? await db
         .selectFrom("segment")
-        .select(["startMs", "endMs", "text", "speaker"])
+        .select(["startMs", "endMs", "text", "speaker", "wordStartsMs"])
         .where("meetingId", "=", meeting.id)
         .orderBy("startMs")
         .orderBy("id")
@@ -195,7 +197,12 @@ export async function readMeetingContent(db: Kysely<Database>, meeting: MeetingR
             topics: parseTopics(meeting.topics),
             actionItems: actionItems.map((item) => ({ ...item, done: item.done === 1 })),
           },
-    transcript: toBlocks(segments),
+    transcript: toBlocks(
+      segments.map((segment) => ({
+        ...segment,
+        wordStartsMs: parseWordStarts(segment.wordStartsMs),
+      })),
+    ),
     transcribedMs: await transcribedMs(db, meeting),
     hasAudio: hasPlayback === 1,
     audioPending: Boolean(audioPending),
@@ -233,6 +240,10 @@ const toShare = (
 
 export const parseTopics = (stored: string | null) =>
   stored == null ? [] : TopicsSchema.parse(JSON.parse(stored));
+
+const WordStartsSchema = z.array(z.int());
+const parseWordStarts = (stored: string | null) =>
+  stored == null ? null : WordStartsSchema.parse(JSON.parse(stored));
 
 /** Until then the transcript is incomplete, and nobody in it has a name. */
 const isTranscribed = ({ status, error }: MeetingRow) =>

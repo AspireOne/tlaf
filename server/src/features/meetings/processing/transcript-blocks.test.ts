@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { toBlocks } from "./transcript-blocks.ts";
 
 const segment = (speaker: string | null, startMs: number, endMs: number, text: string) => ({
-  ...{ speaker, startMs, endMs, text },
+  ...{ speaker, startMs, endMs, text, wordStartsMs: null },
 });
 
 test("joins what one person says and starts anew when somebody else speaks", () => {
@@ -27,4 +27,12 @@ test("a long silence and a long monologue start a new block, so timestamps stay 
   ]);
 
   expect(blocks.map(({ startMs }) => startMs)).toEqual([0, 25_500, 60_000]);
+});
+
+test("the times of words stay with them, and one unknown makes them useless", () => {
+  const first = { ...segment("Anna", 0, 2000, "Dobrý den."), wordStartsMs: [0, 500] };
+  const second = { ...segment("Anna", 2500, 5000, "Začneme."), wordStartsMs: [2600] };
+
+  expect(toBlocks([first, second])[0]?.wordStartsMs).toEqual([0, 500, 2600]);
+  expect(toBlocks([first, { ...second, wordStartsMs: null }])[0]?.wordStartsMs).toBeNull();
 });

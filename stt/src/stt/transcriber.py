@@ -14,6 +14,7 @@ import numpy.typing as npt
 import onnx_asr
 import onnxruntime as ort
 from onnx_asr.adapters import TextResultsAsrAdapter, VadAdapter
+from onnx_asr.asr import TimestampedResult
 
 from stt.segmentation import PADDING_MS, Span, split_finished
 
@@ -56,6 +57,8 @@ class Segment:
     start_ms: int
     end_ms: int
     text: str
+    # When each word of the text starts. None when the model does not tell.
+    word_starts_ms: list[int] | None
 
 
 # One request already uses all the threads it is given, so requests take turns.
@@ -81,9 +84,7 @@ def _transcribe(
         _find_speech(samples, options), total_ms, options.join_gap_ms, is_final=is_final
     )
     segments = [
-        Segment(span.start_ms, span.end_ms, text)
-        for span in finished
-        if (text := _read(model, samples, span, options))
+        segment for span in finished if (segment := _read(model, samples, span, options)).text
     ]
     log.info(
         "%.1f s of audio, %d segments, took %.1f s",
@@ -110,9 +111,28 @@ def _find_speech(samples: Samples, options: SpeechOptions) -> list[Span]:
 
 def _read(
     model: TextResultsAsrAdapter, samples: Samples, span: Span, options: SpeechOptions
-) -> str:
+) -> Segment:
     part = samples[span.start_ms * SAMPLE_RATE // 1000 : span.end_ms * SAMPLE_RATE // 1000]
-    return model.recognize(part, sample_rate=SAMPLE_RATE, language=options.language).strip()
+    result = model.with_timestamps().recognize(
+        part, sample_rate=SAMPLE_RATE, language=options.language
+    )
+    return Segment(
+        span.start_ms, span.end_ms, result.text.strip(), find_word_starts(result, span.start_ms)
+    )
+
+
+def find_word_starts(result: TimestampedResult, offset_ms: int) -> list[int] | None:
+    """One time per word of the text, where words are what whitespace separates."""
+    if result.tokens is None or result.timestamps is None:
+        return None
+    starts: list[int] = []
+    is_between_words = True
+    for token, seconds in zip(result.tokens, result.timestamps, strict=True):
+        for character in token:
+            if not character.isspace() and is_between_words:
+                starts.append(offset_ms + round(seconds * 1000))
+            is_between_words = character.isspace()
+    return starts
 
 
 # Never more than one, because each takes a gigabyte or two of memory.

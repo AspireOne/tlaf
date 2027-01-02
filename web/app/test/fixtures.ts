@@ -30,8 +30,20 @@ export const MEETING: Schemas["Meeting"] = {
   audioPending: false,
   waitsForService: false,
   transcript: [
-    { speaker: "Anna Nová", startMs: 0, endMs: 5000, text: "Kdy to pošleme?" },
-    { speaker: "Boris Malý", startMs: 65_000, endMs: 70_000, text: "V pátek." },
+    {
+      speaker: "Anna Nová",
+      startMs: 0,
+      endMs: 5000,
+      text: "Kdy to pošleme?",
+      wordStartsMs: [0, 1000, 2000],
+    },
+    {
+      speaker: "Boris Malý",
+      startMs: 65_000,
+      endMs: 70_000,
+      text: "V pátek.",
+      wordStartsMs: [65_000, 66_000],
+    },
   ],
   summary: {
     overview: "Domluvili jsme se na pátku.",

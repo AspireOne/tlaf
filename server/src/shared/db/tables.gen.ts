@@ -97,6 +97,7 @@ export interface MigratedDatabase {
     text: string;
     searchText: string;
     speaker: string | null;
+    wordStartsMs: string | null;
   };
   serverSettings: {
     id: Generated<number>;

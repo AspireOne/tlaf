@@ -64,6 +64,8 @@ export function MeetingView({
   const onPlay = hasAudio ? player.playFrom : null;
   // Next to each other on a wide screen, one at a time on a phone.
   const [phoneView, setPhoneView] = useState<PhoneView>(openAtMs == null ? "notes" : "transcript");
+  // After a failure, the previous notes are better than none.
+  const shownSummary = status === "ready" || status === "failed" ? summary : null;
   const hasTranscript = transcript.length > 0;
   const name = meetingName(meeting.title);
 
@@ -114,19 +116,18 @@ export function MeetingView({
             {(status !== "ready" || summary == null) && (
               <ProcessingNotice meeting={meeting} retry={reprocess?.retry} />
             )}
-            {/* After a failure, the previous notes are better than none. */}
-            {summary != null && (status === "ready" || status === "failed") && (
+            {shownSummary != null && (
               <Card className="gap-0 py-0 text-base sm:[--card-spacing:--spacing(5)] workspace:min-h-0 workspace:flex-1">
                 <PanelHeader
                   title="Zápis"
                   fileName={`${name}.md`}
-                  toText={() => summaryToMarkdown(name, summary)}
+                  toText={() => summaryToMarkdown(name, shownSummary)}
                   action={reprocess?.summary}
                   onConnectAi={onConnectAi}
                 />
                 <CardContent className="relative py-(--card-spacing) workspace:min-h-0 workspace:flex-1 workspace:overflow-y-auto">
                   <Summary
-                    summary={summary}
+                    summary={shownSummary}
                     speakers={speakers}
                     onPlay={onPlay}
                     onToggle={onToggleActionItem}
@@ -147,7 +148,7 @@ export function MeetingView({
                 className={cn(
                   "gap-0 py-0 text-base sm:[--card-spacing:--spacing(5)] workspace:h-full",
                   // The player lies here.
-                  hasAudio && "workspace:pb-15",
+                  hasAudio && "workspace:pb-20",
                 )}
               >
                 <PanelHeader
@@ -168,6 +169,7 @@ export function MeetingView({
                       : -1
                   }
                   isOpenedAtCurrent={openAtMs != null}
+                  playhead={hasAudio ? player : null}
                   isPlaying={player.isPlaying}
                   jumpCount={player.jumpCount}
                   onPlay={onPlay}
@@ -186,6 +188,7 @@ export function MeetingView({
             durationMs={durationMs}
             transcript={transcript}
             speakers={speakers}
+            summary={shownSummary}
           />
         </>
       )}

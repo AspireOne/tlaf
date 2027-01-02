@@ -151,6 +151,9 @@ export interface SegmentTable {
   startMs: number;
   endMs: number;
   text: string;
+  /** When each word of `text` starts, as a JSON array; words are what whitespace separates. Null
+   * when the model does not tell, and in transcripts older than the column. */
+  wordStartsMs: string | null;
   /** `text` as search compares it (`toSearchText`). */
   searchText: string;
   /** The speaker's name; null while unknown. */

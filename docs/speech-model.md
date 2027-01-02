@@ -30,6 +30,8 @@ In the first table, the last three were measured on some of the clips only. Thei
 
 All clips are read or prepared speech. For spontaneous talk, one person listened to parts of a real 65-minute meeting next to the transcripts of the first three models, without knowing which was which. Canary was the least consistent. Parakeet Ultra seemed a little better than Fluid, but the recording was poor, with a second, delayed copy of the voices in it, so it did not outweigh the measurements. None of the three wrote a foreign letter. If transcripts disappoint, compare those two again on a call recorded with Tl;Af itself.
 
+**Fluid and Parakeet also tell when each word was said; Canary does not**, so its transcripts are played back without the current word marked. Against a generated Czech voice with known times, 35 words were off by 0.1 s typically and 0.2 s at most.
+
 ## Voice detector
 
 **Silero**, because nothing else was clearly better. Of five others, pyannote lost as little speech and let through less noise, but the transcripts got no better, and worse on continuous speech. TEN VAD let through the most noise; MarbleNet and FireRed took five to ten times the processor time.

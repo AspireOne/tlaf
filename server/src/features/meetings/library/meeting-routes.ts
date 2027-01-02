@@ -108,7 +108,14 @@ const MeetingContentSchema = MeetingSchema.extend({
   summary: nullable(SummarySchema),
   transcript: z.array(
     z
-      .object({ startMs: Ms, endMs: Ms, text: z.string(), speaker: z.string().nullable() })
+      .object({
+        startMs: Ms,
+        endMs: Ms,
+        text: z.string(),
+        speaker: z.string().nullable(),
+        /** When each word of `text` starts; words are what whitespace separates. */
+        wordStartsMs: z.array(Ms).nullable(),
+      })
       .openapi("TranscriptBlock"),
   ),
   transcribedMs: Ms,

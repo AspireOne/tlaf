@@ -14,7 +14,15 @@ const log = logger.child({ module: "stt" });
 const { transcription } = settings;
 
 const ResultSchema = z.object({
-  segments: z.array(z.object({ startMs: z.int(), endMs: z.int(), text: z.string() })),
+  segments: z.array(
+    z.object({
+      startMs: z.int(),
+      endMs: z.int(),
+      text: z.string(),
+      /** One per word. Null when the model does not tell. */
+      wordStartsMs: z.array(z.int()).nullable(),
+    }),
+  ),
   /** Everything before this is done. Later speech was still going on when the audio ended. */
   consumedMs: z.int(),
 });

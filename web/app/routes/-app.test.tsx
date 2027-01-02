@@ -174,6 +174,31 @@ test("a jump that ends a hair early still shows the paragraph it was meant for",
   expect(screen.getByRole("slider", { name: "Pozice v nahrávce" })).toHaveValue("65000");
 });
 
+test("the word being said is marked, also when people talk over each other", async () => {
+  const [first, second] = MEETING.transcript;
+  if (first == null || second == null) throw new Error("The fixture has two paragraphs");
+  const transcript = [first, { ...second, startMs: 2500, endMs: 4000, wordStartsMs: [2500, 3000] }];
+  apiMockServer.use(
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({ ...MEETING, transcript }),
+    ),
+  );
+  renderApp("/meetings/m1");
+  await userEvent.click(await screen.findByRole("button", { name: "Přehrát" }));
+  const audio = playedAudio();
+  Object.defineProperty(audio, "readyState", { value: HTMLMediaElement.HAVE_METADATA });
+  const spokenAt = (seconds: number) => {
+    audio.currentTime = seconds;
+    fireEvent.timeUpdate(audio);
+    return screen.queryAllByRole("mark").map((word) => word.textContent);
+  };
+
+  expect(spokenAt(1.5)).toEqual(["to"]);
+  expect(spokenAt(3.5)).toEqual(["pošleme?", "pátek."]);
+  expect(spokenAt(4.5)).toEqual(["pošleme?"]);
+  expect(spokenAt(6)).toEqual([]);
+});
+
 test("the owner checks an action item off", async () => {
   const saved = vi.fn();
   apiMockServer.use(

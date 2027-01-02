@@ -80,7 +80,14 @@ const uploadPath = (
 const stt: SttClient = {
   transcribe: (_model, pcm) =>
     Promise.resolve({
-      segments: [{ startMs: 0, endMs: pcm.length / 16, text: "Pošlu to v pátek." }],
+      segments: [
+        {
+          startMs: 0,
+          endMs: pcm.length / 16,
+          text: "Pošlu to v pátek.",
+          wordStartsMs: [0, 400, 700, 900],
+        },
+      ],
       consumedMs: pcm.length / 16,
     }),
 };
@@ -172,7 +179,7 @@ test("a recorded call becomes a transcript, a summary and playable audio", async
     hasAudio: true,
     transcript: [
       { speaker: "Anna Nová", startMs: 0, text: "Pošlu to v pátek." },
-      { speaker: "Boris Malý", startMs: 10_000 },
+      { speaker: "Boris Malý", startMs: 10_000, wordStartsMs: [10_000, 10_400, 10_700, 10_900] },
     ],
     summary: { overview: REPLY.overview, actionItems: [{ atMs: 0, done: false }] },
   });

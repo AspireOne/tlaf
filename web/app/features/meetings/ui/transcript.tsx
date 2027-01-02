@@ -9,7 +9,11 @@ import {
 } from "@/features/meetings/lib/speakers";
 
 import { SpeakerShares } from "./speaker-shares";
+import { SpokenText, type Playhead } from "./spoken-text";
 import { Timestamp } from "./timestamp";
+
+/** `currentMs` lags behind the sound. This much earlier, a paragraph gets ready for its first word. */
+const SOUNDING_SOON_MS = 500;
 
 type TranscriptProps = {
   blocks: readonly TranscriptBlock[];
@@ -18,6 +22,8 @@ type TranscriptProps = {
   people: readonly string[];
   /** The block that sounds now, or -1. */
   currentIndex: number;
+  /** Null without a recording. */
+  playhead: Playhead | null;
   isPlaying: boolean;
   /** Changes when somebody jumps to another moment. */
   jumpCount: number;
@@ -26,12 +32,14 @@ type TranscriptProps = {
   onPlay: ((ms: number) => void) | null;
 };
 
-/** The whole transcript. While playing, the current block is marked and kept in view. */
+/** The whole transcript. While playing, the current block and word are marked, and
+ * the block is kept in view. */
 export function Transcript({
   blocks,
   speakers,
   people,
   currentIndex,
+  playhead,
   isPlaying,
   jumpCount,
   isOpenedAtCurrent,
@@ -83,12 +91,19 @@ export function Transcript({
             // A name repeats only after somebody else spoke.
             showName={index === 0 || blocks[index - 1]?.speaker !== block.speaker}
             isCurrent={index === currentIndex}
+            // Several sound at once when people talk over each other.
+            playhead={isSounding(block, playhead) ? playhead : null}
             onPlay={onPlay}
           />
         ))}
       </ol>
     </div>
   );
+}
+
+function isSounding({ startMs, endMs }: TranscriptBlock, playhead: Playhead | null): boolean {
+  if (playhead == null) return false;
+  return startMs - SOUNDING_SOON_MS <= playhead.currentMs && playhead.currentMs < endMs;
 }
 
 function isInView(element: Element, scroller: Element): boolean {
@@ -103,16 +118,18 @@ function isSelectingIn(element: Element): boolean {
 }
 
 const Block = memo(function Block({
-  block: { speaker, startMs, text },
+  block: { speaker, startMs, text, wordStartsMs },
   color,
   showName,
   isCurrent,
+  playhead,
   onPlay,
 }: {
   block: TranscriptBlock;
   color: string | undefined;
   showName: boolean;
   isCurrent: boolean;
+  playhead: Playhead | null;
   onPlay: ((ms: number) => void) | null;
 }) {
   return (
@@ -132,7 +149,13 @@ const Block = memo(function Block({
       <div className="col-start-1 pt-0.5 text-right">
         <Timestamp ms={startMs} onPlay={onPlay} variant="plain" />
       </div>
-      <p className="col-start-2 text-reading text-pretty text-prose">{text}</p>
+      <p className="col-start-2 text-reading text-pretty text-prose">
+        {wordStartsMs == null ? (
+          text
+        ) : (
+          <SpokenText text={text} wordStartsMs={wordStartsMs} playhead={playhead} />
+        )}
+      </p>
     </li>
   );
 });

@@ -536,13 +536,23 @@
               "string",
               "null"
             ]
+          },
+          "wordStartsMs": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer"
+            }
           }
         },
         "required": [
           "startMs",
           "endMs",
           "text",
-          "speaker"
+          "speaker",
+          "wordStartsMs"
         ]
       },
       "MeetingContent": {

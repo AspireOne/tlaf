@@ -67,6 +67,15 @@ export function usePlayer(startMs: number, version: number | null) {
     [revive, seek, play],
   );
 
+  /** The exact moment. `currentMs` follows it only a few times a second. */
+  const readMs = useCallback(() => {
+    const audio = audioRef.current;
+    // Until it loads, the element is at zero, which is not where the listener is.
+    return audio == null || audio.readyState === HTMLMediaElement.HAVE_NOTHING
+      ? positionMs.current
+      : audio.currentTime * 1000;
+  }, []);
+
   const loadedVersion = useRef(version);
   useEffect(() => {
     if (loadedVersion.current === version) return;
@@ -106,6 +115,7 @@ export function usePlayer(startMs: number, version: number | null) {
   return {
     audioProps,
     currentMs,
+    readMs,
     /** Changes with every jump, which tells it from playing on. */
     jumpCount,
     isPlaying,

@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { listSpeakers } from "./speakers";
 
 const says = (speaker: string | null, startMs: number, endMs: number) => ({
-  ...{ speaker, startMs, endMs, text: "" },
+  ...{ speaker, startMs, endMs, text: "", wordStartsMs: null },
 });
 
 test("adds up how much of the speech was whose", () => {

@@ -29,8 +29,8 @@ Domluvili jsme termín.
 
 test("saves the transcript with times and names, unknown speakers too", () => {
   const text = transcriptToText("Porada", [
-    { speaker: "Anna", startMs: 0, endMs: 1000, text: "Kdy to pošleme?" },
-    { speaker: null, startMs: 65_000, endMs: 66_000, text: "V pátek." },
+    { speaker: "Anna", startMs: 0, endMs: 1000, text: "Kdy to pošleme?", wordStartsMs: null },
+    { speaker: null, startMs: 65_000, endMs: 66_000, text: "V pátek.", wordStartsMs: null },
   ]);
 
   expect(text).toBe("Porada\n\n[0:00] Anna: Kdy to pošleme?\n\n[1:05] Neznámý mluvčí: V pátek.\n");

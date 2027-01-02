@@ -45,6 +45,7 @@ class SegmentReply(CamelModel):
     start_ms: int
     end_ms: int
     text: str
+    word_starts_ms: list[int] | None
 
 
 class TranscribeReply(CamelModel):
@@ -85,7 +86,12 @@ def transcribe_audio(
     )
     return TranscribeReply(
         segments=[
-            SegmentReply(start_ms=segment.start_ms, end_ms=segment.end_ms, text=segment.text)
+            SegmentReply(
+                start_ms=segment.start_ms,
+                end_ms=segment.end_ms,
+                text=segment.text,
+                word_starts_ms=segment.word_starts_ms,
+            )
             for segment in segments
         ],
         consumed_ms=consumed_ms,
