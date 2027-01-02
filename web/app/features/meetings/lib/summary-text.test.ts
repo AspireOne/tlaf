@@ -21,7 +21,7 @@ Domluvili jsme termín.
 - [x] Poslat návrh (Anna)
 - [ ] Zavolat klientovi
 
-## Termín
+## 1. Termín
 
 - Rozhodnuto: pátek. (1:05)
 `);

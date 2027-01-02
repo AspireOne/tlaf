@@ -25,11 +25,11 @@ export function Summary({
   onToggle: ((item: ActionItem) => Promise<unknown>) | null;
 }) {
   return (
-    <div className="flex max-w-3xl flex-col gap-8 text-pretty">
-      <p className="leading-relaxed text-prose">{overview}</p>
+    <div className="flex max-w-3xl flex-col gap-6.75 text-reading text-pretty">
+      <p className="text-prose">{overview}</p>
       {actionItems.length > 0 && (
         <section className="rounded-lg bg-link-faint p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-2.5 flex items-center justify-between">
             <h2 className="text-xl font-semibold">Akční body</h2>
             <TooltipButton
               label="Zkopírovat akční body"
@@ -39,22 +39,24 @@ export function Summary({
               <CopyIcon />
             </TooltipButton>
           </div>
-          <ul className="flex flex-col gap-2.5">
+          <ul className="flex flex-col gap-2">
             {actionItems.map((item) => (
               <ActionItemRow key={item.id} item={item} onPlay={onPlay} onToggle={onToggle} />
             ))}
           </ul>
         </section>
       )}
-      {topics.map(({ heading, points }) => (
+      {topics.map(({ heading, points }, index) => (
         <section key={heading}>
-          <h2 className="mb-3 text-xl font-semibold">{heading}</h2>
-          <ul className="flex flex-col gap-2.5">
+          <h2 className="mb-2.5 text-xl font-semibold">
+            {index + 1}. {heading}
+          </h2>
+          <ul className="flex flex-col gap-1.5">
             {points.map(({ text, atMs }) => (
-              <li key={`${atMs}-${text}`} className="flex gap-3 leading-relaxed text-prose">
+              <li key={`${atMs}-${text}`} className="flex gap-3 text-prose">
                 <span
                   aria-hidden
-                  className="mt-[0.7em] size-1.5 shrink-0 rounded-full bg-primary/50"
+                  className="mt-[0.73em] size-1.25 shrink-0 rounded-full bg-primary/70"
                 />
                 <span>
                   {text} <Timestamp ms={atMs} onPlay={onPlay} />
@@ -97,7 +99,7 @@ function ActionItemRow({
   }
 
   return (
-    <li className="flex gap-3 leading-relaxed">
+    <li className="flex gap-3 text-prose">
       <Checkbox
         id={id}
         className="mt-[0.3em]"

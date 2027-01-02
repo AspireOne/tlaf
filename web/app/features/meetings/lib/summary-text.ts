@@ -14,8 +14,8 @@ export function summaryToMarkdown(
     overview,
     ...(actionItems.length === 0 ? [] : [`## Akční body\n\n${actionItemsToMarkdown(actionItems)}`]),
     ...topics.map(
-      ({ heading, points }) =>
-        `## ${heading}\n\n${points
+      ({ heading, points }, index) =>
+        `## ${index + 1}. ${heading}\n\n${points
           .map(({ text, atMs }) => `- ${text} (${formatTimestamp(atMs)})`)
           .join("\n")}`,
     ),

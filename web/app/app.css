@@ -33,6 +33,11 @@
 @theme inline {
   --font-sans: "Figtree Variable", system-ui, sans-serif;
   --font-heading: "Bricolage Grotesque Variable", var(--font-sans);
+  /* Figtree looks thin at the usual 400. */
+  --font-weight-normal: 410;
+  /* Notes and transcripts: long texts, a touch smaller than the rest of the page. */
+  --text-reading: 0.96875rem;
+  --text-reading--line-height: 1.5rem;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -66,7 +71,7 @@
     }
   }
   --container-page: 80rem;
-  --container-page-wide: 104rem;
+  --container-page-wide: 92rem;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -83,13 +88,13 @@
  * is declared.
  *
  * `prose` is for paragraphs of notes and transcripts. It is a little softer than `foreground`, so
- * that headings, names and tasks stand out, and clearly stronger than `muted-foreground`.
+ * that headings and names stand out, and clearly stronger than `muted-foreground`.
  */
 :root,
 [data-theme] {
   --background: light-dark(oklch(0.972 0.005 276), oklch(0.175 0.012 276));
-  --foreground: light-dark(oklch(0.27 0.024 276), oklch(0.92 0.006 276));
-  --prose: light-dark(oklch(0.41 0.022 276), oklch(0.86 0.01 276));
+  --foreground: light-dark(oklch(0.27 0.04 276), oklch(0.92 0.012 276));
+  --prose: light-dark(oklch(0.41 0.045 276), oklch(0.86 0.02 276));
   --card: light-dark(oklch(1 0 0), oklch(0.22 0.016 276));
   --card-foreground: var(--foreground);
   --popover: light-dark(oklch(1 0 0), oklch(0.26 0.018 276));
@@ -99,7 +104,7 @@
   --secondary: light-dark(oklch(0.94 0.008 276), oklch(0.31 0.018 276));
   --secondary-foreground: var(--foreground);
   --muted: light-dark(oklch(0.95 0.007 276), oklch(0.285 0.017 276));
-  --muted-foreground: light-dark(oklch(0.52 0.021 276), oklch(0.74 0.015 276));
+  --muted-foreground: light-dark(oklch(0.52 0.035 276), oklch(0.74 0.022 276));
   --accent: light-dark(oklch(0.94 0.012 276), oklch(0.33 0.024 276));
   --accent-foreground: var(--foreground);
   --destructive: light-dark(oklch(0.54 0.2 25), oklch(0.72 0.16 25));
@@ -146,7 +151,7 @@
     scrollbar-width: thin;
   }
   html {
-    @apply font-sans;
+    @apply font-sans font-normal;
     /* Pages with and without a scrollbar are equally wide. */
     scrollbar-gutter: stable;
   }
