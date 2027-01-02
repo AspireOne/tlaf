@@ -125,7 +125,12 @@ export function MeetingView({
                   onConnectAi={onConnectAi}
                 />
                 <CardContent className="relative py-(--card-spacing) workspace:min-h-0 workspace:flex-1 workspace:overflow-y-auto">
-                  <Summary summary={summary} onPlay={onPlay} onToggle={onToggleActionItem} />
+                  <Summary
+                    summary={summary}
+                    speakers={speakers}
+                    onPlay={onPlay}
+                    onToggle={onToggleActionItem}
+                  />
                 </CardContent>
               </Card>
             )}

@@ -3,6 +3,7 @@ import { CopyIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { speakerTextColor, type Speaker } from "@/features/meetings/lib/speakers";
 import { actionItemsToMarkdown } from "@/features/meetings/lib/summary-text";
 import { copyText } from "@/shared/lib/copy-text";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -16,10 +17,12 @@ type ActionItem = components["schemas"]["ActionItem"];
 
 export function Summary({
   summary: { overview, topics, actionItems },
+  speakers,
   onPlay,
   onToggle,
 }: {
   summary: components["schemas"]["Summary"];
+  speakers: ReadonlyMap<string, Speaker>;
   onPlay: ((ms: number) => void) | null;
   /** Null for visitors, who only see what is done. */
   onToggle: ((item: ActionItem) => Promise<unknown>) | null;
@@ -41,7 +44,15 @@ export function Summary({
           </div>
           <ul className="flex flex-col gap-2">
             {actionItems.map((item) => (
-              <ActionItemRow key={item.id} item={item} onPlay={onPlay} onToggle={onToggle} />
+              <ActionItemRow
+                key={item.id}
+                item={item}
+                assigneeColor={
+                  item.assignee == null ? undefined : speakers.get(item.assignee)?.color
+                }
+                onPlay={onPlay}
+                onToggle={onToggle}
+              />
             ))}
           </ul>
         </section>
@@ -78,10 +89,13 @@ async function copyActionItems(actionItems: readonly ActionItem[]) {
 
 function ActionItemRow({
   item,
+  assigneeColor,
   onPlay,
   onToggle,
 }: {
   item: ActionItem;
+  /** Undefined for somebody who did not speak. */
+  assigneeColor: string | undefined;
   onPlay: ((ms: number) => void) | null;
   onToggle: ((item: ActionItem) => Promise<unknown>) | null;
 }) {
@@ -115,7 +129,18 @@ function ActionItemRow({
         >
           {item.text}
         </label>
-        {item.assignee != null && <span className="text-muted-foreground"> ({item.assignee})</span>}{" "}
+        {item.assignee != null && (
+          <span className="text-muted-foreground">
+            {" "}
+            <span className="whitespace-nowrap">
+              (
+              <span className="font-semibold" style={{ color: speakerTextColor(assigneeColor) }}>
+                {item.assignee}
+              </span>
+              )
+            </span>
+          </span>
+        )}{" "}
         <Timestamp ms={item.atMs} onPlay={onPlay} />
       </span>
     </li>
