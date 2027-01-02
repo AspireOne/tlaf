@@ -108,7 +108,7 @@
   --ring: light-dark(oklch(0.6 0.171 276), oklch(0.7 0.144 278));
   --link: light-dark(oklch(0.48 0.194 276), oklch(0.8 0.099 281));
   --link-soft: light-dark(oklch(0.95 0.027 281), oklch(0.32 0.068 279));
-  /* Behind the tasks of a meeting: weak enough for timestamps in `link-soft` to stand out on it. */
+  /* Behind the tasks of a meeting: weaker than `link-soft`, because nothing there is selected. */
   --link-faint: light-dark(
     color-mix(in oklab, var(--link-soft) 60%, transparent),
     color-mix(in oklab, var(--link-soft) 25%, transparent)

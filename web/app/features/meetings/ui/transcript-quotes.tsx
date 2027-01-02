@@ -40,7 +40,7 @@ export function TranscriptQuotes({ quotes, search }: { quotes: readonly Quote[];
                       <span
                         className={cn(
                           timestampVariants(),
-                          "justify-self-start group-hover/quote:bg-primary group-hover/quote:text-primary-foreground",
+                          "justify-self-start group-hover/quote:decoration-current",
                         )}
                       >
                         {formatTimestamp(quote.startMs)}
