@@ -19,7 +19,7 @@ const REACH_PX = 6;
 const toPercent = (ms: number, durationMs: number) => `${Math.min(100, (ms / durationMs) * 100)}%`;
 
 /**
- * Who spoke when, with a dot for every action item. Pointing at it tells what was going on, and a
+ * Who spoke when, with a line for every action item. Pointing at it tells what was going on, and a
  * click close to an action item goes exactly to it.
  */
 export function PlayerTrack({
@@ -79,7 +79,7 @@ export function PlayerTrack({
             key={id}
             aria-hidden
             className={cn(
-              "absolute top-1/2 size-2 -translate-1/2 rounded-full ring-2 ring-card",
+              "absolute top-1/2 h-3.5 w-0.5 -translate-1/2 rounded-full ring-2 ring-card",
               done ? "bg-muted-foreground" : "bg-foreground",
             )}
             style={{ left: toPercent(atMs, durationMs) }}
