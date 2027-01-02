@@ -1,7 +1,12 @@
 import { cn } from "cn";
 import { memo, useEffect, useRef } from "react";
 
-import { speakerName, type Speaker, type TranscriptBlock } from "@/features/meetings/lib/speakers";
+import {
+  speakerName,
+  speakerTextColor,
+  type Speaker,
+  type TranscriptBlock,
+} from "@/features/meetings/lib/speakers";
 
 import { SpeakerShares } from "./speaker-shares";
 import { Timestamp } from "./timestamp";
@@ -121,7 +126,7 @@ const Block = memo(function Block({
       {showName && (
         <p className="col-start-2 flex items-center gap-2 pt-1.5 pb-0.5 text-sm font-semibold">
           <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: color }} />
-          {speakerName(speaker)}
+          <span style={{ color: speakerTextColor(color) }}>{speakerName(speaker)}</span>
         </p>
       )}
       <div className="col-start-1 pt-0.5 text-right">

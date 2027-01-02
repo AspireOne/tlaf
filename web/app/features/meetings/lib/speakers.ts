@@ -12,6 +12,13 @@ export type Speaker = { name: string; color: string; share: number };
 export const speakerName = (speaker: string | null) => speaker ?? UNKNOWN_SPEAKER;
 
 /**
+ * For the name of somebody with this color. The colors are made for dots and bars: some are too
+ * pale for text on white, so names are darker, and lighter in dark mode.
+ */
+export const speakerTextColor = (color: string | undefined) =>
+  color == null ? undefined : `color-mix(in oklab, ${color} 80%, var(--foreground))`;
+
+/**
  * The color of everybody in one meeting. People keep theirs from meeting to meeting, unless two in
  * the same one would share it. Colors repeat after the sixth person; the name
  * always stands next to them.

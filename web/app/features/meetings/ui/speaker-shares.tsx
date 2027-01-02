@@ -1,6 +1,5 @@
+import { speakerTextColor, type Speaker } from "@/features/meetings/lib/speakers";
 import { formatShare } from "@/shared/lib/format";
-
-import type { Speaker } from "@/features/meetings/lib/speakers";
 
 /** Who was in the call and how much they spoke. Says nothing about a single person. */
 export function SpeakerShares({
@@ -46,7 +45,11 @@ function Person({ name, color, share }: { name: string; color?: string; share: n
         className="size-2 shrink-0 rounded-full border border-muted-foreground"
         style={color == null ? undefined : { backgroundColor: color, borderColor: color }}
       />
-      <span className="truncate font-semibold" title={name}>
+      <span
+        className="truncate font-semibold"
+        style={{ color: speakerTextColor(color) }}
+        title={name}
+      >
         {name}
       </span>
       <span className="text-muted-foreground tabular-nums">{formatShare(share)}</span>
