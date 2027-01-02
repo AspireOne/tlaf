@@ -1,6 +1,8 @@
 import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
 
+import { formatShare } from "@/shared/lib/format";
+
 import type { components } from "@generated/api/schema";
 
 type Status = components["schemas"]["MeetingListItem"]["status"];
@@ -16,7 +18,14 @@ const CURRENT_STEP: Record<Exclude<Status, "failed">, number> = {
 };
 
 /** How far a meeting is on its way to the notes. */
-export function ProcessingSteps({ status }: { status: Status }) {
+export function ProcessingSteps({
+  status,
+  progress,
+}: {
+  status: Status;
+  /** The share of the current step that is done, where it is known. */
+  progress?: number | undefined;
+}) {
   if (status === "failed") return null;
   const current = CURRENT_STEP[status];
   return (
@@ -49,6 +58,10 @@ export function ProcessingSteps({ status }: { status: Status }) {
             />
           )}
           <span className={cn(index !== current && "max-sm:sr-only")}>{label}</span>
+          {index === current && progress !== undefined && (
+            // As wide with one digit as with two, so that the steps stay still.
+            <span className="min-w-9 text-link tabular-nums">{formatShare(progress)}</span>
+          )}
         </li>
       ))}
     </ol>

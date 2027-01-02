@@ -1,10 +1,8 @@
 import { MicOffIcon, TriangleAlertIcon } from "lucide-react";
 
-import { formatShare } from "@/shared/lib/format";
 import { Card, CardContent, CardHeader } from "@/shared/ui/card";
 import { Notice } from "@/shared/ui/notice";
 import { Semicolon } from "@/shared/ui/semicolon";
-import { Skeleton } from "@/shared/ui/skeleton";
 
 import { ProcessingSteps } from "./processing-steps";
 import { Waveform } from "./waveform";
@@ -38,18 +36,12 @@ export function ProcessingNotice({ meeting, retry }: { meeting: Meeting; retry?:
       );
     case "transcribing":
       return (
-        <OnTheWay title="Přepisuji nahrávku" status={status}>
-          <span className="flex items-center gap-3">
-            <progress
-              aria-label="Průběh přepisu"
-              className="h-2 w-full max-w-md overflow-hidden rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:transition-all"
-              max={durationMs}
-              value={transcribedMs}
-            />
-            <span className="tabular-nums">
-              {formatShare(durationMs === 0 ? 0 : transcribedMs / durationMs)}
-            </span>
-          </span>
+        <OnTheWay
+          title="Přepisuji nahrávku"
+          status={status}
+          progress={durationMs === 0 ? 0 : transcribedMs / durationMs}
+        >
+          Jakmile bude přepis hotový, začne se psát zápis.
         </OnTheWay>
       );
     case "summarizing":
@@ -84,37 +76,42 @@ function OnTheWay({
   title,
   status,
   isPaused = false,
+  progress,
   children,
 }: {
   title: string;
   status: Meeting["status"];
   isPaused?: boolean;
+  /** The share of the current step that is done, where it is known. */
+  progress?: number;
   children: ReactNode;
 }) {
-  const isRecording = status === "recording";
   return (
-    <Card className="animate-in text-base fade-in">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-4 border-b">
-        <ProcessingSteps status={status} />
+    <Card className="animate-in text-base fade-in workspace:min-h-0 workspace:flex-1 workspace:pt-0">
+      <CardHeader className="relative flex items-center justify-center border-b workspace:h-13.25 workspace:shrink-0 workspace:py-0!">
+        <ProcessingSteps status={status} progress={progress} />
+        {progress !== undefined && (
+          // Fills the line under the steps.
+          <progress
+            aria-label="Průběh přepisu"
+            className="absolute inset-x-0 -bottom-0.5 h-0.75 w-full appearance-none bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-r-full [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:transition-all"
+            value={progress}
+          />
+        )}
       </CardHeader>
-      <CardContent className="flex items-center gap-4" role="status">
-        {isRecording && <Waveform isRecording />}
-        <div className="min-w-0 flex-1">
+      <CardContent className="flex flex-col items-center justify-center gap-8 py-10 text-center workspace:min-h-0 workspace:flex-1 workspace:py-0">
+        {status === "recording" ? (
+          <div className="grid h-28 place-items-center *:scale-200">
+            <Waveform isRecording />
+          </div>
+        ) : (
+          <Semicolon isMoving={!isPaused} className="h-28" />
+        )}
+        <div role="status">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <div className="mt-0.5 text-sm text-muted-foreground">{children}</div>
+          <p className="mt-0.5 text-sm text-balance text-muted-foreground">{children}</p>
         </div>
       </CardContent>
-      {isRecording ? (
-        <CardContent aria-hidden className="flex max-w-3xl flex-col gap-3 pt-2 opacity-70">
-          {["w-11/12", "w-full", "w-3/5", "mt-5 w-1/4", "w-4/5", "w-2/3"].map((width) => (
-            <Skeleton key={width} className={`h-3.5 animate-none ${width}`} />
-          ))}
-        </CardContent>
-      ) : (
-        <CardContent className="flex justify-center py-10">
-          <Semicolon isMoving={!isPaused} className="h-28" />
-        </CardContent>
-      )}
     </Card>
   );
 }
