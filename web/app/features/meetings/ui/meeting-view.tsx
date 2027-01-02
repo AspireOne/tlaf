@@ -142,7 +142,7 @@ export function MeetingView({
                 className={cn(
                   "gap-0 py-0 text-base sm:[--card-spacing:--spacing(5)] workspace:h-full",
                   // The player lies here.
-                  hasAudio && "workspace:pb-16",
+                  hasAudio && "workspace:pb-15",
                 )}
               >
                 <PanelHeader

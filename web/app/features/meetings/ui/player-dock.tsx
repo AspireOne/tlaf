@@ -32,7 +32,7 @@ export function PlayerDock({
       className="sticky bottom-0 z-10 border-t bg-card text-card-foreground workspace:pointer-events-none workspace:absolute workspace:inset-x-0 workspace:bottom-4 workspace:border-0 workspace:bg-transparent"
     >
       <div className="mx-auto max-w-page-wide px-4 sm:px-6 lg:px-10 workspace:grid workspace:grid-cols-2 workspace:gap-4">
-        <div className="flex h-16 items-center gap-3 workspace:pointer-events-auto workspace:col-start-2 workspace:border-t workspace:px-4">
+        <div className="flex h-15 items-center gap-3 workspace:pointer-events-auto workspace:col-start-2 workspace:border-t workspace:px-4">
           <div className="flex items-center gap-1">
             <Button
               size="icon"
