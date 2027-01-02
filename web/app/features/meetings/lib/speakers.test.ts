@@ -23,7 +23,7 @@ const colorsOf = (names: (string | null)[]) =>
   listSpeakers(names.map((name, index) => says(name, index, index + 1)));
 
 test("people in one meeting differ in color, whoever speaks first", () => {
-  const names = ["Anna", "Boris", "Cyril", "Dana", "Emil", "František"];
+  const names = ["Anna", "Boris", "Cyril", "Dana", "Emil", "František", "Gita", "Hana"];
   const speakers = colorsOf(names);
   const reversed = colorsOf(names.toReversed());
 

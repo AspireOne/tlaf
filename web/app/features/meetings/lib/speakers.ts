@@ -4,7 +4,8 @@ export type TranscriptBlock = components["schemas"]["TranscriptBlock"];
 
 const UNKNOWN_SPEAKER = "Neznámý mluvčí";
 
-const SPEAKER_COLORS = 6;
+/** As many as there are in app.css. */
+const SPEAKER_COLORS = 8;
 const UNKNOWN_COLOR = "var(--speaker-unknown)";
 
 export type Speaker = { name: string; color: string; share: number };
@@ -20,8 +21,8 @@ export const speakerTextColor = (color: string | undefined) =>
 
 /**
  * The color of everybody in one meeting. People keep theirs from meeting to meeting, unless two in
- * the same one would share it. Colors repeat after the sixth person; the name
- * always stands next to them.
+ * the same one would share it. Once all are taken, they
+ * repeat; the name always stands next to them.
  */
 function colorSpeakers(names: Iterable<string>): Map<string, string> {
   const colors = new Map<string, string>();
