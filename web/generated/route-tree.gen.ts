@@ -15,7 +15,6 @@ import { Route as SignInRouteImport } from './../app/routes/sign-in'
 import { Route as AppIndexRouteImport } from './../app/routes/_app.index'
 import { Route as AppPeopleRouteImport } from './../app/routes/_app.people'
 import { Route as AppSettingsRouteImport } from './../app/routes/_app.settings'
-import { Route as AppTasksRouteImport } from './../app/routes/_app.tasks'
 import { Route as SShareTokenRouteImport } from './../app/routes/s.$shareToken'
 import { Route as AppConnectAppRequestIdRouteImport } from './../app/routes/_app.connect-app.$requestId'
 import { Route as AppMeetingsIndexRouteImport } from './../app/routes/_app.meetings.index'
@@ -55,11 +54,6 @@ const AppPeopleRoute = AppPeopleRouteImport.update({
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppTasksRoute = AppTasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
   getParentRoute: () => AppRoute,
 } as any)
 const SShareTokenRoute = SShareTokenRouteImport.update({
@@ -123,7 +117,6 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/people': typeof AppPeopleRoute
   '/settings': typeof AppSettingsRouteWithChildren
-  '/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/connect-app/$requestId': typeof AppConnectAppRequestIdRoute
   '/meetings/$meetingId': typeof AppMeetingsMeetingIdRoute
@@ -139,7 +132,6 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/sign-in': typeof SignInRoute
   '/people': typeof AppPeopleRoute
-  '/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/': typeof AppIndexRoute
   '/connect-app/$requestId': typeof AppConnectAppRequestIdRoute
@@ -159,7 +151,6 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_app/people': typeof AppPeopleRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
-  '/_app/tasks': typeof AppTasksRoute
   '/s/$shareToken': typeof SShareTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/connect-app/$requestId': typeof AppConnectAppRequestIdRoute
@@ -181,7 +172,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/people'
     | '/settings'
-    | '/tasks'
     | '/s/$shareToken'
     | '/connect-app/$requestId'
     | '/meetings/$meetingId'
@@ -197,7 +187,6 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/sign-in'
     | '/people'
-    | '/tasks'
     | '/s/$shareToken'
     | '/'
     | '/connect-app/$requestId'
@@ -216,7 +205,6 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_app/people'
     | '/_app/settings'
-    | '/_app/tasks'
     | '/s/$shareToken'
     | '/_app/'
     | '/_app/connect-app/$requestId'
@@ -280,13 +268,6 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks': {
-      id: '/_app/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof AppTasksRouteImport
       parentRoute: typeof AppRoute
     }
     '/s/$shareToken': {
@@ -405,7 +386,6 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 interface AppRouteChildren {
   AppPeopleRoute: typeof AppPeopleRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
-  AppTasksRoute: typeof AppTasksRoute
   AppIndexRoute: typeof AppIndexRoute
   AppConnectAppRequestIdRoute: typeof AppConnectAppRequestIdRoute
   AppMeetingsMeetingIdRoute: typeof AppMeetingsMeetingIdRoute
@@ -415,7 +395,6 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppPeopleRoute: AppPeopleRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
-  AppTasksRoute: AppTasksRoute,
   AppIndexRoute: AppIndexRoute,
   AppConnectAppRequestIdRoute: AppConnectAppRequestIdRoute,
   AppMeetingsMeetingIdRoute: AppMeetingsMeetingIdRoute,

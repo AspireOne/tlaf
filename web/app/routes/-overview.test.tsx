@@ -2,11 +2,11 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { settings } from "@tlaf/settings";
 import { delay, HttpResponse } from "msw";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { apiMockServer, http } from "@/test/api-mock-server";
 import { installExtension } from "@/test/extension";
-import { apiDefaults, LISTED, TASK, USER, SHARE } from "@/test/fixtures";
+import { apiDefaults, LISTED, MEETING, USER, SHARE } from "@/test/fixtures";
 import { renderApp } from "@/test/test-utils";
 
 const EXTENSION = "data-tlaf-extension";
@@ -30,6 +30,55 @@ test("the overview separates what is going on from finished meetings", async () 
   expect(screen.getByRole("link", { name: "Porada týmu" })).toBeVisible();
 });
 
+test("earlier meetings say as much as the latest one", async () => {
+  const earlier = {
+    ...{ ...LISTED, id: "m2", title: "Zimní servis", overview: "Servis začne v lednu." },
+    ...{ topics: ["Harmonogram"], people: ["Tomáš Horák"], openActionItems: 3 },
+  };
+  apiMockServer.use(
+    http.get("/api/meetings", ({ response }) => response(200).json([LISTED, earlier])),
+  );
+  renderApp("/");
+
+  const row = within(await screen.findByRole("region", { name: "Další schůzky" }));
+  expect(row.getByRole("link", { name: "Zimní servis" })).toBeVisible();
+  for (const text of ["Servis začne v lednu.", "Harmonogram", "Tomáš Horák", "3 úkoly", "2 min"]) {
+    expect(row.getByText(text)).toBeVisible();
+  }
+  expect(row.getByRole("button", { name: /změnit sdílení/u })).toBeVisible();
+});
+
+test("the latest notes stand beside their open tasks, or their topics when nothing is left", async () => {
+  let isDone = false;
+  const { summary } = MEETING;
+  apiMockServer.use(
+    http.get("/api/meetings", ({ response }) =>
+      response(200).json([{ ...LISTED, openActionItems: isDone ? 0 : 1 }]),
+    ),
+    http.get("/api/meetings/{meetingId}", ({ response }) =>
+      response(200).json({
+        ...MEETING,
+        summary: summary && {
+          ...summary,
+          actionItems: summary.actionItems.flatMap((item) => [
+            item,
+            { ...item, id: 6, text: "Dávno hotové", done: true },
+          ]),
+        },
+      }),
+    ),
+  );
+  renderApp("/");
+  expect(await screen.findByText("Poslat návrh")).toBeVisible();
+  expect(screen.queryByText("Dávno hotové")).not.toBeInTheDocument();
+
+  isDone = true;
+  fireEvent(window, new Event("visibilitychange"));
+
+  expect(await screen.findByRole("heading", { name: "Témata" })).toBeVisible();
+  expect(screen.queryByText("Poslat návrh")).not.toBeInTheDocument();
+});
+
 test("sharing is changed right on a meeting's card, which then says so", async () => {
   let access: "none" | "members" | "anyone" = "none";
   apiMockServer.use(
@@ -49,81 +98,6 @@ test("sharing is changed right on a meeting's card, which then says so", async (
 
   expect(await screen.findByRole("button", { name: /Sdílené odkazem/u })).toBeVisible();
   expect(history.location.pathname).toBe("/");
-});
-
-test("a task checked off by mistake can be taken back", async () => {
-  const saved = vi.fn();
-  apiMockServer.use(
-    http.put(
-      "/api/meetings/{meetingId}/action-items/{actionItemId}",
-      async ({ request, params, response }) => {
-        saved(params.meetingId, params.actionItemId, await request.json());
-        return response(204).empty();
-      },
-    ),
-  );
-  renderApp("/");
-
-  await userEvent.click(await screen.findByRole("checkbox", { name: "Poslat návrh" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Vrátit" }));
-
-  await waitFor(() =>
-    expect(saved.mock.calls).toEqual([
-      ["m1", "5", { done: true }],
-      ["m1", "5", { done: false }],
-    ]),
-  );
-});
-
-test("a task is removed only after a confirmation", async () => {
-  const removed = vi.fn();
-  apiMockServer.use(
-    http.delete("/api/meetings/{meetingId}/action-items/{actionItemId}", ({ params, response }) => {
-      removed(params.meetingId, params.actionItemId);
-      return response(204).empty();
-    }),
-  );
-  renderApp("/tasks");
-
-  await userEvent.click(await screen.findByRole("button", { name: "Odebrat úkol: Poslat návrh" }));
-  const dialog = await screen.findByRole("dialog", { name: "Odebrat úkol?" });
-  expect(removed).not.toHaveBeenCalled();
-  await userEvent.click(within(dialog).getByRole("button", { name: "Odebrat" }));
-
-  await waitFor(() => expect(removed.mock.calls).toEqual([["m1", "5"]]));
-});
-
-test("one's own tasks are found although Meet and the account write the name differently", async () => {
-  const items = [TASK, { ...TASK, id: 6, text: "Zavolat klientovi", assignee: "anna nova" }];
-  apiMockServer.use(
-    http.get("/api/action-items", ({ response }) => response(200).json({ items, hasMore: false })),
-  );
-  renderApp("/tasks");
-  expect(await screen.findAllByRole("checkbox")).toHaveLength(2);
-
-  await userEvent.click(screen.getByRole("button", { name: "Jen moje" }));
-
-  expect(screen.getByRole("checkbox")).toHaveAccessibleName("Zavolat klientovi");
-});
-
-test("tasks stand next to the meeting they come from, with who was there and who can see it", async () => {
-  const readers = [{ id: 2, name: "Cyril Dlouhý", email: "cyril@example.com", pictureUrl: null }];
-  apiMockServer.use(
-    http.get("/api/meetings", ({ response }) =>
-      response(200).json([
-        { ...LISTED, share: { ...SHARE, readers } },
-        { ...LISTED, id: "m2", title: "Bez úkolů" },
-      ]),
-    ),
-  );
-  renderApp("/tasks");
-
-  const people = await screen.findByRole("region", { name: "Účastníci" });
-  expect(within(people).getByText("Boris Malý")).toBeVisible();
-  const sharing = screen.getByRole("region", { name: "Sdílení" });
-  expect(within(sharing).getByText("Cyril Dlouhý")).toBeVisible();
-  expect(within(sharing).getByRole("button", { name: /změnit sdílení/u })).toBeVisible();
-  expect(screen.queryByText("Bez úkolů")).not.toBeInTheDocument();
 });
 
 test("the first steps lead from installing the extension to connecting it", async () => {
@@ -230,22 +204,4 @@ test("after a change of account in another tab, nothing of the first one is show
 
   expect(await screen.findByRole("button", { name: "Účet: Boris" })).toBeVisible();
   expect(screen.queryByText("Porada týmu")).not.toBeInTheDocument();
-});
-
-test("the tasks of a meeting that has just been finished appear by themselves", async () => {
-  let isDone = false;
-  apiMockServer.use(
-    http.get("/api/meetings", ({ response }) =>
-      response(200).json([{ ...LISTED, status: isDone ? "ready" : "summarizing" }]),
-    ),
-    http.get("/api/action-items", ({ response }) =>
-      response(200).json({ items: isDone ? [TASK] : [], hasMore: false }),
-    ),
-  );
-  renderApp("/");
-  expect(await screen.findByText(/Nic nečeká/u)).toBeVisible();
-
-  isDone = true;
-
-  expect(await screen.findByRole("checkbox", { name: "Poslat návrh" })).toBeVisible();
 });

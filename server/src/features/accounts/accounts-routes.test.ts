@@ -10,9 +10,9 @@ test("the first person becomes the administrator, and closes the door behind the
   const { createClient } = await createTestApp();
   const [anna, boris] = [createClient(), createClient()];
 
-  const page = await anna.signIn({ email: "anna@example.com", name: "Anna" }, "/tasks");
+  const page = await anna.signIn({ email: "anna@example.com", name: "Anna" }, "/meetings");
   expect(page.pathname).toBe("/sign-in");
-  expect(Object.fromEntries(page.searchParams)).toEqual({ next: "/tasks", result: "signed_in" });
+  expect(Object.fromEntries(page.searchParams)).toEqual({ next: "/meetings", result: "signed_in" });
   expect(await anna.ok("GET", "/me")).toMatchObject({ name: "Anna", isAdmin: true });
 
   expect(resultOf(await boris.signIn({ email: "boris@example.com" }))).toBe("no_access");

@@ -54,17 +54,6 @@ export const LISTED: Schemas["MeetingListItem"] = {
   openActionItems: 1,
 };
 
-export const TASK: Schemas["MeetingActionItem"] = {
-  id: 5,
-  text: "Poslat návrh",
-  assignee: "Boris Malý",
-  atMs: 65_000,
-  done: false,
-  meetingId: "m1",
-  meetingTitle: "Porada týmu",
-  meetingStartedAt: "2026-11-02T09:00:00Z",
-};
-
 const SERVER_SETTINGS: Schemas["ServerSettings"] = {
   audioDays: 30,
   notesModel: "deepseek-flash-high",
@@ -89,9 +78,6 @@ export const apiDefaults = () => [
   http.get("/api/meetings/{meetingId}", ({ response }) => response(200).json(MEETING)),
   http.get("/api/meetings/{meetingId}/colleagues", ({ response }) => response(200).json([])),
   http.get("/api/transcripts/search", ({ response }) => response(200).json([])),
-  http.get("/api/action-items", ({ response }) =>
-    response(200).json({ items: [TASK], hasMore: false }),
-  ),
   http.get("/api/me/note-preferences", ({ response }) =>
     response(200).json({ glossary: "", noteInstructions: "" }),
   ),

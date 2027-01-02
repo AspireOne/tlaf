@@ -649,7 +649,6 @@ test("somebody the owner adds has the meeting among theirs, for reading only", a
   // Their link asks to sign in: it may be one of them.
   expect((await app.createClient().send("GET", sharedPath)).status).toBe(401);
   expect(await cyril.ok("GET", search)).toEqual([]);
-  expect(await boris.ok("GET", "/action-items?done=false")).toMatchObject({ items: [] });
   const attempts = [
     boris.send("PUT", `${path}/title`, { title: "Jiný název" }),
     boris.send("PUT", `${path}/share`, { access: "anyone" }),
@@ -772,23 +771,15 @@ test("the recorder learns when the notes are ready, others learn nothing", async
   expect((await (await app.signUp("Boris")).send("GET", `${path}/progress`)).status).toBe(404);
 });
 
-test("tasks from all meetings are listed, checked off and removed by their owner only", async () => {
-  type Items = { items: { id: number; meetingTitle: string }[]; hasMore: boolean };
-  const { app, anna, path } = await arrangeReadyMeeting();
-  const list = (client: TestClient, done: boolean) =>
-    client.ok<Items>("GET", `/action-items?done=${String(done)}`);
-  const [item] = (await list(anna, false)).items;
-  if (item == null) throw new Error("The summary has a task");
-  expect(item).toMatchObject({ text: "Poslat to v pátek", meetingTitle: "Páteční zásilka" });
-  expect((await list(await app.signUp("Boris"), false)).items).toEqual([]);
+test("a task that is checked off stays in the notes and no longer counts as open", async () => {
+  const { anna, path, read } = await arrangeReadyMeeting();
+  const itemId = (await read()).summary?.actionItems[0]?.id ?? 0;
+  expect(await anna.ok("GET", "/meetings")).toMatchObject([{ openActionItems: 1 }]);
 
-  await anna.ok("PUT", `${path}/action-items/${item.id}`, { done: true });
-  expect((await list(anna, false)).items).toEqual([]);
-  expect((await list(anna, true)).items).toHaveLength(1);
+  await anna.ok("PUT", `${path}/action-items/${itemId}`, { done: true });
+
+  expect(await read()).toMatchObject({ summary: { actionItems: [{ id: itemId, done: true }] } });
   expect(await anna.ok("GET", "/meetings")).toMatchObject([{ openActionItems: 0 }]);
-
-  await anna.ok("DELETE", `${path}/action-items/${item.id}`);
-  expect((await list(anna, true)).items).toEqual([]);
 });
 
 test("a visitor of a shared link cannot change anything or learn who may open it", async () => {
@@ -802,7 +793,6 @@ test("a visitor of a shared link cannot change anything or learn who may open it
     colleague.send("PUT", `${path}/title`, { title: "Jiný název" }),
     colleague.send("PUT", `${path}/share`, { access: "none" }),
     colleague.send("PUT", `${path}/action-items/${itemId}`, { done: true }),
-    colleague.send("DELETE", `${path}/action-items/${itemId}`),
     colleague.send("POST", `${path}/reprocess`, { from: "summary" }),
     colleague.send("DELETE", path),
   ];
@@ -1191,7 +1181,7 @@ test("a new transcript without speech takes the old tasks with it", async () => 
     llm,
   });
 
-  expect(await anna.ok("GET", "/action-items?done=false")).toMatchObject({ items: [] });
+  expect(await anna.ok("GET", "/meetings")).toMatchObject([{ openActionItems: 0 }]);
 });
 
 test("a meeting keeps its model when the server's changes, until it is transcribed again", async () => {

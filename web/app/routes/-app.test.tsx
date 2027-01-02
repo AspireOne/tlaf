@@ -83,12 +83,12 @@ test.each([
 });
 
 test("somebody without access is told so, and can try another account", async () => {
-  renderApp("/sign-in?next=%2Ftasks&result=no_access");
+  renderApp("/sign-in?next=%2Fmeetings&result=no_access");
 
   expect(await screen.findByRole("alert")).toHaveTextContent("nemá přístup");
   expect(screen.getByRole("link", { name: "Přihlásit se přes Google" })).toHaveAttribute(
     "href",
-    "/api/session/google?next=%2Ftasks",
+    "/api/session/google?next=%2Fmeetings",
   );
 });
 

@@ -40,16 +40,3 @@ export async function setActionItem(
     .executeTakeFirst();
   if (updated == null) throw new AppError("not_found", "No such action item");
 }
-
-/** Removes a task that is none: the model that writes the notes can be wrong. */
-export async function deleteActionItem(
-  db: Kysely<Database>,
-  meetingId: string,
-  actionItemId: number,
-): Promise<void> {
-  await db
-    .deleteFrom("actionItem")
-    .where("id", "=", actionItemId)
-    .where("meetingId", "=", meetingId)
-    .execute();
-}

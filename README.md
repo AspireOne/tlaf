@@ -41,15 +41,6 @@ Notes and tasks on the left, the transcript on the right, and a player that show
   <img src="docs/images/notes-light.webp" alt="A meeting: its notes and tasks beside the transcript, with the player under the transcript" width="100%">
 </picture>
 
-### Nothing forgotten
-
-The overview collects the open tasks from the meetings you recorded, so nobody has to remember who promised what.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">
-  <img src="docs/images/overview-light.webp" alt="The overview: the latest notes, earlier meetings, and the open tasks from all of them" width="100%">
-</picture>
-
 ### "Who said that, and when?"
 
 Search for a word, and every quote it finds opens the recording at that moment.

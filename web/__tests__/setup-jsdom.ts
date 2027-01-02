@@ -24,6 +24,13 @@ apiMockServer.listen({
 Element.prototype.scrollIntoView = () => undefined;
 window.scrollTo = () => undefined;
 
+// Nor does anything ever change its size.
+window.ResizeObserver = class {
+  observe = () => undefined;
+  unobserve = () => undefined;
+  disconnect = () => undefined;
+};
+
 // jsdom has no layout and no matchMedia. Nothing matches, so components take their narrow form;
 // a test of the wide one stubs its own.
 window.matchMedia = (query) =>

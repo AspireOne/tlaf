@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import { ClockIcon, HourglassIcon } from "lucide-react";
 
 import { formatDay, formatDuration, formatTime } from "@/shared/lib/format";
@@ -28,19 +27,12 @@ export function CalendarLeaf({ instant }: { instant: string }) {
 /** When a meeting was, from when to when, and how long that is. */
 export function MeetingTimes({
   meeting: { startedAt, durationMs, status },
-  className,
 }: {
   meeting: Pick<components["schemas"]["MeetingContent"], "startedAt" | "durationMs" | "status">;
-  className?: string;
 }) {
   const end = new Date(new Date(startedAt).getTime() + durationMs).toISOString();
   return (
-    <p
-      className={cn(
-        "mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-muted-foreground workspace:mt-0.5 workspace:text-sm [&_svg]:size-4",
-        className,
-      )}
-    >
+    <p className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-muted-foreground workspace:mt-0.5 workspace:text-sm [&_svg]:size-4">
       <span className="font-medium text-foreground first-letter:uppercase">
         {formatDay(startedAt)}
       </span>

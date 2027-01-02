@@ -1,32 +1,23 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
-import { ArrowRightIcon } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
-
 import { isProcessing, refetchMeetingsEvery } from "@/features/meetings/lib/polling";
-import { MeetingDays } from "@/features/meetings/ui/meeting-days";
 import { MeetingsSkeleton } from "@/features/meetings/ui/meetings-skeleton";
-import { TaskList } from "@/features/meetings/ui/task-list";
 import { $api } from "@/shared/api/client";
 import { formatToday, greeting } from "@/shared/lib/format";
-import { buttonVariants } from "@/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { LoadError } from "@/shared/ui/load-error";
 import { Page, PageHeader } from "@/shared/ui/page";
 
 import { LatestNotes } from "./latest-notes";
+import { MeetingTiles } from "./meeting-tiles";
 import { OngoingMeetings } from "./ongoing-meetings";
 
 import type { components } from "@generated/api/schema";
+import type { ReactNode } from "react";
 
 type Meeting = components["schemas"]["MeetingListItem"];
 
 const MAX_MEETINGS = 5;
-const MAX_TASKS = 6;
 
 /**
- * The first page: what is going on, what the last meetings were about, and what came out of them.
+ * The first page: what is going on and what the last meetings were about.
  * `notice` stands above it, `firstSteps` replaces it before the first meeting.
  */
 export function OverviewPage({
@@ -52,10 +43,7 @@ export function OverviewPage({
       <PageHeader title={greeting(userName)} description={`Je ${formatToday()}.`} />
       {notice}
       {ongoing.length > 0 && <OngoingMeetings meetings={ongoing} />}
-      <div className="grid items-start gap-6 lg:gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]">
-        <RecentMeetings meetings={finished} />
-        <OpenTasks finishedMeetings={finished.length} />
-      </div>
+      <RecentMeetings meetings={finished} />
     </Page>
   );
 }
@@ -64,67 +52,22 @@ function RecentMeetings({ meetings }: { meetings: readonly Meeting[] }) {
   // Its row would only repeat what the card above it says.
   const latest = meetings.find(({ overview }) => overview != null);
   const others = meetings.filter((meeting) => meeting !== latest).slice(0, MAX_MEETINGS);
+  const title = latest == null ? "Poslední schůzky" : "Další schůzky";
   return (
     <div className="flex min-w-0 flex-col gap-6 lg:gap-8">
       {latest != null && <LatestNotes meeting={latest} />}
-      <section className="flex flex-col gap-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">
-            {latest == null ? "Poslední schůzky" : "Další schůzky"}
-          </h2>
-          <Link to="/meetings" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
-            Schůzky
-            <ArrowRightIcon data-icon="inline-end" />
-          </Link>
-        </div>
-        {others.length === 0 && (
+      <section aria-label={title} className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold">{title}</h2>
+        {others.length === 0 ? (
           <p className="text-muted-foreground">
             {latest == null
               ? "První zápis se tu objeví za chvíli."
               : "Zatím žádné. Každý další nahraný hovor přibude sem."}
           </p>
+        ) : (
+          <MeetingTiles meetings={others} />
         )}
-        <MeetingDays meetings={others} />
       </section>
     </div>
-  );
-}
-
-function OpenTasks({ finishedMeetings }: { finishedMeetings: number }) {
-  const queryClient = useQueryClient();
-  // Every finished meeting can bring tasks.
-  useEffect(() => {
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/action-items"] });
-  }, [finishedMeetings, queryClient]);
-  const { data } = $api.useQuery("get", "/api/action-items", {
-    params: { query: { done: "false" } },
-  });
-  if (data == null) return null;
-  const { items } = data;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Otevřené úkoly</h2>
-        </CardTitle>
-        {items.length === 0 && (
-          <CardDescription>Nic nečeká. Nové úkoly se tu objeví po schůzkách.</CardDescription>
-        )}
-      </CardHeader>
-      {items.length > 0 && (
-        <CardContent>
-          <TaskList tasks={items.slice(0, MAX_TASKS)} showsMeeting />
-          {items.length > MAX_TASKS && (
-            <Link
-              to="/tasks"
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "mt-2 -ml-2.5")}
-            >
-              Všechny otevřené úkoly
-              <ArrowRightIcon data-icon="inline-end" />
-            </Link>
-          )}
-        </CardContent>
-      )}
-    </Card>
   );
 }

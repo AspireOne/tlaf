@@ -13,7 +13,7 @@ import {
 import { createRouter } from "#/shared/http/router.ts";
 import { logger } from "#/shared/logger.ts";
 
-import { deleteActionItem, listActionItems, setActionItem } from "./action-items.ts";
+import { setActionItem } from "./action-items.ts";
 import { addReader, listColleagues, removeReader } from "./meeting-readers.ts";
 import {
   listMeetings,
@@ -103,12 +103,6 @@ const SummarySchema = z
     actionItems: z.array(ActionItemSchema),
   })
   .openapi("Summary");
-
-const MeetingActionItemSchema = ActionItemSchema.extend({
-  meetingId: z.string(),
-  meetingTitle: z.string().nullable(),
-  meetingStartedAt: z.iso.datetime(),
-}).openapi("MeetingActionItem");
 
 const MeetingContentSchema = MeetingSchema.extend({
   summary: nullable(SummarySchema),
@@ -293,28 +287,6 @@ const getMeetingProgressRoute = createRoute({
   },
 });
 
-const deleteActionItemRoute = createRoute({
-  method: "delete",
-  path: "/meetings/{meetingId}/action-items/{actionItemId}",
-  operationId: "deleteActionItem",
-  request: { params: ActionItemParams },
-  responses: { 204: noContent, ...errorResponses },
-});
-
-const listActionItemsRoute = createRoute({
-  method: "get",
-  path: "/action-items",
-  operationId: "listActionItems",
-  request: { query: z.object({ done: z.enum(["true", "false"]) }) },
-  responses: {
-    200: jsonResponse(
-      z.object({ items: z.array(MeetingActionItemSchema), hasMore: z.boolean() }),
-      "Tasks from all your meetings, newest meetings first.",
-    ),
-    ...errorResponses,
-  },
-});
-
 const getSharedMeetingRoute = createRoute({
   method: "get",
   path: "/shared/{shareToken}",
@@ -417,16 +389,6 @@ export function createMeetingRoutes(deps: MeetingDependencies) {
       const { id } = await ownMeeting(c, meetingId);
       await setActionItem(db, id, actionItemId, c.req.valid("json").done);
       return c.body(null, 204);
-    })
-    .openapi(deleteActionItemRoute, async (c) => {
-      const { meetingId, actionItemId } = c.req.valid("param");
-      const { id } = await ownMeeting(c, meetingId);
-      await deleteActionItem(db, id, actionItemId);
-      return c.body(null, 204);
-    })
-    .openapi(listActionItemsRoute, async (c) => {
-      const { id } = await sessions.requireUser(c);
-      return c.json(await listActionItems(db, id, c.req.valid("query").done === "true"), 200);
     })
     .openapi(getMeetingProgressRoute, async (c) => {
       const { status, title, overview } = await ownMeeting(c, c.req.valid("param").meetingId);

@@ -450,6 +450,25 @@ test("tools show only what the person may read", async () => {
   expect(text).toContain(`Link: ${shareLink.meeting}`);
 });
 
+test("tasks are listed from the person's own meetings, the open apart from the done", async () => {
+  const { app, anna } = await arrange();
+  await app.signUp("Boris");
+  await addMeeting(app, "open", "Anna", "2026-11-01T10:00:00Z");
+  await addMeeting(app, "done", "Anna", "2026-11-01T11:00:00Z");
+  await addMeeting(app, "shared", "Boris", "2026-11-01T12:00:00Z");
+  const { id: userId } = await anna.ok<{ id: number }>("GET", "/me");
+  await app.db.insertInto("meetingReader").values({ meetingId: "shared", userId }).execute();
+  await app.db.updateTable("actionItem").set({ done: 1 }).where("meetingId", "=", "done").execute();
+  const tokens = await connect(app, anna);
+  const list = async (args = {}) => {
+    const { text } = await callTool(app, tokens, "list_tasks", args);
+    return [...text.matchAll(/Úkol z (\w+)/gu)].map(([, id]) => id);
+  };
+
+  expect(await list()).toEqual(["open"]);
+  expect(await list({ done: true })).toEqual(["done"]);
+});
+
 test("meetings are found by day, person and words without accents", async () => {
   const { app, anna } = await arrange();
   await addMeeting(app, "first", "Anna", "2026-10-01T23:30:00Z");

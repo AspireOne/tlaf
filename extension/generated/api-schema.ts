@@ -483,22 +483,6 @@ export interface paths {
         get?: never;
         put: operations["setActionItem"];
         post?: never;
-        delete: operations["deleteActionItem"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/action-items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listActionItems"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -736,12 +720,6 @@ export interface components {
             startMs: number;
             speaker: string | null;
             text: string;
-        };
-        MeetingActionItem: components["schemas"]["ActionItem"] & {
-            meetingId: string;
-            meetingTitle: string | null;
-            /** Format: date-time */
-            meetingStartedAt: string;
         };
         ConnectedApp: {
             id: number;
@@ -1817,70 +1795,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description The request failed. `code` says why. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    deleteActionItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                meetingId: string;
-                actionItemId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request failed. `code` says why. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    listActionItems: {
-        parameters: {
-            query: {
-                done: "true" | "false";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Tasks from all your meetings, newest meetings first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["MeetingActionItem"][];
-                        hasMore: boolean;
-                    };
-                };
             };
             /** @description The request failed. `code` says why. */
             default: {

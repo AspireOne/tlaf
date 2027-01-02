@@ -673,36 +673,6 @@
           "text"
         ]
       },
-      "MeetingActionItem": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ActionItem"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "meetingId": {
-                "type": "string"
-              },
-              "meetingTitle": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "meetingStartedAt": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "meetingId",
-              "meetingTitle",
-              "meetingStartedAt"
-            ]
-          }
-        ]
-      },
       "ConnectedApp": {
         "type": "object",
         "properties": {
@@ -2185,99 +2155,6 @@
         "responses": {
           "204": {
             "description": "Done."
-          },
-          "default": {
-            "description": "The request failed. `code` says why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteActionItem",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "meetingId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
-            },
-            "required": true,
-            "name": "actionItemId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Done."
-          },
-          "default": {
-            "description": "The request failed. `code` says why.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/action-items": {
-      "get": {
-        "operationId": "listActionItems",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "required": true,
-            "name": "done",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tasks from all your meetings, newest meetings first.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/MeetingActionItem"
-                      }
-                    },
-                    "hasMore": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "items",
-                    "hasMore"
-                  ]
-                }
-              }
-            }
           },
           "default": {
             "description": "The request failed. `code` says why.",
