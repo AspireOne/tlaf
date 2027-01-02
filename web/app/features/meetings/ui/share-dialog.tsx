@@ -26,8 +26,8 @@ type Share = components["schemas"]["Share"];
 const ACCESS: { value: Share["access"]; label: string; description: string }[] = [
   {
     value: "none",
-    label: "Vypnutý",
-    description: "Funguje jen vám a lidem, které jste přidali.",
+    label: "Jen přidaní lidé",
+    description: "Nikdo jiný ho neotevře, ani když ho dostane.",
   },
   {
     value: "members",
@@ -59,10 +59,12 @@ export function ShareDialog({
   return (
     <Dialog>
       <DialogTrigger render={trigger} />
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="gap-6 p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Sdílet schůzku</DialogTitle>
-          <DialogDescription>Přístup můžete kdykoli změnit nebo zrušit.</DialogDescription>
+          <DialogDescription>
+            Přidaní lidé ji uvidí mezi svými schůzkami, jen ke čtení.
+          </DialogDescription>
         </DialogHeader>
         {isRecording && (
           <Notice icon={<MicIcon />} title="Schůzka se ještě nahrává">
@@ -70,20 +72,22 @@ export function ShareDialog({
           </Notice>
         )}
         <ShareReaders meetingId={meetingId} readers={share.readers} />
-        <h3 id="share-link-access" className="-mb-2 font-medium">
-          Odkaz
-        </h3>
-        {/* A change that waits is lost with the page, and would leave a link open that its owner has
-            just closed. So the list takes no other one meanwhile. */}
-        <ChoiceList
-          labelledBy="share-link-access"
-          choices={ACCESS}
-          value={access}
-          isSaving={setAccess.isPending}
-          onValueChange={(value) =>
-            setAccess.mutate({ params: { path: { meetingId } }, body: { access: value } })
-          }
-        />
+        <section className="flex flex-col gap-3 border-t pt-6">
+          <h3 id="share-link-access" className="font-medium">
+            Kdo může odkaz otevřít
+          </h3>
+          {/* A change that waits is lost with the page, and would leave a link open that its owner has
+              just closed. So the list takes no other one meanwhile. */}
+          <ChoiceList
+            labelledBy="share-link-access"
+            choices={ACCESS}
+            value={access}
+            isSaving={setAccess.isPending}
+            onValueChange={(value) =>
+              setAccess.mutate({ params: { path: { meetingId } }, body: { access: value } })
+            }
+          />
+        </section>
         {/* What the server has confirmed, not what was just picked. */}
         <CopyLinkButton url={share.url} disabled={!describeShare(share).isShared} />
       </DialogContent>

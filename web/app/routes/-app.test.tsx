@@ -589,7 +589,7 @@ test("the access of a link changes again only once the last change is confirmed"
   await userEvent.click(await screen.findByRole("radio", { name: /Kdokoli s odkazem/u }));
   expect(screen.getByRole("button", { name: "Zkopírovat odkaz" })).toBeDisabled();
   await waitFor(() => expect(answers).toHaveLength(1));
-  await userEvent.click(screen.getByRole("radio", { name: /Vypnutý/u }));
+  await userEvent.click(screen.getByRole("radio", { name: /Jen přidaní lidé/u }));
   // What was not sent must not look as if it were.
   expect(screen.getByRole("radio", { name: /Kdokoli s odkazem/u })).toBeChecked();
   answers[0]?.();
@@ -597,7 +597,7 @@ test("the access of a link changes again only once the last change is confirmed"
     expect(screen.getByRole("button", { name: "Zkopírovat odkaz" })).toBeEnabled(),
   );
 
-  await userEvent.click(screen.getByRole("radio", { name: /Vypnutý/u }));
+  await userEvent.click(screen.getByRole("radio", { name: /Jen přidaní lidé/u }));
   await waitFor(() => expect(answers).toHaveLength(2));
   answers[1]?.();
   await waitFor(() => expect(access).toBe("none"));

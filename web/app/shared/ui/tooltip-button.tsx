@@ -7,12 +7,14 @@ import type { ComponentProps } from "react";
 export function TooltipButton({
   label,
   tooltip = label,
+  side,
   children,
   ...button
 }: {
   label: string;
   /** Shorter than the label, where the place already says the rest. */
   tooltip?: string;
+  side?: ComponentProps<typeof TooltipContent>["side"];
 } & ComponentProps<typeof Button>) {
   return (
     <Tooltip>
@@ -21,7 +23,7 @@ export function TooltipButton({
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent>{tooltip}</TooltipContent>
+      <TooltipContent side={side}>{tooltip}</TooltipContent>
     </Tooltip>
   );
 }

@@ -5,12 +5,26 @@ import { toast } from "sonner";
 import { describeShare } from "@/features/meetings/lib/share-access";
 import { copyText } from "@/shared/lib/copy-text";
 import { Button } from "@/shared/ui/button";
+import { TooltipButton } from "@/shared/ui/tooltip-button";
 
 import { ShareDialog } from "./share-dialog";
 
 import type { components } from "@generated/api/schema";
 
 type Share = components["schemas"]["Share"];
+
+/** Whoever copies the link should know who can open it: before, in the tooltip, and after. */
+const LINK_TEXTS: Record<Share["access"], { tooltip: string; copied: string }> = {
+  none: { tooltip: "Zkopírovat odkaz pro přidané lidi", copied: "Otevřou ho jen přidaní lidé." },
+  members: {
+    tooltip: "Zkopírovat odkaz pro lidi s účtem",
+    copied: "Otevře ho kdokoli s účtem v Tl;Af.",
+  },
+  anyone: {
+    tooltip: "Zkopírovat odkaz pro kohokoli",
+    copied: "Otevře ho kdokoli, i bez přihlášení.",
+  },
+};
 
 /** Says who can open the meeting, lets its owner change that, and copies the link once it works. */
 export function ShareControl({
@@ -54,21 +68,26 @@ export function ShareControl({
         }
       />
       {isShared && (
-        <Button
+        <TooltipButton
           variant="ghost"
-          aria-label="Zkopírovat odkaz"
-          title="Zkopírovat odkaz"
+          label="Zkopírovat odkaz"
+          tooltip={LINK_TEXTS[share.access].tooltip}
+          side="bottom"
           className="h-full rounded-none px-3.5 focus-visible:ring-inset"
-          onClick={() => void copyLink(share.url)}
+          onClick={() => void copyLink(share)}
         >
           <LinkIcon />
-        </Button>
+        </TooltipButton>
       )}
     </div>
   );
 }
 
-async function copyLink(url: string): Promise<void> {
-  if (await copyText(url)) toast.success("Odkaz je zkopírovaný");
-  else toast.error("Prohlížeč nedovolil kopírování. Odkaz najdete po kliknutí na Změnit.");
+async function copyLink({ url, access }: Share): Promise<void> {
+  if (!(await copyText(url))) {
+    toast.error("Prohlížeč nedovolil kopírování. Odkaz najdete po kliknutí na Změnit.");
+    return;
+  }
+  const show = access === "anyone" ? toast.warning : toast.success;
+  show("Odkaz je zkopírovaný", { description: LINK_TEXTS[access].copied });
 }

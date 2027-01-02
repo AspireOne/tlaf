@@ -1,9 +1,8 @@
-import { PlusIcon, XIcon } from "lucide-react";
+import { Loader2Icon, PlusIcon, SparklesIcon, XIcon } from "lucide-react";
 
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
 import { errorMessage } from "@/shared/api/error-message";
-import { Button } from "@/shared/ui/button";
 import {
   Combobox,
   ComboboxContent,
@@ -12,6 +11,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/shared/ui/combobox";
+import { TooltipButton } from "@/shared/ui/tooltip-button";
 import { UserAvatar } from "@/shared/ui/user-avatar";
 
 import type { components } from "@generated/api/schema";
@@ -30,8 +30,6 @@ export function ShareReaders({
     params: { path: { meetingId } },
   });
   const add = $api.useMutation("put", "/api/meetings/{meetingId}/readers/{userId}");
-  const remove = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}");
-  const pathOf = ({ id: userId }: Colleague) => ({ params: { path: { meetingId, userId } } });
 
   const added = new Set(readers.map(({ id }) => id));
   const others = (colleagues ?? []).filter(({ id }) => !added.has(id));
@@ -43,11 +41,11 @@ export function ShareReaders({
         <h3 id="share-readers" className="font-medium">
           Lidé
         </h3>
-        <p className="text-sm text-muted-foreground">
-          {isAlone
-            ? "Kromě vás se sem zatím nikdo nepřihlásil. Pak půjde schůzku sdílet s konkrétními lidmi."
-            : "Schůzku uvidí mezi svými, jen ke čtení."}
-        </p>
+        {isAlone && (
+          <p className="text-muted-foreground">
+            Kromě vás se sem zatím nikdo nepřihlásil. Pak půjde schůzku sdílet s konkrétními lidmi.
+          </p>
+        )}
       </div>
       {error != null && (
         <p role="alert" className="text-sm text-destructive">
@@ -59,12 +57,14 @@ export function ShareReaders({
         disabled={isAlone}
         // Adds whoever is picked, and is ready for the next one.
         value={null}
-        onValueChange={(person: Colleague | null) => person != null && add.mutate(pathOf(person))}
+        onValueChange={(person: Colleague | null) =>
+          person != null && add.mutate({ params: { path: { meetingId, userId: person.id } } })
+        }
         itemToStringLabel={({ name }: Colleague) => name}
         filter={({ name, email }: Colleague, search) => matches(`${name} ${email}`, search)}
         autoHighlight
       >
-        <ComboboxInput aria-label="Přidat člověka" placeholder="Přidat člověka" />
+        <ComboboxInput aria-label="Přidat člověka" placeholder="Jméno nebo e-mail" />
         <ComboboxContent>
           <ComboboxEmpty>
             Nikdo takový tu není. Přidat jde jen toho, kdo se už do Tl;Af přihlásil.
@@ -79,54 +79,87 @@ export function ShareReaders({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {fromCall.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          <span className="mr-0.5 text-muted-foreground">Podle jména byli na schůzce:</span>
-          {fromCall.map((person) => (
-            <Button
-              key={person.id}
-              variant="outline"
-              size="xs"
-              aria-label={`Přidat ${person.name}`}
-              title={person.email}
-              disabled={add.isPending}
-              onClick={() => add.mutate(pathOf(person))}
-            >
-              <PlusIcon />
-              {person.name}
-            </Button>
-          ))}
-        </div>
-      )}
       {readers.length > 0 && (
-        <ul aria-label="Kdo schůzku vidí" className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+        // The padding also makes room for a pressed button, which moves down a little.
+        <ul
+          aria-label="Kdo schůzku vidí"
+          className="flex max-h-64 flex-col gap-4 overflow-y-auto px-3 py-1"
+        >
           {readers.map((person) => (
-            <li key={person.id} className="flex items-center gap-2.5 text-sm">
+            <li key={person.id} className="flex items-center gap-3">
               <Person person={person} />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Odebrat ${person.name}`}
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(pathOf(person))}
-              >
-                <XIcon />
-              </Button>
+              <RemoveButton meetingId={meetingId} person={person} />
             </li>
           ))}
         </ul>
       )}
+      {fromCall.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-lg bg-link-faint py-3">
+          <h4 id="share-suggestions" className="flex items-center gap-2 px-3 font-medium text-link">
+            <SparklesIcon aria-hidden className="size-4" />
+            Návrhy podle jmen na schůzce
+          </h4>
+          <ul
+            aria-labelledby="share-suggestions"
+            className="flex max-h-64 flex-col gap-4 overflow-y-auto px-3 py-1"
+          >
+            {fromCall.map((person) => (
+              <li key={person.id} className="flex items-center gap-3">
+                <Person person={person} />
+                <AddButton meetingId={meetingId} person={person} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
+  );
+}
+
+type RowButtonProps = { meetingId: string; person: Colleague };
+
+// Each row saves on its own, so the others can be used meanwhile. It is pending until the list has
+// been read again, when the row moves or goes away.
+function AddButton({ meetingId, person: { id: userId, name } }: RowButtonProps) {
+  const add = $api.useMutation("put", "/api/meetings/{meetingId}/readers/{userId}");
+  return (
+    <TooltipButton
+      variant="default"
+      className="rounded-full"
+      label={`Přidat ${name}`}
+      aria-busy={add.isPending}
+      tooltip="Přidat"
+      disabled={add.isPending}
+      onClick={() => add.mutate({ params: { path: { meetingId, userId } } })}
+    >
+      {add.isPending ? <Loader2Icon className="animate-spin" /> : <PlusIcon strokeWidth={2.75} />}
+    </TooltipButton>
+  );
+}
+
+function RemoveButton({ meetingId, person: { id: userId, name } }: RowButtonProps) {
+  const remove = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}");
+  return (
+    <TooltipButton
+      className="rounded-full text-destructive hover:text-destructive"
+      label={`Odebrat ${name}`}
+      aria-busy={remove.isPending}
+      tooltip="Odebrat"
+      disabled={remove.isPending}
+      onClick={() => remove.mutate({ params: { path: { meetingId, userId } } })}
+    >
+      {remove.isPending ? <Loader2Icon className="animate-spin" /> : <XIcon strokeWidth={2.75} />}
+    </TooltipButton>
   );
 }
 
 function Person({ person }: { person: Colleague }) {
   return (
     <>
-      <UserAvatar user={person} size="sm" />
-      <span className="min-w-0 flex-1 leading-tight">
+      <UserAvatar user={person} size="lg" />
+      <span className="min-w-0 flex-1 leading-snug">
         <span className="block truncate font-medium">{person.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{person.email}</span>
+        <span className="block truncate text-muted-foreground">{person.email}</span>
       </span>
     </>
   );
