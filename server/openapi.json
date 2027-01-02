@@ -537,13 +537,28 @@
               "null"
             ]
           },
-          "wordStartsMs": {
+          "stretches": {
             "type": [
               "array",
               "null"
             ],
             "items": {
-              "type": "integer"
+              "type": "object",
+              "properties": {
+                "endMs": {
+                  "type": "integer"
+                },
+                "wordStartsMs": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "required": [
+                "endMs",
+                "wordStartsMs"
+              ]
             }
           }
         },
@@ -552,7 +567,7 @@
           "endMs",
           "text",
           "speaker",
-          "wordStartsMs"
+          "stretches"
         ]
       },
       "MeetingContent": {

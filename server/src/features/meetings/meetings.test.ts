@@ -179,7 +179,11 @@ test("a recorded call becomes a transcript, a summary and playable audio", async
     hasAudio: true,
     transcript: [
       { speaker: "Anna Nová", startMs: 0, text: "Pošlu to v pátek." },
-      { speaker: "Boris Malý", startMs: 10_000, wordStartsMs: [10_000, 10_400, 10_700, 10_900] },
+      {
+        speaker: "Boris Malý",
+        startMs: 10_000,
+        stretches: [{ endMs: 15_000, wordStartsMs: [10_000, 10_400, 10_700, 10_900] }],
+      },
     ],
     summary: { overview: REPLY.overview, actionItems: [{ atMs: 0, done: false }] },
   });

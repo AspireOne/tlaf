@@ -14,8 +14,8 @@ test("joins what one person says and starts anew when somebody else speaks", () 
       segment("Boris", 5200, 6000, "Ano."),
     ]),
   ).toEqual([
-    segment("Anna", 0, 5000, "Dobrý den. Začneme."),
-    segment("Boris", 5200, 6000, "Ano."),
+    { speaker: "Anna", startMs: 0, endMs: 5000, text: "Dobrý den. Začneme.", stretches: null },
+    { speaker: "Boris", startMs: 5200, endMs: 6000, text: "Ano.", stretches: null },
   ]);
 });
 
@@ -33,6 +33,9 @@ test("the times of words stay with them, and one unknown makes them useless", ()
   const first = { ...segment("Anna", 0, 2000, "Dobrý den."), wordStartsMs: [0, 500] };
   const second = { ...segment("Anna", 2500, 5000, "Začneme."), wordStartsMs: [2600] };
 
-  expect(toBlocks([first, second])[0]?.wordStartsMs).toEqual([0, 500, 2600]);
-  expect(toBlocks([first, { ...second, wordStartsMs: null }])[0]?.wordStartsMs).toBeNull();
+  expect(toBlocks([first, second])[0]?.stretches).toEqual([
+    { endMs: 2000, wordStartsMs: [0, 500] },
+    { endMs: 5000, wordStartsMs: [2600] },
+  ]);
+  expect(toBlocks([first, { ...second, wordStartsMs: null }])[0]?.stretches).toBeNull();
 });

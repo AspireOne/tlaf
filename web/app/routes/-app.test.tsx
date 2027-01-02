@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, expect, onTestFinished, test, vi, type MockInstance } from "vitest";
@@ -174,10 +174,8 @@ test("a jump that ends a hair early still shows the paragraph it was meant for",
   expect(screen.getByRole("slider", { name: "Pozice v nahrávce" })).toHaveValue("65000");
 });
 
-test("the word being said is marked, also when people talk over each other", async () => {
-  const [first, second] = MEETING.transcript;
-  if (first == null || second == null) throw new Error("The fixture has two paragraphs");
-  const transcript = [first, { ...second, startMs: 2500, endMs: 4000, wordStartsMs: [2500, 3000] }];
+/** Plays a meeting with this transcript. Returns what moves the sound on and reads the marked words. */
+async function playTranscript(transcript: typeof MEETING.transcript) {
   apiMockServer.use(
     http.get("/api/meetings/{meetingId}", ({ response }) =>
       response(200).json({ ...MEETING, transcript }),
@@ -187,16 +185,90 @@ test("the word being said is marked, also when people talk over each other", asy
   await userEvent.click(await screen.findByRole("button", { name: "Přehrát" }));
   const audio = playedAudio();
   Object.defineProperty(audio, "readyState", { value: HTMLMediaElement.HAVE_METADATA });
-  const spokenAt = (seconds: number) => {
-    audio.currentTime = seconds;
-    fireEvent.timeUpdate(audio);
-    return screen.queryAllByRole("mark").map((word) => word.textContent);
+  const frames = new Map<number, FrameRequestCallback>();
+  let lastFrame = 0;
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) => {
+    frames.set(++lastFrame, callback);
+    return lastFrame;
+  });
+  vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation((id) => void frames.delete(id));
+  onTestFinished(() => void vi.restoreAllMocks());
+  fireEvent.play(audio);
+  const markedWords = () => screen.queryAllByRole("mark").map((word) => word.textContent);
+  return {
+    audio,
+    markedWords,
+    /** As when the browser reports the time, which it does a few times a second. */
+    reportAt: (seconds: number) => {
+      audio.currentTime = seconds;
+      fireEvent.timeUpdate(audio);
+      return markedWords();
+    },
+    /** As between two reports, when only the picture is drawn again. */
+    drawAt: (seconds: number) => {
+      audio.currentTime = seconds;
+      const due = [...frames.values()];
+      frames.clear();
+      act(() => due.forEach((callback) => callback(0)));
+      return markedWords();
+    },
   };
+}
 
-  expect(spokenAt(1.5)).toEqual(["to"]);
-  expect(spokenAt(3.5)).toEqual(["pošleme?", "pátek."]);
-  expect(spokenAt(4.5)).toEqual(["pošleme?"]);
-  expect(spokenAt(6)).toEqual([]);
+const says = (speaker: string | null, text: string, stretches: [number[], number][]) => ({
+  speaker,
+  text,
+  startMs: stretches[0]?.[0][0] ?? 0,
+  endMs: Math.max(...stretches.map(([, endMs]) => endMs)),
+  stretches: stretches.map(([wordStartsMs, endMs]) => ({ endMs, wordStartsMs })),
+});
+
+test("the marked word keeps up with the sound between the browser's reports of time", async () => {
+  const { audio, markedWords, reportAt, drawAt } = await playTranscript([
+    says("Anna Nová", "Kdy to pošleme?", [[[0, 1000, 1200], 2000]]),
+    says("Boris Malý", "V pátek.", [[[2000, 2200], 3000]]),
+  ]);
+
+  expect(reportAt(0.9)).toEqual(["Kdy"]);
+  expect(drawAt(1.1)).toEqual(["to"]);
+  expect(drawAt(1.3)).toEqual(["pošleme?"]);
+  expect(reportAt(1.9)).toEqual(["pošleme?"]);
+  expect(drawAt(2.1)).toEqual(["V"]);
+
+  fireEvent.pause(audio);
+  expect(reportAt(1.1)).toEqual(["to"]);
+  expect(drawAt(1.3)).toEqual(["to"]);
+  expect(markedWords()).toEqual(["to"]);
+});
+
+test("no word is marked in a pause inside a paragraph", async () => {
+  const { reportAt } = await playTranscript([
+    says("Anna Nová", "Dobře. Takže dál.", [
+      [[1000], 1500],
+      [[5000, 5400], 6000],
+    ]),
+  ]);
+
+  expect(reportAt(1.2)).toEqual(["Dobře."]);
+  expect(reportAt(3)).toEqual([]);
+  expect(reportAt(5.5)).toEqual(["dál."]);
+});
+
+test("words are marked on when people talk over each other", async () => {
+  const { reportAt } = await playTranscript([
+    says("Anna Nová", "Kdy to pošleme?", [[[0, 1000, 2000], 5000]]),
+    says("Boris Malý", "V pátek.", [[[2500, 3000], 4000]]),
+    // Nobody could tell these two apart, so they share a paragraph.
+    says(null, "Jedna dvě tři. Ano.", [
+      [[10_000, 11_000, 13_000], 14_000],
+      [[11_500], 12_000],
+    ]),
+  ]);
+
+  expect(reportAt(3.5)).toEqual(["pošleme?", "pátek."]);
+  expect(reportAt(4.5)).toEqual(["pošleme?"]);
+  expect(reportAt(13.5)).toEqual(["tři."]);
+  expect(reportAt(15)).toEqual([]);
 });
 
 test("the owner checks an action item off", async () => {

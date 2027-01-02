@@ -35,14 +35,14 @@ export const MEETING: Schemas["Meeting"] = {
       startMs: 0,
       endMs: 5000,
       text: "Kdy to pošleme?",
-      wordStartsMs: [0, 1000, 2000],
+      stretches: [{ endMs: 5000, wordStartsMs: [0, 1000, 2000] }],
     },
     {
       speaker: "Boris Malý",
       startMs: 65_000,
       endMs: 70_000,
       text: "V pátek.",
-      wordStartsMs: [65_000, 66_000],
+      stretches: [{ endMs: 70_000, wordStartsMs: [65_000, 66_000] }],
     },
   ],
   summary: {

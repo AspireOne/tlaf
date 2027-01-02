@@ -693,7 +693,10 @@ export interface components {
             endMs: number;
             text: string;
             speaker: string | null;
-            wordStartsMs: number[] | null;
+            stretches: {
+                endMs: number;
+                wordStartsMs: number[];
+            }[] | null;
         };
         MeetingContent: {
             id: string;

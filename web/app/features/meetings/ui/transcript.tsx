@@ -118,7 +118,7 @@ function isSelectingIn(element: Element): boolean {
 }
 
 const Block = memo(function Block({
-  block: { speaker, startMs, text, wordStartsMs },
+  block: { speaker, startMs, text, stretches },
   color,
   showName,
   isCurrent,
@@ -150,10 +150,10 @@ const Block = memo(function Block({
         <Timestamp ms={startMs} onPlay={onPlay} variant="plain" />
       </div>
       <p className="col-start-2 text-reading text-pretty text-prose">
-        {wordStartsMs == null ? (
+        {stretches == null ? (
           text
         ) : (
-          <SpokenText text={text} wordStartsMs={wordStartsMs} playhead={playhead} />
+          <SpokenText text={text} stretches={stretches} playhead={playhead} />
         )}
       </p>
     </li>
