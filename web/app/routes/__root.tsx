@@ -1,8 +1,16 @@
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
 import { cn } from "cn";
+import { UnlinkIcon } from "lucide-react";
 
 import { buttonVariants } from "@/shared/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/shared/ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/shared/ui/empty";
 import { Toaster } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
@@ -14,10 +22,13 @@ export const Route = createRootRoute({
     </TooltipProvider>
   ),
   notFoundComponent: () => (
-    <main>
+    <main className="flex min-h-dvh flex-col">
       <Empty className="py-24">
         <EmptyHeader>
-          <EmptyTitle className="text-lg">
+          <EmptyMedia variant="icon">
+            <UnlinkIcon />
+          </EmptyMedia>
+          <EmptyTitle>
             <h1>Tahle stránka neexistuje</h1>
           </EmptyTitle>
           <EmptyDescription>Odkaz je možná neúplný.</EmptyDescription>
