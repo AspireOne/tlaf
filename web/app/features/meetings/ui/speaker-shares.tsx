@@ -21,7 +21,11 @@ export function SpeakerShares({
           ))}
         </div>
       )}
-      <ul aria-label="Kdo byl v hovoru" className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+      {/* In columns, so that whoever does not fit in the first row stands under somebody. */}
+      <ul
+        aria-label="Kdo byl v hovoru"
+        className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-2 gap-y-1.5 text-sm"
+      >
         {[...speakers.values()].map(({ name, color, share }) => (
           <Person key={name} name={name} color={color} share={share} />
         ))}
@@ -36,13 +40,15 @@ export function SpeakerShares({
 /** Without a color, the dot is hollow: nothing else on the page belongs to that person. */
 function Person({ name, color, share }: { name: string; color?: string; share: number }) {
   return (
-    <li className="flex items-center gap-2">
+    <li className="flex min-w-0 items-center gap-1.5">
       <span
         aria-hidden
-        className="size-2 rounded-full border border-muted-foreground"
+        className="size-2 shrink-0 rounded-full border border-muted-foreground"
         style={color == null ? undefined : { backgroundColor: color, borderColor: color }}
       />
-      {name}
+      <span className="truncate font-semibold" title={name}>
+        {name}
+      </span>
       <span className="text-muted-foreground tabular-nums">{formatShare(share)}</span>
     </li>
   );

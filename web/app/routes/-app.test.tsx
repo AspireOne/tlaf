@@ -388,8 +388,9 @@ test("somebody who was in the call but said nothing is listed with no share", as
   renderApp("/meetings/m1");
 
   const people = await screen.findByRole("list", { name: "Kdo byl v hovoru" });
-  expect(within(people).getAllByRole("listitem")).toHaveLength(3);
-  expect(within(people).getByText("Petr Tichý")).toHaveTextContent(/0\s%/u);
+  const rows = within(people).getAllByRole("listitem");
+  expect(rows).toHaveLength(3);
+  expect(rows[2]).toHaveTextContent(/^Petr Tichý\s*0\s%$/u);
 });
 
 test("without audio, timestamps are plain text and there is no player", async () => {
