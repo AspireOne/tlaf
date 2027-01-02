@@ -3,6 +3,7 @@ import { Loader2Icon, PlusIcon, SparklesIcon, XIcon } from "lucide-react";
 import { matches } from "@/features/meetings/lib/search";
 import { $api } from "@/shared/api/client";
 import { errorMessage } from "@/shared/api/error-message";
+import { Button } from "@/shared/ui/button";
 import {
   Combobox,
   ComboboxContent,
@@ -95,8 +96,8 @@ export function ShareReaders({
         </ul>
       )}
       {fromCall.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-lg bg-link-faint py-3">
-          <h4 id="share-suggestions" className="flex items-center gap-2 px-3 font-medium text-link">
+        <div className="flex flex-col gap-2 pt-1">
+          <h4 id="share-suggestions" className="flex items-center gap-2 text-muted-foreground">
             <SparklesIcon aria-hidden className="size-4" />
             Návrhy podle jmen na schůzce
           </h4>
@@ -124,17 +125,17 @@ type RowButtonProps = { meetingId: string; person: Colleague };
 function AddButton({ meetingId, person: { id: userId, name } }: RowButtonProps) {
   const add = $api.useMutation("put", "/api/meetings/{meetingId}/readers/{userId}");
   return (
-    <TooltipButton
-      variant="default"
-      className="rounded-full"
-      label={`Přidat ${name}`}
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={`Přidat ${name}`}
       aria-busy={add.isPending}
-      tooltip="Přidat"
       disabled={add.isPending}
       onClick={() => add.mutate({ params: { path: { meetingId, userId } } })}
     >
-      {add.isPending ? <Loader2Icon className="animate-spin" /> : <PlusIcon strokeWidth={2.75} />}
-    </TooltipButton>
+      {add.isPending ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
+      Přidat
+    </Button>
   );
 }
 
@@ -142,14 +143,14 @@ function RemoveButton({ meetingId, person: { id: userId, name } }: RowButtonProp
   const remove = $api.useMutation("delete", "/api/meetings/{meetingId}/readers/{userId}");
   return (
     <TooltipButton
-      className="rounded-full text-destructive hover:text-destructive"
+      className="rounded-full text-muted-foreground hover:text-destructive"
       label={`Odebrat ${name}`}
       aria-busy={remove.isPending}
       tooltip="Odebrat"
       disabled={remove.isPending}
       onClick={() => remove.mutate({ params: { path: { meetingId, userId } } })}
     >
-      {remove.isPending ? <Loader2Icon className="animate-spin" /> : <XIcon strokeWidth={2.75} />}
+      {remove.isPending ? <Loader2Icon className="animate-spin" /> : <XIcon />}
     </TooltipButton>
   );
 }

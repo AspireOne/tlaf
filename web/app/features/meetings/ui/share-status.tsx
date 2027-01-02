@@ -36,7 +36,7 @@ export function ShareStatus({
                 aria-label={`${label}, změnit sdílení`}
                 title={share.readers.length === 0 ? "Změnit sdílení" : undefined}
                 className={cn(
-                  "relative z-1 -my-0.5",
+                  "relative z-1 -my-0.5 font-semibold",
                   isShared ? "text-link hover:text-link" : "text-muted-foreground",
                 )}
               />
